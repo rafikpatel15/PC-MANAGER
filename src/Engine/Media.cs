@@ -1,0 +1,407 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
+
+namespace PCManager.Downloads
+{
+    // Finding video and audio with yt-dlp: running it, reading the media info it extracts (-J),
+    // the short format list the page menu shows, and the probe cache that lets a picked format
+    // start at once. The download itself is MediaJob.
+    public static class Media
+    {
+        public static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue, RecursionLimit = 256 };
+        public static string WorkRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PCManager", "media");
+
+        // ---- yt-dlp ----
+
+        public class RunResult { public int Code; public string Stdout = ""; public string Error = ""; }
+
+        public static async Task<List<string>> CommonArgs(Action<string, double> progress, CancellationToken ct)
+        {
+            var args = new List<string> { "--no-warnings", "--encoding", "utf-8", "--js-runtimes", await Tools.JsRuntimeArg(progress, ct) };
+            if (Tools.HaveFfmpeg) { args.Add("--ffmpeg-location"); args.Add(Tools.Folder); }
+            return args;
+        }
+
+        // Runs a tool with hidden window; stdout is kept (keepStdout) and every line goes to onLine.
+        public static Task<RunResult> Run(string exe, IEnumerable<string> args, CancellationToken ct, Action<string> onLine = null, bool keepStdout = true)
+        {
+            var psi = new ProcessStartInfo(exe, string.Join(" ", args.Select(Quote)))
+            {
+                UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8, WorkingDirectory = Path.GetDirectoryName(exe),
+            };
+            var result = new RunResult();
+            var stdout = new StringBuilder();
+            var p = new Process { StartInfo = psi, EnableRaisingEvents = true };
+            var tcs = new TaskCompletionSource<RunResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+            // Finished when stdout and stderr have both ended and the process has exited. (Calling
+            // WaitForExit() from an output handler deadlocks: it waits for that same handler.)
+            var pending = 3;
+            void Line(string l, bool err)
+            {
+                if (l == null) return;
+                if (!err && keepStdout) lock (stdout) stdout.AppendLine(l);
+                if (l.StartsWith("ERROR:")) result.Error = l.Substring(6).Trim();
+                else if (err && l.Trim().Length > 0 && !l.StartsWith("WARNING")) result.Error = result.Error.Length == 0 ? l.Trim() : result.Error;
+                try { onLine?.Invoke(l.Trim()); } catch (Exception) { }
+            }
+            void Done()
+            {
+                if (Interlocked.Decrement(ref pending) > 0) return;
+                result.Code = p.ExitCode;
+                result.Stdout = stdout.ToString();
+                if (ct.IsCancellationRequested) result.Error = "Cancelled";
+                p.Dispose();
+                tcs.TrySetResult(result);
+            }
+            p.OutputDataReceived += (s, e) => { if (e.Data == null) Done(); else Line(e.Data, false); };
+            p.ErrorDataReceived += (s, e) => { if (e.Data == null) Done(); else Line(e.Data, true); };
+            p.Exited += (s, e) => Done();
+            try { p.Start(); }
+            catch (Exception ex) { return Task.FromResult(new RunResult { Code = -1, Error = $"Could not start {Path.GetFileName(exe)}: {ex.Message}" }); }
+            p.BeginOutputReadLine();
+            p.BeginErrorReadLine();
+            int pid = p.Id;
+            var reg = ct.Register(() => KillTree(pid));
+            tcs.Task.ContinueWith(_ => reg.Dispose());
+            return tcs.Task;
+        }
+
+        public static void KillTree(int pid)
+        {
+            try
+            {
+                var k = Process.Start(new ProcessStartInfo("taskkill", $"/PID {pid} /T /F") { CreateNoWindow = true, UseShellExecute = false });
+                k?.WaitForExit(5000);
+            }
+            catch (Exception) { }
+        }
+
+        // Windows command-line quoting (the rules CommandLineToArgvW reads back).
+        public static string Quote(string a)
+        {
+            if (a.Length > 0 && a.IndexOfAny(new[] { ' ', '\t', '"' }) < 0) return a;
+            var sb = new StringBuilder("\"");
+            int slashes = 0;
+            foreach (var c in a)
+            {
+                if (c == '\\') { slashes++; continue; }
+                sb.Append('\\', c == '"' ? slashes * 2 + 1 : slashes);
+                slashes = 0;
+                sb.Append(c);
+            }
+            sb.Append('\\', slashes * 2).Append('"');
+            return sb.ToString();
+        }
+
+        // ---- reading yt-dlp's JSON ----
+
+        public static Dictionary<string, object> Obj(object o) => o as Dictionary<string, object>;
+        public static object Get(Dictionary<string, object> d, string k) => d != null && d.TryGetValue(k, out var v) ? v : null;
+        public static string Str(Dictionary<string, object> d, string k) { var v = Get(d, k); return v == null ? null : Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture); }
+        public static double Num(Dictionary<string, object> d, string k)
+        {
+            var v = Get(d, k);
+            if (v == null || v is string || v is bool) return 0;
+            try { return Convert.ToDouble(v, System.Globalization.CultureInfo.InvariantCulture); } catch (Exception) { return 0; }
+        }
+        public static bool Bool(Dictionary<string, object> d, string k) => Get(d, k) is bool b && b;
+        public static List<Dictionary<string, object>> List(Dictionary<string, object> d, string k) =>
+            (Get(d, k) as System.Collections.IEnumerable)?.Cast<object>().Select(Obj).Where(x => x != null).ToList() ?? new List<Dictionary<string, object>>();
+
+        public static Dictionary<string, object> Parse(string json)
+        {
+            try { return Obj(Json.DeserializeObject(json)); } catch (Exception) { return null; }
+        }
+
+        // ---- errors a person can act on ----
+
+        public static string Friendly(string raw)
+        {
+            var e = raw ?? "";
+            if (e == "Cancelled") return e;
+            if (Regex.IsMatch(e, "DRM", RegexOptions.IgnoreCase)) return "This media is DRM-protected and can't be downloaded.";
+            if (Regex.IsMatch(e, @"live (stream|event)|is_live|is live", RegexOptions.IgnoreCase)) return "Live streams can't be downloaded.";
+            if (Regex.IsMatch(e, "Unsupported URL|No suitable extractor", RegexOptions.IgnoreCase)) return "No downloadable media found here. Play the video for a few seconds, then try again.";
+            if (Regex.IsMatch(e, "HTTP Error 403", RegexOptions.IgnoreCase)) return "The site refused the download (403). Reload the page, play the media, then try again.";
+            if (Regex.IsMatch(e, "HTTP Error 40[4]|HTTP Error 410", RegexOptions.IgnoreCase)) return "The media link expired. Reload the page and try again.";
+            if (Regex.IsMatch(e, "log ?in|sign ?in|cookies|members-only|private video", RegexOptions.IgnoreCase)) return "This media needs you to be signed in. Sign in on the site, reload, and try again.";
+            e = Regex.Replace(e, @"^ERROR:\s*", "");
+            e = Regex.Replace(e, @"^\[[\w:]+\] [\w-]+: ", "");
+            return e.Length == 0 ? "Download failed" : e;
+        }
+
+        // ---- finding the media ----
+
+        public class Extracted
+        {
+            public Dictionary<string, object> Info;
+            public string InfoJson;
+            public MediaTarget Target;
+        }
+
+        static IEnumerable<string> TargetArgs(MediaTarget t, string cookieFile)
+        {
+            // Site mode: only real site extractors, so an unsupported page fails in milliseconds.
+            if (t.Mode == "site") { yield return "--ies"; yield return "default,-generic"; }
+            foreach (var h in t.Headers ?? new Dictionary<string, string>())
+            {
+                if (string.IsNullOrEmpty(h.Value) || h.Value.IndexOfAny(new[] { '\r', '\n' }) >= 0) continue;
+                if (h.Key == "User-Agent") { yield return "--user-agent"; yield return h.Value; }
+                else if (h.Key == "Referer" || h.Key == "Origin") { yield return "--add-header"; yield return h.Key + ":" + h.Value; }
+            }
+            if (cookieFile != null && File.Exists(cookieFile)) { yield return "--cookies"; yield return cookieFile; }
+        }
+
+        // Tries each target with `yt-dlp -J`; the first that yields formats wins.
+        public static async Task<Extracted> Extract(List<MediaTarget> targets, string cookieFile, Action<string, double> progress, CancellationToken ct)
+        {
+            var common = await CommonArgs(progress, ct);
+            string lastError = "";
+            for (int i = 0; i < targets.Count; i++)
+            {
+                var t = targets[i];
+                string where;
+                try { where = t.Mode == "site" ? new Uri(t.Url).Host : "the media stream"; } catch (UriFormatException) { continue; }
+                progress(targets.Count > 1 ? $"Finding the media… ({i + 1} of {targets.Count})" : "Finding the media…", -1);
+                var args = common.Concat(new[] { "-J", "--no-playlist", "--playlist-items", "1" }).Concat(TargetArgs(t, cookieFile)).Concat(new[] { "--", t.Url });
+                var r = await Run(Tools.YtDlp, args, ct);
+                if (ct.IsCancellationRequested) throw new OperationCanceledException();
+                var info = Parse(r.Stdout);
+                if (info != null && Str(info, "_type") == "playlist") info = List(info, "entries").FirstOrDefault();
+                if (info != null && (List(info, "formats").Count > 0 || Str(info, "url") != null))
+                {
+                    if (Bool(info, "is_live") || Str(info, "live_status") == "is_live") { lastError = "live stream"; continue; }
+                    return new Extracted { Info = info, InfoJson = Json.Serialize(info), Target = t };
+                }
+                var err = r.Error.Length > 0 ? r.Error : "no media found";
+                // The most specific error wins: "Unsupported URL" from a site attempt says little.
+                if (lastError.Length == 0 || !Regex.IsMatch(err, "Unsupported URL|No suitable extractor", RegexOptions.IgnoreCase)) lastError = err;
+            }
+            throw new Exception(Friendly(lastError));
+        }
+
+        // ---- playlists ----
+
+        public class PlaylistEntry { public string Url, Title; }
+
+        // A playlist's title and videos (address and title each), read without fetching any video.
+        // Private and deleted videos are left out; at most max.
+        public static async Task<(string Title, List<PlaylistEntry> Entries)> ListPlaylist(string url, int max, CancellationToken ct)
+        {
+            await Tools.EnsureYtDlp((t, f) => { }, ct);
+            var common = await CommonArgs((t, f) => { }, ct);
+            var args = common.Concat(new[] { "-J", "--flat-playlist", "--yes-playlist", "--playlist-end", max.ToString(), "--ies", "default,-generic", "--", url });
+            var r = await Run(Tools.YtDlp, args, ct);
+            if (ct.IsCancellationRequested) throw new OperationCanceledException();
+            var info = Parse(r.Stdout);
+            if (info == null || Str(info, "_type") != "playlist")
+                throw new Exception(r.Error.Length > 0 ? Friendly(r.Error) : "This page isn't a playlist");
+            var entries = new List<PlaylistEntry>();
+            foreach (var e in List(info, "entries"))
+            {
+                var title = Str(e, "title") ?? "";
+                var link = Str(e, "url") ?? Str(e, "webpage_url");
+                if (link == null && Str(e, "id") != null && Regex.IsMatch(Str(e, "ie_key") ?? "", "^Youtube$", RegexOptions.IgnoreCase))
+                    link = "https://www.youtube.com/watch?v=" + Str(e, "id");
+                if (link == null || Regex.IsMatch(title, @"^\[(Private|Deleted) video\]$")) continue;
+                entries.Add(new PlaylistEntry { Url = link, Title = title });
+            }
+            if (entries.Count == 0) throw new Exception("The playlist has no videos that can be downloaded");
+            return (Str(info, "title") ?? "Playlist", entries);
+        }
+
+        // ---- the menu's format list ----
+
+        static readonly (Regex re, string name)[] Codecs =
+        {
+            (new Regex("^avc|^h264", RegexOptions.IgnoreCase), "H.264"), (new Regex("^hev|^hvc|^h265", RegexOptions.IgnoreCase), "H.265"),
+            (new Regex("^vp0?9", RegexOptions.IgnoreCase), "VP9"), (new Regex("^av01", RegexOptions.IgnoreCase), "AV1"), (new Regex("^vp0?8", RegexOptions.IgnoreCase), "VP8"),
+        };
+        static readonly Regex AudioFile = new Regex("^(mp3|m4a|aac|ogg|oga|opus|flac|wav|weba|mka)$");
+
+        static string CodecName(string c) => Codecs.FirstOrDefault(x => x.re.IsMatch(c ?? "")).name ?? "";
+        public static double SizeOf(Dictionary<string, object> f) => Num(f, "filesize") > 0 ? Num(f, "filesize") : Num(f, "filesize_approx");
+        public static bool HasVideo(Dictionary<string, object> f)
+        {
+            var v = Str(f, "vcodec");
+            if (v != null) return v != "none";
+            return !(Str(f, "resolution") == "audio only" || Str(f, "video_ext") == "none" || AudioFile.IsMatch(Str(f, "ext") ?? ""));
+        }
+        static bool HasAudio(Dictionary<string, object> f) { var a = Str(f, "acodec"); return a == null || a != "none"; }
+        static bool Usable(Dictionary<string, object> f) =>
+            f != null && !Bool(f, "has_drm") && Str(f, "ext") != "mhtml" && Str(f, "protocol") != "mhtml"
+            && !Regex.IsMatch(Str(f, "format_note") ?? Str(f, "format") ?? "", "storyboard|images", RegexOptions.IgnoreCase)
+            && (HasVideo(f) || HasAudio(f));
+        // Direct HTTP files beat HLS/DASH copies (they get the multi-connection download); the normal
+        // audio mix beats the "-drc" (compressed) one.
+        public static bool IsDirect(Dictionary<string, object> f) => Regex.IsMatch(Str(f, "protocol") ?? "", "^https?$") && Get(f, "fragments") == null;
+        static int Rank(Dictionary<string, object> f) => (IsDirect(f) ? 4 : 0) + (Regex.IsMatch($"{Str(f, "format_id")} {Str(f, "format_note")}", "drc", RegexOptions.IgnoreCase) ? 0 : 2);
+        static double EstSize(Dictionary<string, object> f, Dictionary<string, object> info)
+        {
+            var s = SizeOf(f);
+            if (s > 0) return s;
+            return Num(f, "tbr") > 0 && Num(info, "duration") > 0 ? Math.Round(Num(f, "tbr") * 1000 / 8 * Num(info, "duration")) : 0;
+        }
+
+        public static Dictionary<string, object> BestAudioFor(Dictionary<string, object> info, string videoExt)
+        {
+            var pref = videoExt == "webm" ? "webm" : "m4a";
+            return List(info, "formats").Where(f => Usable(f) && !HasVideo(f) && HasAudio(f))
+                .OrderByDescending(f => Str(f, "ext") == pref).ThenByDescending(Rank)
+                .ThenByDescending(f => Num(f, "abr") > 0 ? Num(f, "abr") : Num(f, "tbr")).FirstOrDefault();
+        }
+
+        // One entry per resolution + container (best bitrate wins), plus the best audio-only
+        // stream per container.
+        public static List<Dictionary<string, object>> Summarize(Dictionary<string, object> info)
+        {
+            var formats = List(info, "formats");
+            if (formats.Count == 0) formats = new List<Dictionary<string, object>> { info };
+            formats = formats.Where(Usable).ToList();
+            var video = new Dictionary<string, Dictionary<string, object>>();
+            var audio = new Dictionary<string, Dictionary<string, object>>();
+            bool Better(Dictionary<string, object> f, Dictionary<string, object> cur, Func<Dictionary<string, object>, double> rate) =>
+                cur == null || Rank(f) > Rank(cur) || (Rank(f) == Rank(cur) && rate(f) > rate(cur));
+            foreach (var f in formats)
+            {
+                if (HasVideo(f))
+                {
+                    var key = $"{Num(f, "height")}|{Str(f, "ext")}";
+                    video.TryGetValue(key, out var cur);
+                    if (Better(f, cur, x => Num(x, "tbr") + Num(x, "fps") / 1000)) video[key] = f;
+                }
+                else if (HasAudio(f))
+                {
+                    var key = Str(f, "ext") ?? "";
+                    audio.TryGetValue(key, out var cur);
+                    if (Better(f, cur, x => Num(x, "abr") > 0 ? Num(x, "abr") : Num(x, "tbr"))) audio[key] = f;
+                }
+            }
+            // An HLS/DASH copy stays only if no direct file of that resolution exists.
+            var directHeights = new HashSet<double>(video.Values.Where(IsDirect).Select(f => Num(f, "height")));
+            var output = new List<Dictionary<string, object>>();
+            foreach (var f in video.Values.Where(f => IsDirect(f) || !directHeights.Contains(Num(f, "height")))
+                         .OrderByDescending(f => Num(f, "height")).ThenByDescending(f => Num(f, "tbr")).Take(10))
+            {
+                bool needsAudio = Str(f, "acodec") == "none";
+                var a = needsAudio ? BestAudioFor(info, Str(f, "ext")) : null;
+                var ext = Str(f, "ext") ?? "mp4";
+                if (needsAudio && a != null && !(ext == "mp4" && Str(a, "ext") == "m4a") && !(ext == "webm" && Str(a, "ext") == "webm")) ext = "mkv";
+                double h = Num(f, "height"), fps = Num(f, "fps");
+                var vsize = EstSize(f, info);
+                output.Add(new Dictionary<string, object>
+                {
+                    ["id"] = Str(f, "format_id"), ["type"] = "video",
+                    ["label"] = h > 0 ? $"{h}p{(fps > 30 ? Math.Round(fps).ToString() : "")}" : Str(f, "format_note") ?? "Original",
+                    ["ext"] = ext.ToUpperInvariant(), ["codec"] = CodecName(Str(f, "vcodec")),
+                    ["size"] = vsize > 0 ? vsize + (a != null ? EstSize(a, info) : 0) : 0, ["needsAudio"] = needsAudio && a != null,
+                });
+            }
+            bool directAudio = audio.Values.Any(IsDirect);
+            foreach (var f in audio.Values.Where(f => IsDirect(f) || !directAudio)
+                         .OrderByDescending(f => Num(f, "abr") > 0 ? Num(f, "abr") : Num(f, "tbr")).Take(4))
+            {
+                output.Add(new Dictionary<string, object>
+                {
+                    ["id"] = Str(f, "format_id"), ["type"] = "audio", ["label"] = "Audio", ["ext"] = (Str(f, "ext") ?? "audio").ToUpperInvariant(),
+                    ["kbps"] = Math.Round(Num(f, "abr") > 0 ? Num(f, "abr") : Num(f, "tbr")), ["size"] = EstSize(f, info),
+                });
+            }
+            return output;
+        }
+
+        // ---- the probe cache ----
+
+        public class Probe
+        {
+            public string Id, Dir, Title, Thumbnail;
+            public MediaTarget Target;
+            public DateTime At;
+            public string InfoFile => Path.Combine(Dir, "info.json");
+            public string CookieFile => Path.Combine(Dir, "cookies.txt");
+        }
+
+        static readonly Dictionary<string, Probe> probes = new Dictionary<string, Probe>();
+
+        public static Probe FindProbe(string id)
+        {
+            lock (probes) return id != null && probes.TryGetValue(id, out var p) && File.Exists(p.InfoFile) ? p : null;
+        }
+
+        // Extracts once and remembers the result for 10 minutes, so picking a format starts at once.
+        public static async Task<Dictionary<string, object>> ProbeAsync(List<MediaTarget> targets, string pageTitle, object cookies, CancellationToken ct)
+        {
+            Cleanup();
+            if (targets.Count == 0) throw new Exception("No downloadable media found here. Play it for a few seconds, then try again.");
+            await Tools.EnsureYtDlp((t, f) => { }, ct);
+            var p = new Probe { Id = Guid.NewGuid().ToString("N").Substring(0, 16), At = DateTime.UtcNow };
+            p.Dir = Path.Combine(WorkRoot, "probe-" + p.Id);
+            Directory.CreateDirectory(p.Dir);
+            WriteCookies(cookies, p.CookieFile);
+            Extracted x;
+            try { x = await Extract(targets, p.CookieFile, (t, f) => { }, ct); }
+            catch (Exception) { TryDeleteDir(p.Dir); throw; }
+            File.WriteAllText(p.InfoFile, x.InfoJson);
+            p.Target = x.Target;
+            p.Title = x.Target.Mode == "site" ? Str(x.Info, "title") : pageTitle ?? Str(x.Info, "title");
+            p.Thumbnail = Str(x.Info, "thumbnail");
+            lock (probes) probes[p.Id] = p;
+            return new Dictionary<string, object>
+            {
+                ["probeId"] = p.Id, ["title"] = p.Title ?? "", ["thumbnail"] = p.Thumbnail ?? "", ["duration"] = Num(x.Info, "duration"),
+                ["site"] = x.Target.Mode == "site" ? Str(x.Info, "extractor_key") ?? "" : "", ["formats"] = Summarize(x.Info),
+            };
+        }
+
+        static void Cleanup()
+        {
+            List<Probe> old;
+            lock (probes)
+            {
+                old = probes.Values.Where(p => DateTime.UtcNow - p.At > TimeSpan.FromMinutes(10)).ToList();
+                foreach (var p in old) probes.Remove(p.Id);
+            }
+            foreach (var p in old) TryDeleteDir(p.Dir);
+        }
+
+        public static void TryDeleteDir(string dir) { try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch (Exception) { } }
+
+        // Netscape cookies.txt (what yt-dlp's --cookies reads) from the extension's cookie list.
+        // Google/YouTube cookies never come here: the extension leaves them out.
+        public static bool WriteCookies(object cookies, string file)
+        {
+            var lines = new List<string> { "# Netscape HTTP Cookie File" };
+            foreach (var c in (cookies as System.Collections.IEnumerable)?.Cast<object>().Select(Obj).Where(x => x != null) ?? Enumerable.Empty<Dictionary<string, object>>())
+            {
+                string domain = Str(c, "domain"), path = Str(c, "path") ?? "/", name = Str(c, "name"), value = Str(c, "value") ?? "";
+                if (string.IsNullOrEmpty(domain) || string.IsNullOrEmpty(name) || new[] { domain, path, name, value }.Any(v => v.IndexOfAny(new[] { '\t', '\r', '\n' }) >= 0)) continue;
+                bool hostOnly = Bool(c, "hostOnly");
+                domain = hostOnly ? domain.TrimStart('.') : domain.StartsWith(".") ? domain : "." + domain;
+                long expiry = Bool(c, "session") ? 0 : (long)Num(c, "expirationDate");
+                lines.Add(string.Join("\t", domain, hostOnly ? "FALSE" : "TRUE", path, Bool(c, "secure") ? "TRUE" : "FALSE", expiry.ToString(), name, value));
+            }
+            if (lines.Count == 1) return false;
+            Directory.CreateDirectory(Path.GetDirectoryName(file));
+            File.WriteAllText(file, string.Join("\n", lines) + "\n");
+            return true;
+        }
+
+        // Windows-safe file name from a title.
+        public static string SafeName(string title, int max = 150)
+        {
+            var t = Regex.Replace(title ?? "", "[\\\\/:*?\"<>|\\u0000-\\u001f]", " ");
+            t = Regex.Replace(t, @"\s+", " ").Trim().Trim('.', ' ');
+            if (t.Length > max) { t = t.Substring(0, max); var cut = t.LastIndexOf(' '); if (cut > max / 2) t = t.Substring(0, cut); }
+            return t.Length == 0 ? "media" : t;
+        }
+    }
+}

@@ -1,0 +1,28 @@
+# PC-MANAGER
+
+PC Manager: one Windows app combining PC Monitor (widget + built-in player), Media Manager (download manager) and a new Speaker Cast (cast all PC audio to Google speakers). Forked from PC-MONITOR 6.2.2 (own identity: `PCManager.exe`, `%APPDATA%\PCManager`, own mutex, Run key and installer AppId).
+
+## Stack rules
+- .NET Framework 4.8 exe, **no NuGet, no extra runtime** for end users. All interop is hand-written P/Invoke/COM.
+- Built with Roslyn from the .NET SDK (`build.ps1`, needs the net48 reference assemblies in the NuGet cache; it restores them if missing). Modern C# is fine. Output is still a plain net48 exe.
+- Widget + main window are one process. `PCManagerHost.exe` is the tiny browser relay (native messaging <-> named pipe).
+
+## Layout
+- `src\*.cs`: WinForms app. Widget/FullWidget/Drawers (faces), App (MonitorApp), Media/PlayerUI (player), SpeakerAudio/SpeakerCast/Caster (casting), ManagerForm (Speakers/Downloads/Library tabs, New download, Browser setup), DownloadsLink (Bridge pipe, browser registration, extension message handler).
+- `src\Engine\`: download engine from Media Manager (namespace `PCManager.Downloads`).
+- `host\Program.cs`: PCManagerHost.exe. `extension\`: browser extension (ID `enmohcogeadpakeaccbjkeamjcckobkg`, host `com.innovationhub.pcmanager`).
+- `docs\`: PLAN.md (build order and status).
+
+## Commands
+- `build.cmd [outdir]` (or `.\build.ps1 <outdir>`): build. Use a temp outdir while an installed copy runs.
+- `PCManager.exe --snapshot=<dir>`: render widget, pop-outs and manager tabs to PNG (read-only, made-up data).
+- `PCManager.exe --casttest[=speaker]`: speaker engine check; log in %TEMP%\PCManager-cast.log.
+- `PCManager.exe --profile=<dir>`: separate downloads data folder, mutex and pipe (tests). `--register` / `--unregister`: browser link.
+- `build-installer.cmd`: Inno Setup installer in dist\.
+
+## Rules
+- Ask the user before starting any subagent.
+- Ask rather than assume; show a preview after steps (the user waived waiting for approval for steps 2-5).
+- No hover tooltips on the widget. No compact one-line mode.
+- Edit files as UTF-8 without BOM. PowerShell 5.1 reads BOM-less .ps1 as ANSI: use \u escapes for non-ASCII in scripts.
+- Never bring back old identities (PCMonitor, SysMon, SystemMonitor) except to read old settings for first-run migration.

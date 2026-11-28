@@ -1,0 +1,100 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Web.Script.Serialization;
+
+namespace PCManager.Downloads
+{
+    public static class Json
+    {
+        static readonly JavaScriptSerializer serializer = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+
+        public static T Load<T>(string path) where T : new()
+        {
+            try { if (File.Exists(path)) return serializer.Deserialize<T>(File.ReadAllText(path)) ?? new T(); }
+            catch (Exception) { TryBackup(path); }
+            return new T();
+        }
+
+        // Writes beside the file, then swaps it in, so a crash mid-save never leaves half a file.
+        public static void Save(string path, object value)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            var tmp = path + ".tmp";
+            File.WriteAllText(tmp, serializer.Serialize(value));
+            if (File.Exists(path)) File.Replace(tmp, path, null);
+            else File.Move(tmp, path);
+        }
+
+        public static T Clone<T>(T value) where T : class =>
+            value == null ? null : serializer.Deserialize<T>(serializer.Serialize(value));
+
+        static void TryBackup(string path)
+        {
+            try { File.Copy(path, path + ".broken", true); } catch (Exception) { }
+        }
+    }
+
+    public class Settings
+    {
+        public int MaxActive { get; set; } = 3;          // downloads running at once
+        public int Connections { get; set; } = 16;       // connections per download
+        public string Root { get; set; } = Categories.DefaultRoot;
+        public Dictionary<string, string> Folders { get; set; } = new Dictionary<string, string>(); // category -> folder, when changed
+        public bool CloseToTray { get; set; } = true;
+        public bool ShowToasts { get; set; } = true;
+        public bool TrayHintShown { get; set; }
+        public List<string> AutoStartExts { get; set; } = new List<string>(); // browser downloads of these types skip the dialog
+        public int ForgetFinishedDays { get; set; }      // finished downloads leave the list after this many days (0: never; files stay)
+
+        public string ToastPlace { get; set; } = "corner"; // the download notice: "corner" (by the clock), "left" (slides in, bottom-left) or "top" (drops down, middle)
+        public bool PlaySounds { get; set; } = true;       // a chime when a download finishes, a low tone when one fails
+
+        public bool WatchClipboard { get; set; } = true; // copying a link to a file offers to download it
+        public bool UpdateYtDlp { get; set; } = true;     // keep yt-dlp current (sites change often)
+        public DateTime? YtDlpCheckedUtc { get; set; }
+
+        public Dictionary<string, double> ColumnWidths { get; set; } = new Dictionary<string, double>(); // list column -> width, once dragged
+        public double[] NewDownloadAt { get; set; }       // where the New download dialog was last dragged to (left, top); null: centred
+        public bool CompactRows { get; set; }             // the list as one dense line per download
+        public string Theme { get; set; } = "dark";       // "dark", "light" or "system" (follow Windows)
+        public string AccentColor { get; set; } = "#4C9EFF";
+
+        public bool AutoStarts(string fileName)
+        {
+            var ext = Path.GetExtension(fileName ?? "").TrimStart('.');
+            return ext.Length > 0 && AutoStartExts != null && AutoStartExts.Exists(e => string.Equals(e, ext, StringComparison.OrdinalIgnoreCase));
+        }
+
+        public string FolderFor(string category) =>
+            Folders != null && Folders.TryGetValue(category ?? "Other", out var f) && !string.IsNullOrEmpty(f) ? f : Path.Combine(Root, category ?? "Other");
+
+        public static Settings Load() => Json.Load<Settings>(AppPaths.Settings);
+        public void Save() => Json.Save(AppPaths.Settings, this);
+    }
+
+    // Sites that refused split downloads: their downloads start straight on one connection.
+    public class HostRules
+    {
+        public Dictionary<string, DateTime> SingleConnection { get; set; } = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+
+        public bool IsSingle(string host) => !string.IsNullOrEmpty(host) && SingleConnection.ContainsKey(host);
+
+        public bool SetSingle(string host)
+        {
+            if (string.IsNullOrEmpty(host) || IsSingle(host)) return false;
+            SingleConnection[host] = DateTime.UtcNow;
+            Save();
+            return true;
+        }
+
+        public static HostRules Load()
+        {
+            var r = Json.Load<HostRules>(AppPaths.Hosts);
+            r.SingleConnection = new Dictionary<string, DateTime>(r.SingleConnection ?? new Dictionary<string, DateTime>(), StringComparer.OrdinalIgnoreCase);
+            return r;
+        }
+
+        public void Save() { try { Json.Save(AppPaths.Hosts, this); } catch (Exception) { } }
+    }
+}

@@ -147,6 +147,7 @@ namespace PCManager
         readonly CleanupDrawer cleanDrawer;
         readonly TodayDrawer todayDrawer;
         readonly SpeakersDrawer spkDrawer;
+        readonly DownloadsDrawer dlDrawer;
         // Speaker Cast's options (mute the PC, stop after silence, fullscreen video on the PC); null in --snapshot.
         public CastHelper CastExtras;
         // Today's screen time and stats (the Today pop-out and the daily report).
@@ -195,6 +196,9 @@ namespace PCManager
         public bool CleanupOpen { get { return cleanDrawer.IsOpen; } }
         public bool TodayOpen { get { return todayDrawer.IsOpen; } }
         public bool SpeakersOpen { get { return spkDrawer.IsOpen; } }
+        public bool DownloadsOpen { get { return dlDrawer.IsOpen; } }
+        // The browsers whose PC Manager extension has reached us (Chrome, Edge, ...).
+        public IList<string> LinkedBrowsers { get { return Bridge != null ? Bridge.Browsers : (IList<string>)new List<string>(); } }
 
         public MonitorApp(bool openSettings, string snapshot)
         {
@@ -219,6 +223,7 @@ namespace PCManager
             cleanDrawer = new CleanupDrawer(this);
             todayDrawer = new TodayDrawer(this);
             spkDrawer = new SpeakersDrawer(this);
+            dlDrawer = new DownloadsDrawer(this);
             DayLog = new DayLog(Settings);
             if (snapshot == null) DayLog.Startup();
             // The header shows the track, so the widget redraws with the player's news.
@@ -888,6 +893,16 @@ namespace PCManager
         public void ToggleCleanup() { Toggle(cleanDrawer); }
         public void ToggleToday() { Toggle(todayDrawer); }
         public void ToggleSpeakers() { Toggle(spkDrawer); }
+        public void ToggleDownloads() { Toggle(dlDrawer); }
+
+        // The New download window (a link typed or pasted in), and the browser link's setup window.
+        public void NewDownload()
+        {
+            if (Downloads == null) return;
+            new NewDownloadForm(Downloads, null, null).Show();
+        }
+
+        public void OpenBrowserSetup() { new BrowserSetupForm(this).Show(); }
 
         public void ToggleSystem() { Toggle(sysDrawer); }
 
@@ -1071,7 +1086,7 @@ namespace PCManager
             foreach (var d in Drawers) d.Follow(true);
         }
 
-        IEnumerable<Drawer> Drawers { get { return new Drawer[] { calDrawer, wxDrawer, netDrawer, sysDrawer, playerDrawer, cleanDrawer, todayDrawer, spkDrawer }; } }
+        IEnumerable<Drawer> Drawers { get { return new Drawer[] { calDrawer, wxDrawer, netDrawer, sysDrawer, playerDrawer, cleanDrawer, todayDrawer, spkDrawer, dlDrawer }; } }
 
         // Where the widget dropped at `at` ends up: its edges stick to the screen's edges.
         public Point SnapPos(Point at, Size size)
@@ -1355,6 +1370,7 @@ namespace PCManager
             bool active = DownloadsActive;
             if (active != dlWasActive) { dlWasActive = active; ApplySettings(); }
             else if (active && !hidden) Face.Render();
+            if (dlDrawer.IsOpen) dlDrawer.Follow(true); // its rows and their progress
         }
 
         public void OpenManager(ManagerTab tab) { ManagerForm.Show(this, tab); }
@@ -1559,6 +1575,8 @@ namespace PCManager
                     Caster.Volume = -1; Caster.Lag = -1;
                     Save(spkDrawer.DrawForSnapshot(PopupK), "speakers-idle.png");
                     spkDrawer.Preview = null;
+                    // The Downloads pop-out with nothing in the list (with made-up downloads: SnapDownloads).
+                    Save(dlDrawer.DrawForSnapshot(PopupK), "downloads-empty.png");
                     // The settings window's General and Tools tabs, drawn off screen.
                     using (var sf = new SettingsForm(this) { StartPosition = FormStartPosition.Manual, Location = new Point(-20000, -20000), ShowInTaskbar = false })
                     {
@@ -1668,6 +1686,9 @@ namespace PCManager
             Downloads.Items.Add(bad);
             main.Render();
             Save(main.Snapshot(), "widget-downloading.png");
+            Save(dlDrawer.DrawForSnapshot(PopupK), "downloads.png");
+            full.Render();
+            Save(full.Snapshot(), "full-downloading.png");
             Caster.FakeForSnapshot("Living Room speaker", CastState.Casting, null);
             main.Render();
             Save(main.Snapshot(), "widget-casting-and-downloading.png");
@@ -2080,7 +2101,7 @@ namespace PCManager
                 Downloads.Shutdown();
             }
             Player.Dispose();
-            foreach (var w in new LayeredWindow[] { calDrawer, wxDrawer, netDrawer, sysDrawer, playerDrawer, cleanDrawer, todayDrawer, spkDrawer, main, full })
+            foreach (var w in new LayeredWindow[] { calDrawer, wxDrawer, netDrawer, sysDrawer, playerDrawer, cleanDrawer, todayDrawer, spkDrawer, dlDrawer, main, full })
             {
                 w.AllowClose = true;
                 w.Close();

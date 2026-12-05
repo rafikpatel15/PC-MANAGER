@@ -28,19 +28,20 @@ namespace PCManager
         // glass; Top before the first section, Gap between sections, Bottom after the last.
         const float W = 200, BandH = 38, X0 = 10, TopGap = 7, Gap = 10, BottomGap = 8;
         const float BeadD = 32, BeadGap = 4;
-        const float WeatherH = 108, CpuH = 40, DialGap = 5, DialRowH = 44, NetworkH = 74, MusicH = 66, VolumeH = 37;
+        const float WeatherH = 108, CpuH = 40, DialGap = 5, DialRowH = 44, NetworkH = 74, MusicH = 66, VolumeH = 37, DownloadsH = 37;
         const float CalHead = 27, CalWeek = 15, CalRow = 18, CalFoot = 29, CalPad = 7;
         // The music card stays this long after the music stops, then the column closes up.
         static readonly TimeSpan MusicLinger = TimeSpan.FromMinutes(5);
         static float CW { get { return W - 2 * X0; } }
 
         // System: the CPU graph with small dials under it (RAM, each drive, the battery on PCs with one).
-        enum Sec { System, Weather, Network, Music, Volume, Calendar }
+        // Downloads: one slim line (how many, how far, how fast; or today's tally), "+" to add a link.
+        enum Sec { System, Weather, Network, Music, Volume, Downloads, Calendar }
 
         // What the mouse can be over: a few fixed parts, or a section's body (SectionPart + Sec).
         const int PNone = -1, PHeader = 0, PTitle = 1, PMusicBead = 2, PPowerBead = 3, PRestart = 4, PShutDown = 5,
                   PPrev = 6, PPlay = 7, PNext = 8, PSpeaker = 9, PVolume = 10, PGrip = 11, PFaceBead = 13, PCleanBead = 14,
-                  PTodayBead = 15, PLibrary = 16, SectionPart = 100;
+                  PTodayBead = 15, PLibrary = 16, PAddLink = 17, SectionPart = 100;
 
         // v3's "Colourful" palette: each section's panel colour.
         static Color Tint(Sec s)
@@ -48,6 +49,7 @@ namespace PCManager
             switch (s)
             {
                 case Sec.Music: return C(236, 112, 184);
+                case Sec.Downloads: return C(90, 205, 150);
                 case Sec.Volume: return C(180, 130, 240);
                 case Sec.Calendar: return C(255, 132, 102);
                 default: return C(70, 170, 235); // system, network, weather
@@ -124,6 +126,7 @@ namespace PCManager
                 case Sec.System: return CpuH + DialGap + DialRowH;
                 case Sec.Weather: return WeatherH;
                 case Sec.Network: return NetworkH;
+                case Sec.Downloads: return DownloadsH;
                 case Sec.Music: return MusicH;
                 case Sec.Volume: return VolumeH;
                 default: return CalendarH;
@@ -216,6 +219,10 @@ namespace PCManager
         RectangleF VolSpeaker { get { var t = VolTrack; return new RectangleF(t.X + 3, t.Y + 2, 14, 14); } }
         RectangleF VolBar { get { var t = VolTrack; var s = VolSpeaker; return new RectangleF(s.Right + 6, t.Y + 5, t.Right - s.Right - 12, t.Height - 8); } }
 
+        // The downloads section's parts: the "+" (add a link) at the heading's right, the bar under it.
+        RectangleF AddLinkRect { get { var b = Box(Sec.Downloads); return new RectangleF(b.Right - 18, b.Y - 1, 18, 18); } }
+        RectangleF DlTrack { get { var b = Box(Sec.Downloads); return new RectangleF(b.X, b.Y + 19, b.Width, 18); } }
+
         static RectangleF S(RectangleF r, float k) { return new RectangleF(r.X * k, r.Y * k, r.Width * k, r.Height * k); }
 
         // ---- the mouse's place -------------------------------------------------------------
@@ -235,6 +242,9 @@ namespace PCManager
                     case Sec.System:
                         if (app.Settings.PowerButton)
                             for (int i = 0; i < 2; i++) if (PowerIcon(i).Contains(u)) return i == 0 ? PRestart : PShutDown;
+                        break;
+                    case Sec.Downloads:
+                        if (RectangleF.Inflate(AddLinkRect, 2, 2).Contains(u)) return PAddLink;
                         break;
                     case Sec.Music:
                         for (int i = 0; i < 3; i++) if (RectangleF.Inflate(MusicButton(i), 1.5f, 1.5f).Contains(u)) return PPrev + i;
@@ -387,6 +397,7 @@ namespace PCManager
                 case Sec.System: return app.SystemOpen;
                 case Sec.Network: return app.NetworkOpen;
                 case Sec.Volume: return app.SpeakersOpen;
+                case Sec.Downloads: return app.DownloadsOpen;
                 case Sec.Music: return app.PlayerOpen || previewLit;
                 case Sec.Calendar: return app.CalendarOpen;
                 default: return false;
@@ -461,6 +472,20 @@ namespace PCManager
                         {
                             Panel(cg, panel, k, tint, lit);
                             DrawVolumeStill(cg, k, box, muted);
+                        });
+                    }
+                    break;
+                case Sec.Downloads:
+                    {
+                        string text, detail;
+                        double share;
+                        bool active = DownloadsDrawer.Summary(app.Downloads, out text, out share, out detail);
+                        bool addHot = hot == PAddLink, addDown = addHot && pressing && downPart == PAddLink;
+                        string key = lit + "|" + text + "|" + detail + "|" + Math.Round(share * 400) + "|" + addHot + addDown;
+                        Cached(g, "downloads", panel, 2, key, cg =>
+                        {
+                            Panel(cg, panel, k, tint, lit);
+                            DrawDownloads(cg, k, box, active, text, share, detail, addHot, addDown);
                         });
                     }
                     break;
@@ -901,6 +926,33 @@ namespace PCManager
             bool on = a.Available || Casting, muted = !Casting && a.Available && (a.Muted || previewMuted);
             meter.DrawLive(g, S(VolTrack, k), S(VolSpeaker, k), S(VolBar, k), k, on, muted, ShownVolume,
                            muted ? 0 : a.Level, muted ? 0 : a.PeakHold, muted ? 0 : a.Beat, hot == PVolume || draggingVolume);
+        }
+
+        // ---- downloads (new): "Downloads:" with a "+" button, then a navy bar holding the summary ---
+        // While downloading the bar fills with the overall progress and shows the speed at its right;
+        // otherwise it shows today's tally. Clicking the card opens the Downloads pop-out.
+        void DrawDownloads(Graphics g, float k, RectangleF box, bool active, string text, double share, string detail, bool addHot, bool addDown)
+        {
+            var f = fonts;
+            Gfx.Text(g, "Downloads:", f.Heading, Ink, box.X, box.Y);
+            IconButton(g, k, S(AddLinkRect, k), "", Color.White, addHot, addDown);
+            var t = S(DlTrack, k);
+            V3Glass.Track(g, t, k);
+            float pad = 6 * k;
+            if (active && share > 0)
+            {
+                var fill = new RectangleF(t.X + 2 * k, t.Y + 2 * k, Math.Max(4 * k, (t.Width - 4 * k) * (float)Math.Min(1, share)), t.Height - 4 * k);
+                using (var b = Gfx.Horizontal(fill, new[] { C(20, 170, 130), C(60, 220, 170) }))
+                using (var p = Gfx.Rounded(fill, 3 * k)) g.FillPath(b, p);
+            }
+            float dw = detail.Length > 0 ? Gfx.Measure(g, detail, f.Bold) + 8 * k : 0;
+            float ty = t.Y + (t.Height - f.Bold.GetHeight(g)) / 2;
+            if (active)
+            {
+                V3Glass.ShadowTextFit(g, Fmt.Down + " " + text, f.Bold, Color.White, t.X + pad, ty, t.Width - 2 * pad - dw, k);
+                if (dw > 0) Shade(g, detail, f.Bold, C(255, 235, 140), t.Right - pad, ty, true, k);
+            }
+            else Gfx.TextFit(g, text, f.Body, TrackSoft, t.X + pad, t.Y + (t.Height - f.Body.GetHeight(g)) / 2, t.Width - 2 * pad);
         }
 
         // ---- calendar: v3's macOS Big Sur month card ----------------------------------------
@@ -1368,6 +1420,7 @@ namespace PCManager
                     else p.Toggle();
                     break;
                 case PSpeaker: app.ToggleMute(); break;
+                case PAddLink: Render(); app.NewDownload(); break;
                 default:
                     if (part < SectionPart) { Render(); break; }
                     var s = (Sec)(part - SectionPart);
@@ -1379,6 +1432,7 @@ namespace PCManager
                         case Sec.Music: app.TogglePlayer(); break;
                         case Sec.Calendar: app.ToggleCalendar(); break;
                         case Sec.Volume: app.ToggleSpeakers(); break;
+                        case Sec.Downloads: app.ToggleDownloads(); break;
                         default: app.ToggleSystem(); break; // CPU, RAM, drives, battery
                     }
                     break;

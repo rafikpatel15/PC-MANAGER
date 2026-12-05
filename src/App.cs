@@ -291,7 +291,7 @@ namespace PCManager
             try { trayIcon = TrayArt.MakeIcon(SystemInformation.SmallIconSize.Width); } catch (Exception) { trayIcon = null; }
             tray = new NotifyIcon { Icon = trayIcon ?? SystemIcons.Application, Text = TrayPrefix, ContextMenuStrip = menu, Visible = true };
             tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ToggleHidden(); };
-            tray.MouseDoubleClick += (s, e) => { if (e.Button == MouseButtons.Left) OpenManager(ManagerTab.Speakers); };
+            tray.MouseDoubleClick += (s, e) => { if (e.Button == MouseButtons.Left) OpenManager(ManagerTab.Downloads); };
             tray.BalloonTipClicked += delegate { if (Data.Weather != null) { ShowWidget(); if (!WeatherOpen) { full.AnchorWeather(); ToggleWeather(); } } };
             menu.Opening += (s, e) => { BuildMenu(); e.Cancel = false; };
             menu.Closed += delegate { menuCard = null; };
@@ -893,6 +893,7 @@ namespace PCManager
         public void ToggleCleanup() { Toggle(cleanDrawer); }
         public void ToggleToday() { Toggle(todayDrawer); }
         public void ToggleSpeakers() { Toggle(spkDrawer); }
+        public void ShowSpeakers() { ShowWidget(); if (!spkDrawer.IsOpen) Toggle(spkDrawer); }
         public void ToggleDownloads() { Toggle(dlDrawer); }
 
         // The New download window (a link typed or pasted in), and the browser link's setup window.
@@ -1341,9 +1342,9 @@ namespace PCManager
 
         void AddManagerMenu()
         {
-            Add("Open PC Manager", () => OpenManager(ManagerTab.Speakers)).Font = new Font(menu.Font, FontStyle.Bold);
-            Add("Downloads", () => OpenManager(ManagerTab.Downloads));
-            Add("Library", () => OpenManager(ManagerTab.Library));
+            Add("Downloads", () => OpenManager(ManagerTab.Downloads)).Font = new Font(menu.Font, FontStyle.Bold);
+            Add("Music library", () => OpenManager(ManagerTab.Library));
+            Add("Speakers", () => OpenManager(ManagerTab.Speakers));
         }
 
         // The widget's downloads row: shown while something downloads or waits.
@@ -1375,6 +1376,18 @@ namespace PCManager
 
         public void OpenManager(ManagerTab tab) { ManagerForm.Show(this, tab); }
 
+        // Settings > Downloads changed: saved, the speed limit and the queue follow, and the browsers are told.
+        public void DownloadSettingsChanged()
+        {
+            if (Downloads == null) return;
+            var s = Downloads.Settings;
+            s.Save();
+            PCManager.Downloads.SpeedLimit.BytesPerSecond = Math.Max(0, s.SpeedLimitKB) * 1024L;
+            Downloads.Pump();
+            if (Bridge != null) Bridge.Broadcast(BrowserLink.Config(s));
+            if (dlDrawer.IsOpen) dlDrawer.Follow(true);
+        }
+
         // ---- downloads --------------------------------------------------------
         void StartDownloads()
         {
@@ -1401,6 +1414,8 @@ namespace PCManager
             };
             Bridge.Start();
             BrowserRegistration.Register();
+            PCManager.Downloads.SpeedLimit.BytesPerSecond = Math.Max(0, engine.SpeedLimitKB) * 1024L;
+            BrowserLink.Refreshed += d => Inform("Link refreshed", d.FileName + " carries on with its new link.");
         }
 
         void OnDownloadDone(PCManager.Downloads.DownloadItem d)
@@ -1581,14 +1596,15 @@ namespace PCManager
                     using (var sf = new SettingsForm(this) { StartPosition = FormStartPosition.Manual, Location = new Point(-20000, -20000), ShowInTaskbar = false })
                     {
                         sf.Show();
-                        foreach (var t in new[] { 0, SettingsForm.ToolsTab })
+                        string[] tabNames = { "general", "weather-calendar", "downloads", "alerts", "tools", "about" };
+                        for (int t = 0; t < tabNames.Length; t++)
                         {
                             sf.ShowTab(t);
                             Application.DoEvents();
                             using (var b = new Bitmap(sf.Width, sf.Height))
                             {
                                 sf.DrawToBitmap(b, new Rectangle(Point.Empty, sf.Size));
-                                Save((Bitmap)b.Clone(), t == 0 ? "settings-general.png" : "settings-tools.png");
+                                Save((Bitmap)b.Clone(), "settings-" + tabNames[t] + ".png");
                             }
                         }
                         sf.Close();

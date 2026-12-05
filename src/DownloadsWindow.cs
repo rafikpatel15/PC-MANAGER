@@ -1,0 +1,627 @@
+// PC Manager - the Downloads window, laid out as Internet Download Manager's: a toolbar, the
+// categories and states on the left, every download in a sortable table (name, size, progress,
+// speed, time left, website, date added), and the picked one's details underneath.
+// The Library has a window of its own; casting lives in the volume card's Speakers pop-out.
+
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Windows.Forms;
+using PCManager.Downloads;
+
+namespace PCManager
+{
+    sealed class DownloadsWindow : Form
+    {
+        static DownloadsWindow instance;
+
+        public static void ShowWindow(MonitorApp app)
+        {
+            if (instance == null || instance.IsDisposed) instance = new DownloadsWindow(app);
+            if (!instance.Visible) instance.Show();
+            if (instance.WindowState == FormWindowState.Minimized) instance.WindowState = FormWindowState.Normal;
+            instance.Activate();
+            instance.BringToFront();
+        }
+
+        // --snapshot: drawn to a PNG without showing it on screen.
+        public static void Snap(MonitorApp app, string path)
+        {
+            using (var f = new DownloadsWindow(app) { StartPosition = FormStartPosition.Manual, Location = new Point(-20000, -20000), ShowInTaskbar = false })
+            {
+                f.Show();
+                if (f.list.Items.Count > 0) f.list.Items[0].Selected = true;
+                f.Sync();
+                Application.DoEvents();
+                using (var bmp = new Bitmap(f.Width, f.Height))
+                {
+                    f.DrawToBitmap(bmp, new Rectangle(Point.Empty, f.Size));
+                    bmp.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+                }
+            }
+        }
+
+        // The left column: every download, each category, then by state.
+        sealed class Filter
+        {
+            public string Name; public Func<DownloadItem, bool> Has; public bool Heading;
+            public override string ToString() { return Name; }
+        }
+
+        readonly MonitorApp app;
+        readonly ListBox filters = new ListBox
+        {
+            Dock = DockStyle.Left, Width = 168, BorderStyle = BorderStyle.None, BackColor = Theme.Panel, ForeColor = Theme.Text,
+            DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = 26, IntegralHeight = false, Font = new Font("Segoe UI", 9.5F),
+        };
+        readonly ListView list = new ListView
+        {
+            View = View.Details, FullRowSelect = true, HideSelection = false, BorderStyle = BorderStyle.None, MultiSelect = true,
+            BackColor = Theme.Card, ForeColor = Theme.Text, Dock = DockStyle.Fill, Font = new Font("Segoe UI", 9.5F),
+            HeaderStyle = ColumnHeaderStyle.Clickable, OwnerDraw = true,
+        };
+        readonly TextBox search = new TextBox { Width = 180, BackColor = Theme.Card, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(12, 4, 0, 0) };
+        readonly Label detailName = new Label { AutoSize = false, AutoEllipsis = true, Font = new Font("Segoe UI Semibold", 10F), ForeColor = Theme.Text, UseMnemonic = false };
+        readonly Label detailText = new Label { AutoSize = false, AutoEllipsis = true, ForeColor = Theme.Muted, UseMnemonic = false };
+        readonly Label status = new Label { AutoSize = false, AutoEllipsis = true, ForeColor = Theme.Muted, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false };
+        readonly Button resumeBtn, pauseBtn, deleteBtn, refreshBtn, folderBtn;
+        readonly List<Filter> all = new List<Filter>();
+        int sortColumn = 6;   // date added
+        bool sortDown = true; // newest first
+        bool dirty = true;
+        string lastStates = "";
+        string note;          // a message in the status line for a while (refresh link, errors)
+        DateTime noteUntil;
+
+        DownloadManager M { get { return app.Downloads; } }
+
+        static readonly string[] Columns = { "File name", "Size", "Status", "Speed", "Time left", "Website", "Date added" };
+        static readonly int[] Widths = { 280, 76, 132, 86, 74, 120, 124 };
+
+        DownloadsWindow(MonitorApp app)
+        {
+            this.app = app;
+            Text = "Downloads - " + AppInfo.Name;
+            Font = new Font("Segoe UI", 9F);
+            BackColor = Theme.Panel;
+            ForeColor = Theme.Text;
+            StartPosition = FormStartPosition.CenterScreen;
+            ClientSize = new Size(1060, 620);
+            MinimumSize = new Size(720, 420);
+            KeyPreview = true;
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
+
+            // ---- the toolbar ----
+            var bar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 46, Padding = new Padding(10, 9, 8, 4), BackColor = Theme.Panel, WrapContents = false };
+            var add = Tool("+  Add URL", 92); add.BackColor = Theme.Selected;
+            resumeBtn = Tool("▶  Resume", 84);
+            pauseBtn = Tool("❚❚  Pause", 80);
+            var pauseAll = Tool("Pause all", 76);
+            deleteBtn = Tool("✕  Delete", 78);
+            refreshBtn = Tool("↻  Refresh link", 112);
+            folderBtn = Tool("Open folder", 92);
+            var clear = Tool("Clear finished", 106);
+            var settings = Tool("Settings", 76);
+
+            bar.Controls.AddRange(new Control[] { add, resumeBtn, pauseBtn, pauseAll, deleteBtn, refreshBtn, folderBtn, clear, settings, search });
+
+            // ---- the left column ----
+            AddFilter("All downloads", i => true);
+            foreach (var c in Categories.All) { var cat = c; AddFilter(c, i => i.Category == cat); }
+            AddFilter("STATE", null);
+            AddFilter("Unfinished", i => i.Status != Status.Completed);
+            AddFilter("Finished", i => i.Status == Status.Completed);
+            AddFilter("Failed", i => i.Status == Status.Failed);
+            foreach (var f in all) filters.Items.Add(f);
+            filters.SelectedIndex = 0;
+            filters.DrawItem += DrawFilter;
+            filters.SelectedIndexChanged += delegate { if (((Filter)filters.SelectedItem).Heading) filters.SelectedIndex = 0; dirty = true; Sync(); };
+
+            // ---- the table ----
+            foreach (var c in Columns) list.Columns.Add(c);
+            for (int i = 0; i < Widths.Length; i++) list.Columns[i].Width = (int)(Widths[i] * app.Scale);
+            // The file name takes whatever room the other columns leave.
+            list.Resize += delegate { FitNameColumn(); };
+            typeof(Control).GetProperty("DoubleBuffered", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(list, true, null);
+            list.DrawColumnHeader += DrawHeader;
+            list.DrawItem += (s, e) => { };
+            list.DrawSubItem += DrawCell;
+            list.ColumnClick += (s, e) =>
+            {
+                if (sortColumn == e.Column) sortDown = !sortDown;
+                else { sortColumn = e.Column; sortDown = e.Column == 1 || e.Column == 3 || e.Column == 6; }
+                dirty = true;
+                Sync();
+            };
+            list.SelectedIndexChanged += delegate { ShowDetails(); UpdateButtons(); };
+            list.DoubleClick += delegate { var d = Picked().FirstOrDefault(); if (d != null) app.OpenDownload(d); };
+            list.ContextMenuStrip = RowMenu();
+
+            // ---- the details of the picked download, and the status line ----
+            var details = new Panel { Dock = DockStyle.Bottom, Height = 100, BackColor = Theme.Panel, Padding = new Padding(14, 8, 14, 4) };
+            detailName.SetBounds(14, 8, 900, 22);
+            detailText.SetBounds(14, 32, 900, 64);
+            detailName.Anchor = detailText.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top;
+            details.Controls.Add(detailName);
+            details.Controls.Add(detailText);
+            details.Resize += delegate { detailName.Width = detailText.Width = details.ClientSize.Width - 28; };
+            var foot = new Panel { Dock = DockStyle.Bottom, Height = 26, BackColor = Theme.Track, Padding = new Padding(12, 0, 12, 0) };
+            foot.Controls.Add(status);
+            var line = new Panel { Dock = DockStyle.Bottom, Height = 1, BackColor = Theme.Track };
+            var split = new Panel { Dock = DockStyle.Left, Width = 1, BackColor = Theme.Track };
+
+            Controls.Add(list);
+            Controls.Add(split);
+            Controls.Add(filters);
+            Controls.Add(line);
+            Controls.Add(details);
+            Controls.Add(foot);
+            Controls.Add(bar);
+
+            // ---- what the buttons do ----
+            add.Click += delegate { new NewDownloadForm(M, this, null).Show(this); };
+            resumeBtn.Click += delegate { foreach (var d in Picked()) M.Start(d); };
+            pauseBtn.Click += delegate { foreach (var d in Picked()) M.Pause(d); };
+            pauseAll.Click += delegate
+            {
+                if (M.Items.Any(i => i.Status == Status.Downloading || i.Status == Status.Queued)) M.PauseAll();
+                else M.StartAll();
+            };
+            deleteBtn.Click += async delegate
+            {
+                var picked = Picked();
+                if (picked.Count == 0) return;
+                bool files = picked.Any(d => d.Status == Status.Completed && File.Exists(d.FilePath)) &&
+                    MessageBox.Show(this, "Also delete the downloaded file" + (picked.Count > 1 ? "s" : "") + " from disk?", "Delete",
+                                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
+                foreach (var d in picked) await M.Remove(d, files);
+            };
+            refreshBtn.Click += delegate { var d = Picked().FirstOrDefault(); if (d != null) RefreshLink(d); };
+            folderBtn.Click += delegate
+            {
+                var d = Picked().FirstOrDefault();
+                if (d != null) DlShell.ShowInFolder(d.Status == Status.Completed ? d.FilePath : d.Folder);
+                else { try { Directory.CreateDirectory(M.Settings.Root); MonitorApp.Open(M.Settings.Root); } catch (Exception) { } }
+            };
+            clear.Click += delegate { int n = M.ClearFinished(); Note(n == 0 ? "Nothing finished to clear." : n + " cleared from the list (the files stay on disk)."); };
+            settings.Click += delegate { app.OpenSettings(SettingsForm.DownloadsTab); };
+            search.TextChanged += delegate { dirty = true; Sync(); };
+            KeyDown += (s, e) =>
+            {
+                if (e.KeyCode == Keys.Delete && list.Focused) { deleteBtn.PerformClick(); e.Handled = true; }
+                else if (e.KeyCode == Keys.F && e.Control) { search.Focus(); e.Handled = true; }
+                else if (e.KeyCode == Keys.A && e.Control && list.Focused) { foreach (ListViewItem it in list.Items) it.Selected = true; e.Handled = true; }
+            };
+
+            M.Items.CollectionChanged += delegate { dirty = true; };
+            M.Ticked += OnTick;
+            BrowserLink.Refreshed += OnRefreshed;
+            VisibleChanged += delegate { if (Visible) { dirty = true; Sync(); } };
+            // Closing only hides it; the app and its downloads carry on.
+            FormClosing += (s, e) => { if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); } };
+            FormClosed += delegate { M.Ticked -= OnTick; BrowserLink.Refreshed -= OnRefreshed; };
+            // Laid out in 96-dpi pixels; scaled once for the screen (fonts already follow it).
+            if (Math.Abs(app.Scale - 1f) > 0.01f) Scale(new SizeF(app.Scale, app.Scale));
+            filters.ItemHeight = (int)(26 * app.Scale);
+            Sync();
+            FitNameColumn();
+        }
+
+        void OnTick() { if (Visible) Sync(); }
+
+        void FitNameColumn()
+        {
+            int others = 0;
+            for (int i = 1; i < list.Columns.Count; i++) others += list.Columns[i].Width;
+            int w = Math.Max((int)(160 * app.Scale), list.ClientSize.Width - others - 2);
+            if (list.Columns[0].Width != w) list.Columns[0].Width = w;
+        }
+
+        void OnRefreshed(DownloadItem d)
+        {
+            if (IsDisposed) return;
+            Note("New link found for " + d.FileName + ": it carries on from there.");
+            dirty = true;
+            Sync();
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        static extern IntPtr SendMessage(IntPtr hwnd, int msg, IntPtr wp, string lp);
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            SettingsForm.DarkTitleBar(Handle);
+            search.HandleCreated += delegate { SendMessage(search.Handle, 0x1501, (IntPtr)1, "Search"); }; // the box's own grey hint
+        }
+
+        static Button Tool(string text, int w)
+        {
+            var b = Ui.Btn(text, w);
+            b.Margin = new Padding(0, 0, 6, 0);
+            b.AutoSize = true; // wide enough for its label at any text scaling
+            b.Padding = new Padding(4, 0, 4, 0);
+            return b;
+        }
+
+        void AddFilter(string name, Func<DownloadItem, bool> has) { all.Add(new Filter { Name = name, Has = has, Heading = has == null }); }
+
+        void Note(string text) { note = text; noteUntil = DateTime.Now.AddSeconds(12); Sync(); }
+
+        List<DownloadItem> Picked() { return list.SelectedItems.Cast<ListViewItem>().Select(i => (DownloadItem)i.Tag).ToList(); }
+
+        // ---- the rows ----
+        IEnumerable<DownloadItem> Rows()
+        {
+            var f = filters.SelectedItem as Filter ?? all[0];
+            string q = search.Text.Trim();
+            var items = M.Items.Where(i => f.Has(i));
+            if (q.Length > 0)
+                items = items.Where(i => (i.FileName ?? "").IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                         (i.Site ?? "").IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                         (i.PageUrl ?? "").IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0);
+            Func<DownloadItem, IComparable> key;
+            switch (sortColumn)
+            {
+                case 0: key = i => (i.FileName ?? "").ToLowerInvariant(); break;
+                case 1: key = i => i.Size; break;
+                case 2: key = i => (int)i.Status * 1000 + (int)(i.Progress * 9.99); break;
+                case 3: key = i => i.Speed; break;
+                case 4: key = i => i.Status == Status.Downloading && i.Speed > 1 && i.Size > 0 ? (i.Size - i.Done) / i.Speed : double.MaxValue; break;
+                case 5: key = i => i.Site ?? ""; break;
+                default: key = i => i.AddedUtc; break;
+            }
+            return sortDown ? items.OrderByDescending(key) : items.OrderBy(key);
+        }
+
+        void Sync()
+        {
+            if (IsDisposed) return;
+            // A download changing state can move it in or out of the list shown (Unfinished, Failed...).
+            string sig = string.Join(",", M.Items.Select(i => (int)i.Status));
+            if (sig != lastStates) { lastStates = sig; dirty = true; }
+            if (dirty)
+            {
+                dirty = false;
+                var keep = new HashSet<DownloadItem>(Picked());
+                list.BeginUpdate();
+                list.Items.Clear();
+                foreach (var d in Rows())
+                {
+                    var it = new ListViewItem(d.FileName ?? "") { Tag = d, Selected = keep.Contains(d) };
+                    for (int i = 1; i < Columns.Length; i++) it.SubItems.Add("");
+                    list.Items.Add(it);
+                }
+                list.EndUpdate();
+                filters.Invalidate();
+            }
+            foreach (ListViewItem it in list.Items)
+            {
+                var d = (DownloadItem)it.Tag;
+                it.Text = d.FileName ?? "";
+                it.SubItems[1].Text = d.SizeText;
+                it.SubItems[2].Text = StatusText(d);
+                it.SubItems[3].Text = d.SpeedText;
+                it.SubItems[4].Text = d.LeftText;
+                it.SubItems[5].Text = d.Site;
+                it.SubItems[6].Text = d.AddedUtc.ToLocalTime().ToString("MMM d, h:mm tt");
+            }
+            list.Invalidate();
+            filters.Invalidate();
+            ShowDetails();
+            UpdateButtons();
+
+            var waiting = BrowserLink.Refreshing;
+            int running = M.Items.Count(i => i.Status == Status.Downloading), queued = M.Items.Count(i => i.Status == Status.Queued);
+            if (waiting != null)
+                status.Text = "Waiting for a new link for " + waiting.FileName + ": click its download link on the page again.";
+            else if (note != null && DateTime.Now < noteUntil) status.Text = note;
+            else
+                status.Text = M.Items.Count == 0
+                    ? "No downloads yet. Download something in your browser (with the PC Manager extension), or press Add URL."
+                    : M.Items.Count + " downloads · " + running + " downloading" + (queued > 0 ? " · " + queued + " waiting" : "") +
+                      (M.TotalSpeed > 0 ? " · " + Format.Bytes((long)M.TotalSpeed) + "/s" : "") +
+                      (SpeedLimit.BytesPerSecond > 0 ? " (limit " + Format.Bytes(SpeedLimit.BytesPerSecond) + "/s)" : "");
+            status.ForeColor = waiting != null ? Theme.Amber : Theme.Muted;
+        }
+
+        static string StatusText(DownloadItem d)
+        {
+            switch (d.Status)
+            {
+                case Status.Completed: return d.Missing ? "File moved or deleted" : "Complete";
+                case Status.Failed: return "Failed";
+                case Status.Paused: return d.Progress > 0 ? "Paused · " + d.Progress.ToString("0") + "%" : "Paused";
+                case Status.Queued: return "Waiting";
+                default: return d.Size > 0 ? d.Progress.ToString("0.0") + "%" : d.Done > 0 ? Format.Bytes(d.Done) : "Starting…";
+            }
+        }
+
+        void UpdateButtons()
+        {
+            var p = Picked();
+            resumeBtn.Enabled = p.Any(d => d.Status == Status.Paused || d.Status == Status.Failed);
+            pauseBtn.Enabled = p.Any(d => d.Status == Status.Downloading || d.Status == Status.Queued);
+            deleteBtn.Enabled = p.Count > 0;
+            refreshBtn.Enabled = p.Count == 1 && p[0].Status != Status.Completed;
+        }
+
+        void ShowDetails()
+        {
+            var p = Picked();
+            if (p.Count == 0)
+            {
+                detailName.Text = "";
+                detailText.Text = "Pick a download to see where it came from.";
+                return;
+            }
+            if (p.Count > 1)
+            {
+                detailName.Text = p.Count + " downloads picked";
+                detailText.Text = Format.Bytes(p.Where(d => d.Size > 0).Sum(d => d.Size)) + " in all";
+                return;
+            }
+            var x = p[0];
+            detailName.Text = x.FileName;
+            var lines = new List<string>();
+            lines.Add("From " + (x.Site.Length > 0 ? x.Site : "?") + (string.IsNullOrEmpty(x.PageUrl) ? "" : "  ·  Page: " + x.PageUrl));
+            lines.Add((x.Status == Status.Completed ? "Saved to " + x.FilePath : "Saving to " + x.Folder) + "  ·  " + x.Category);
+            string when = "Added " + x.AddedUtc.ToLocalTime().ToString("ddd, MMM d yyyy, h:mm tt");
+            if (x.FinishedUtc.HasValue) when += "  ·  Finished " + x.FinishedUtc.Value.ToLocalTime().ToString("MMM d, h:mm tt");
+            when += "  ·  via " + (x.Source ?? "?");
+            if (x.Status == Status.Failed && !string.IsNullOrEmpty(x.Error)) when += "  ·  " + Friendly.Error(x.Error);
+            else if (x.Status == Status.Downloading && x.Connections > 0) when += "  ·  " + x.Connections + " connections";
+            lines.Add(when);
+            detailText.Text = string.Join("\n", lines);
+        }
+
+        // ---- Refresh link: the address expired or moved, so get a new one from the page ----
+        void RefreshLink(DownloadItem d)
+        {
+            if (d.Status == Status.Completed) return;
+            if (d.IsMedia)
+            {
+                // Videos are looked up again from their page each time they start.
+                if (d.Status == Status.Downloading || d.Status == Status.Queued) M.Pause(d);
+                M.Start(d);
+                Note("Looking " + d.FileName + " up again from its page.");
+                return;
+            }
+            using (var w = new RefreshForm(d))
+            {
+                var r = w.ShowDialog(this);
+                if (r == DialogResult.Yes)
+                {
+                    // Watch for the next download the browser hands over.
+                    if (d.Status == Status.Downloading || d.Status == Status.Queued) M.Pause(d);
+                    BrowserLink.AwaitRefresh(d);
+                    MonitorApp.Open(d.PageUrl);
+                    Sync();
+                }
+                else if (r == DialogResult.OK) UseAddress(d, w.Address);
+            }
+        }
+
+        async void UseAddress(DownloadItem d, string url)
+        {
+            if (d.Status == Status.Downloading || d.Status == Status.Queued) M.Pause(d);
+            for (int i = 0; i < 100 && d.Status == Status.Downloading; i++) await System.Threading.Tasks.Task.Delay(50);
+            Note(M.Refresh(d, url) ? "New link set for " + d.FileName + ": it carries on from there." : "Couldn't change the link while it's still stopping. Try again.");
+        }
+
+        ContextMenuStrip RowMenu()
+        {
+            var m = new ContextMenuStrip { Renderer = new DarkMenuRenderer(), ShowImageMargin = false };
+            Func<string, Action, ToolStripMenuItem> add = (text, a) => { var it = new ToolStripMenuItem(text, null, delegate { a(); }); m.Items.Add(it); return it; };
+            var open = add("Open", () => { var d = Picked().FirstOrDefault(); if (d != null) app.OpenDownload(d); });
+            var folder = add("Show in folder", () => folderBtn.PerformClick());
+            m.Items.Add(new ToolStripSeparator());
+            var resume = add("Resume", () => resumeBtn.PerformClick());
+            var pause = add("Pause", () => pauseBtn.PerformClick());
+            var refresh = add("Refresh link…", () => refreshBtn.PerformClick());
+            m.Items.Add(new ToolStripSeparator());
+            var copy = add("Copy link", () => { var d = Picked().FirstOrDefault(); if (d != null) try { Clipboard.SetText(d.Url); } catch (Exception) { } });
+            var delete = add("Delete", () => deleteBtn.PerformClick());
+            m.Opening += (s, e) =>
+            {
+                var p = Picked();
+                if (p.Count == 0) { e.Cancel = true; return; }
+                open.Enabled = p.Count == 1 && p[0].Status == Status.Completed;
+                resume.Enabled = resumeBtn.Enabled;
+                pause.Enabled = pauseBtn.Enabled;
+                refresh.Enabled = refreshBtn.Enabled;
+                copy.Enabled = p.Count == 1;
+            };
+            return m;
+        }
+
+        // ---- drawing ----
+        void DrawFilter(object sender, DrawItemEventArgs e)
+        {
+            if (e.Index < 0) return;
+            var f = (Filter)filters.Items[e.Index];
+            bool on = (e.State & DrawItemState.Selected) != 0 && !f.Heading;
+            using (var b = new SolidBrush(on ? Theme.Selected : Theme.Panel)) e.Graphics.FillRectangle(b, e.Bounds);
+            var r = Rectangle.Inflate(e.Bounds, -12, 0);
+            if (f.Heading)
+            {
+                using (var font = new Font("Segoe UI Semibold", 8F))
+                    TextRenderer.DrawText(e.Graphics, f.Name, font, new Rectangle(r.X, r.Y + 6, r.Width, r.Height - 6), Theme.Muted, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+                return;
+            }
+            bool top = f.Name == "All downloads" || f.Name == "Unfinished" || f.Name == "Finished" || f.Name == "Failed";
+            int count = M.Items.Count(f.Has);
+            TextRenderer.DrawText(e.Graphics, (top ? "" : "   ") + f.Name, filters.Font, r, on ? Color.White : Theme.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+            if (count > 0) TextRenderer.DrawText(e.Graphics, count.ToString(), filters.Font, r, on ? Color.White : Theme.Muted, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+        }
+
+        void DrawHeader(object sender, DrawListViewColumnHeaderEventArgs e)
+        {
+            using (var br = new SolidBrush(Theme.Track)) e.Graphics.FillRectangle(br, e.Bounds);
+            string text = e.Header.Text + (e.ColumnIndex == sortColumn ? (sortDown ? "  ▾" : "  ▴") : "");
+            TextRenderer.DrawText(e.Graphics, text, list.Font, Rectangle.Inflate(e.Bounds, -6, 0), e.ColumnIndex == sortColumn ? Theme.Text : Theme.Muted,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            using (var pen = new Pen(Theme.Panel)) e.Graphics.DrawLine(pen, e.Bounds.Right - 1, e.Bounds.Y + 4, e.Bounds.Right - 1, e.Bounds.Bottom - 4);
+        }
+
+        void DrawCell(object sender, DrawListViewSubItemEventArgs e)
+        {
+            var d = (DownloadItem)e.Item.Tag;
+            bool sel = e.Item.Selected;
+            using (var br = new SolidBrush(sel ? Theme.Selected : Theme.Card)) e.Graphics.FillRectangle(br, e.Bounds);
+            var r = Rectangle.Inflate(e.Bounds, -6, 0);
+            if (e.ColumnIndex == 0)
+            {
+                // A small badge with the file's type, then its name.
+                var badge = new Rectangle(r.X, r.Y + (r.Height - 16) / 2, 34, 16);
+                using (var br = new SolidBrush(CategoryColor(d.Category))) e.Graphics.FillRectangle(br, badge);
+                using (var font = new Font("Segoe UI Semibold", 7F))
+                    TextRenderer.DrawText(e.Graphics, d.Ext, font, badge, Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                r = new Rectangle(badge.Right + 6, r.Y, r.Right - badge.Right - 6, r.Height);
+                TextRenderer.DrawText(e.Graphics, e.SubItem.Text, list.Font, r, Theme.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                return;
+            }
+            if (e.ColumnIndex == 2)
+            {
+                // The progress bar with the state written over it.
+                var bar = new Rectangle(r.X, r.Y + 3, r.Width, r.Height - 6);
+                using (var br = new SolidBrush(Theme.Track)) e.Graphics.FillRectangle(br, bar);
+                var col = d.Status == Status.Failed ? Theme.Red : d.Status == Status.Completed ? Theme.Green : d.Status == Status.Paused ? Theme.Amber : Theme.Cyan;
+                double share = d.Status == Status.Failed ? 1 : d.Progress / 100;
+                using (var br = new SolidBrush(Color.FromArgb(d.Status == Status.Failed ? 110 : 170, col)))
+                    e.Graphics.FillRectangle(br, new Rectangle(bar.X, bar.Y, (int)(bar.Width * share), bar.Height));
+                TextRenderer.DrawText(e.Graphics, e.SubItem.Text, list.Font, bar, Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                return;
+            }
+            TextRenderer.DrawText(e.Graphics, e.SubItem.Text, list.Font, r, Theme.Muted, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+        }
+
+        static Color CategoryColor(string c)
+        {
+            switch (c)
+            {
+                case "Video": return Color.FromArgb(200, 70, 90);
+                case "Audio": return Color.FromArgb(200, 90, 170);
+                case "Documents": return Color.FromArgb(60, 130, 210);
+                case "Pictures": return Color.FromArgb(40, 160, 130);
+                case "Compressed": return Color.FromArgb(190, 130, 40);
+                case "Programs": return Color.FromArgb(120, 90, 200);
+                default: return Color.FromArgb(100, 100, 115);
+            }
+        }
+    }
+
+    // "Refresh link": get the address again from the page (Yes), or paste one (OK).
+    sealed class RefreshForm : Form
+    {
+        readonly TextBox address = new TextBox();
+        public string Address { get { return address.Text.Trim(); } }
+
+        public RefreshForm(DownloadItem d)
+        {
+            Text = "Refresh link";
+            Font = new Font("Segoe UI", 9F);
+            BackColor = Theme.Panel;
+            ForeColor = Theme.Text;
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            MaximizeBox = MinimizeBox = false;
+            StartPosition = FormStartPosition.CenterParent;
+            ClientSize = new Size(500, 214);
+            ShowInTaskbar = false;
+
+            bool page = !string.IsNullOrEmpty(d.PageUrl);
+            var head = new Label { Text = d.FileName, Font = new Font("Segoe UI Semibold", 10F), AutoSize = false, AutoEllipsis = true, Location = new Point(14, 12), Size = new Size(472, 22), UseMnemonic = false };
+            var text = new Label
+            {
+                AutoSize = false, Location = new Point(14, 38), Size = new Size(472, 52), ForeColor = Theme.Muted, UseMnemonic = false,
+                Text = page
+                    ? "Links to files often expire. Open the page it came from and click its download link again: PC Manager takes the new address and carries on from where it stopped."
+                    : "There's no page saved for this download. Paste a new address for the same file: PC Manager carries on from where it stopped.",
+            };
+            var openPage = Ui.Btn("Open the page", 120);
+            openPage.Location = new Point(14, 92);
+            openPage.Visible = page;
+            openPage.BackColor = Theme.Selected;
+            openPage.Click += delegate { DialogResult = DialogResult.Yes; Close(); };
+            var or = new Label { Text = page ? "or paste a new address:" : "New address:", AutoSize = true, ForeColor = Theme.Muted, Location = new Point(14, 132) };
+            address.SetBounds(14, 152, 472, 24);
+            address.BackColor = Theme.Card;
+            address.ForeColor = Theme.Text;
+            address.BorderStyle = BorderStyle.FixedSingle;
+            var use = Ui.Btn("Use this address", 120);
+            use.Location = new Point(286, 182);
+            var cancel = Ui.Btn("Cancel", 70);
+            cancel.Location = new Point(416, 182);
+            use.Click += delegate
+            {
+                Uri u;
+                if (!Uri.TryCreate(Address, UriKind.Absolute, out u) || (u.Scheme != "http" && u.Scheme != "https")) { address.Focus(); return; }
+                DialogResult = DialogResult.OK;
+                Close();
+            };
+            cancel.Click += delegate { DialogResult = DialogResult.Cancel; Close(); };
+            Controls.AddRange(new Control[] { head, text, openPage, or, address, use, cancel });
+            CancelButton = cancel;
+            ClientSize = new Size(500, 216);
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            SettingsForm.DarkTitleBar(Handle);
+        }
+    }
+
+    // The music library in a window of its own (from the volume card's pop-out, the music card and the tray).
+    sealed class LibraryWindow : Form
+    {
+        static LibraryWindow instance;
+
+        public static void ShowWindow(MonitorApp app)
+        {
+            if (instance == null || instance.IsDisposed) instance = new LibraryWindow(app);
+            if (!instance.Visible) instance.Show();
+            if (instance.WindowState == FormWindowState.Minimized) instance.WindowState = FormWindowState.Normal;
+            instance.Activate();
+            instance.BringToFront();
+        }
+
+        public static void Snap(MonitorApp app, string path)
+        {
+            using (var f = new LibraryWindow(app) { StartPosition = FormStartPosition.Manual, Location = new Point(-20000, -20000), ShowInTaskbar = false })
+            {
+                f.Show();
+                Application.DoEvents();
+                using (var bmp = new Bitmap(f.Width, f.Height))
+                {
+                    f.DrawToBitmap(bmp, new Rectangle(Point.Empty, f.Size));
+                    bmp.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+                }
+            }
+        }
+
+        LibraryWindow(MonitorApp app)
+        {
+            Text = "Music library - " + AppInfo.Name;
+            Font = new Font("Segoe UI", 9F);
+            BackColor = Theme.Panel;
+            ForeColor = Theme.Text;
+            StartPosition = FormStartPosition.CenterScreen;
+            ClientSize = new Size(760, 500);
+            MinimumSize = new Size(560, 360);
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
+            var page = new LibraryPage(app) { Dock = DockStyle.Fill };
+            Controls.Add(page);
+            Shown += delegate { page.Shown(); };
+            FormClosing += (s, e) => { if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); } };
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            SettingsForm.DarkTitleBar(Handle);
+        }
+    }
+}

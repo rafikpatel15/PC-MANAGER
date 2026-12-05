@@ -13,7 +13,7 @@ namespace PCManager
     sealed class SpeakersDrawer : Drawer
     {
         const float W = 320, Pad = 14, Gap = 8, StatusH = 70, VolH = 30, RowH = 36, OptH = 30, LabelH = 22;
-        const int ScanPart = 1, VolumePart = 2, PcRow = 10, SpeakerRow = 20, OptMute = 40, OptVideo = 41, OptSilence = 42, OptResume = 43, MinutesPart = 44;
+        const int ScanPart = 1, VolumePart = 2, LibraryPart = 3, PcRow = 10, SpeakerRow = 20, OptMute = 40, OptVideo = 41, OptSilence = 42, OptResume = 43, MinutesPart = 44;
         const int MaxRows = 6;
 
         static readonly Color Edge = Color.FromArgb(150, 92, 230);
@@ -43,6 +43,8 @@ namespace PCManager
         protected override SizeF BaseSize { get { return new SizeF(W, H); } }
 
         RectangleF ScanRect { get { return new RectangleF(W - 44 - 74, 12, 74, 22); } }
+        // The music library (its own window): casting and the library live together here.
+        RectangleF LibraryRect { get { return new RectangleF(W - 44 - 74 - 6 - 84, 12, 84, 22); } }
         RectangleF VolTrack { get { return new RectangleF(Pad + 112, VolY + 11, W - 2 * Pad - 112 - 44, 8); } }
         RectangleF RowRect(int i) { return new RectangleF(Pad, RowsY + i * RowH, W - 2 * Pad, RowH - 4); }
         RectangleF OptRect(int i) { return new RectangleF(Pad, OptY + i * OptH, W - 2 * Pad, OptH - 3); }
@@ -57,6 +59,7 @@ namespace PCManager
         protected override int PartAt(PointF u)
         {
             if (ScanRect.Contains(u)) return ScanPart;
+            if (LibraryRect.Contains(u)) return LibraryPart;
             if (ShowVolume && RectangleF.Inflate(VolTrack, 6, 8).Contains(u)) return VolumePart;
             if (RowRect(0).Contains(u)) return PcRow;
             var list = Devices;
@@ -70,6 +73,7 @@ namespace PCManager
         {
             var s = app.Settings;
             if (part == ScanPart) { if (!C.Scanning) C.ScanAsync(); }
+            else if (part == LibraryPart) { app.CloseDrawers(); app.OpenManager(ManagerTab.Library); return; }
             else if (part == VolumePart) SetVolumeAt(u.X, true);
             else if (part == PcRow) { if (Casting) app.StopCasting(); }
             else if (part >= SpeakerRow && part < SpeakerRow + MaxRows)
@@ -134,6 +138,7 @@ namespace PCManager
             Gfx.GlassPanel(g, new RectangleF(0.5f * k, 0.5f * k, W * k - k, H * k - k), 18 * k, k, Edge, MainWidget.EdgeC, MainWidget.EdgeB, Color.Empty);
             DrawClose(g, k);
             Gfx.Text(g, "Speakers", f.Title, Gfx.Ink, (Pad + 4) * k, (Pad - 3) * k);
+            PillButton(g, k, LibraryRect, "\u266B  Library", TPink, hotPart == LibraryPart);
             PillButton(g, k, ScanRect, C.Scanning ? "Scanning…" : "Scan", C.Scanning ? Gfx.Mix(TViolet, Color.Gray, 0.45f) : TViolet, hotPart == ScanPart);
 
             DrawStatus(g, k);

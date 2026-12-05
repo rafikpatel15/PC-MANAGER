@@ -226,6 +226,22 @@
   const isVideo = (m) => (m === FRAME ? !frameMedia() || isVideo(frameMedia()) : m.tagName === 'VIDEO');
   const srcOf = (m) => m.currentSrc || m.src || m.querySelector?.('source[src]')?.src || '';
 
+  // --- the button's settings (PC Manager > Settings > Downloads) ----------------------------
+  // buttonOn: shown on this site at all; place: top, right, bottom or corner (pop-out).
+  let buttonOn = true;
+  let place = 'top';
+  async function loadConfig() {
+    try {
+      const c = await api('config');
+      buttonOn = c.show !== false;
+      place = c.place || 'top';
+    } catch { /* the extension is updating: keep the defaults */ }
+    if (!buttonOn) { hideButton(true); if (typeof hidePill === 'function') hidePill(true); }
+    else placeButton();
+  }
+  chrome.runtime.onMessage.addListener((msg) => { if (msg && msg.type === 'mm-config') loadConfig(); });
+  loadConfig();
+
   // --- the Download button over players ---------------------------------------------------
   let btn = null;
   let current = null; // media element the button belongs to
@@ -263,11 +279,19 @@
     const h = btn.offsetHeight || 30;
     let x;
     let y;
-    if (isVideo(current)) {
-      // Top centre: player titles sit top-left and share/menu buttons top-right.
-      x = r.left + (r.width - w) / 2;
-      y = Math.max(r.top, 0) + 10;
-      if (y + h > r.bottom - 8) y = r.top + 4;
+    if (place === 'corner') {
+      // Pop-out: the page's bottom-right corner, away from the player's own controls.
+      x = innerWidth - w - 18;
+      y = innerHeight - h - 18;
+    } else if (isVideo(current)) {
+      // Settings > Downloads > Position. Top centre by default: player titles sit top-left and
+      // share/menu buttons top-right.
+      const top = Math.max(r.top, 0);
+      const bottom = Math.min(r.bottom, innerHeight);
+      if (place === 'right') { x = r.right - w - 12; y = top + 10; }
+      else if (place === 'bottom') { x = r.left + (r.width - w) / 2; y = bottom - h - 56; if (y < top + 4) y = bottom - h - 6; }
+      else { x = r.left + (r.width - w) / 2; y = top + 10; }
+      if (y + h > r.bottom - 8 && place !== 'bottom') y = r.top + 4;
     } else {
       // Audio bars are short; sit just above the right end, or below if there's no room.
       x = r.right - w;
@@ -290,7 +314,7 @@
     clearTimeout(hideTimer);
     if (!btn || menu || btnBusy) return;
     const hide = () => { btn.classList.remove('show'); current = null; };
-    now === true ? hide() : (hideTimer = setTimeout(hide, 1200));
+    now === true ? hide() : (hideTimer = setTimeout(hide, place === 'corner' ? 4000 : 1200)); // the corner is further to reach
   }
   const scheduleHide = () => hideButton(false);
 
@@ -312,6 +336,7 @@
   let rafPending = false;
   function onPointerMove(e) {
     pointer = { x: e.clientX, y: e.clientY };
+    if (!buttonOn) return;
     if (rafPending) return;
     rafPending = true;
     requestAnimationFrame(() => {
@@ -506,6 +531,7 @@
   let pillTimer = 0;
 
   function showPill(info) {
+    if (!buttonOn) return; // hidden on this site, or turned off
     if (innerWidth < 220 || innerHeight < 120) return; // tiny/hidden frames: nobody would see it
     clearTimeout(pillTimer);
     pillInfo = info;

@@ -232,7 +232,8 @@ namespace PCManager.Downloads
                 "--concurrent-fragments", Fragments.ToString(), "--no-mtime", "--no-part", "-o", Path.Combine(WorkDir, $"stream{i}.%(ext)s"),
                 "--progress-template", "download:[dl] %(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s",
                 "--print", "after_move:[file] %(filepath)s",
-            }).Concat(File.Exists(cookieFile) ? new[] { "--cookies", cookieFile } : new string[0]);
+            }).Concat(File.Exists(cookieFile) ? new[] { "--cookies", cookieFile } : new string[0])
+              .Concat(SpeedLimit.BytesPerSecond > 0 ? new[] { "--limit-rate", SpeedLimit.BytesPerSecond.ToString() } : new string[0]);
             var r = await Media.Run(Tools.YtDlp, args, ct, l =>
             {
                 var m = Regex.Match(l, @"^\[dl\] ([\d.]+|NA)\|([\d.]+|NA|None)\|([\d.]+|NA|None)\|([\d.]+|NA|None)");

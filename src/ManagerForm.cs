@@ -1,5 +1,5 @@
-// PC Manager - the main window: tabs [Speakers] [Downloads] [Library].
-// Plain WinForms controls in the app's dark colours; the widget stays the quick view, this is the full one.
+// PC Manager - shared bits of the Downloads and Library windows (Ui helpers), the Library page, and the
+// New download and Browser setup dialogs. Plain WinForms controls in the app's dark colours.
 
 using System;
 using System.Collections.Generic;
@@ -98,294 +98,27 @@ namespace PCManager
         }
     }
 
-    sealed class ManagerForm : Form
+    // Where the old main window's tabs went: Downloads and the Library have windows of their own;
+    // casting is in the volume card's Speakers pop-out.
+    static class ManagerForm
     {
-        readonly MonitorApp app;
-        readonly List<Button> tabButtons = new List<Button>();
-        readonly List<Control> pages = new List<Control>();
-        readonly SpeakersPage speakers;
-        readonly DownloadsPage downloads;
-        readonly LibraryPage library;
-        ManagerTab current;
-        static ManagerForm instance;
-
         public static void Show(MonitorApp app, ManagerTab tab)
         {
-            if (instance == null || instance.IsDisposed) instance = new ManagerForm(app);
-            instance.Select(tab);
-            if (!instance.Visible) instance.Show();
-            if (instance.WindowState == FormWindowState.Minimized) instance.WindowState = FormWindowState.Normal;
-            instance.Activate();
-            instance.BringToFront();
+            if (tab == ManagerTab.Library) LibraryWindow.ShowWindow(app);
+            else if (tab == ManagerTab.Speakers) app.ShowSpeakers();
+            else DownloadsWindow.ShowWindow(app);
         }
 
-        // --snapshot: the three tabs drawn to PNG files without showing the window.
+        // --snapshot: the two windows drawn to PNG files.
         public static void Snap(MonitorApp app, string dir)
         {
-            var f = new ManagerForm(app);
-            f.StartPosition = FormStartPosition.Manual;
-            f.Location = new Point(-5000, -5000);
-            f.Show();
-            string[] names = { "manager-speakers.png", "manager-downloads.png", "manager-library.png" };
-            for (int i = 0; i < names.Length; i++)
-            {
-                f.Select((ManagerTab)i);
-                Application.DoEvents();
-                using (var bmp = new Bitmap(f.ClientSize.Width, f.ClientSize.Height))
-                {
-                    f.DrawToBitmap(bmp, new Rectangle(0, 0, f.Width, f.Height));
-                    bmp.Save(Path.Combine(dir, names[i]), System.Drawing.Imaging.ImageFormat.Png);
-                }
-            }
-            f.Dispose();
-        }
-
-        ManagerForm(MonitorApp app)
-        {
-            this.app = app;
-            Text = AppInfo.Name;
-            Font = new Font("Segoe UI", 9F);
-            BackColor = Theme.Panel;
-            ForeColor = Theme.Text;
-            StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(820, 520);
-            MinimumSize = new Size(640, 400);
-            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
-
-            speakers = new SpeakersPage(app);
-            downloads = new DownloadsPage(app);
-            library = new LibraryPage(app);
-            var tabs = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 40, Padding = new Padding(8, 6, 0, 0), BackColor = Theme.Panel };
-            string[] names = { "Speakers", "Downloads", "Library" };
-            var all = new Control[] { speakers, downloads, library };
-            for (int i = 0; i < names.Length; i++)
-            {
-                int index = i;
-                var b = new Button
-                {
-                    Text = names[i], Width = 110, Height = 28, FlatStyle = FlatStyle.Flat, ForeColor = Theme.Muted, BackColor = Theme.Panel,
-                    Cursor = Cursors.Hand, UseVisualStyleBackColor = false,
-                };
-                b.FlatAppearance.BorderSize = 0;
-                b.FlatAppearance.MouseOverBackColor = Theme.MenuHover;
-                b.Click += delegate { Select((ManagerTab)index); };
-                tabButtons.Add(b);
-                tabs.Controls.Add(b);
-                pages.Add(all[i]);
-                all[i].Dock = DockStyle.Fill;
-                all[i].Visible = false;
-            }
-            var body = new Panel { Dock = DockStyle.Fill };
-            foreach (var p in pages) body.Controls.Add(p);
-            Controls.Add(body);
-            Controls.Add(tabs);
-            // Closing the window only hides it: the widget and the tray stay.
-            FormClosing += (s, e) => { if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); } };
-            Select(ManagerTab.Speakers);
-        }
-
-        void Select(ManagerTab tab)
-        {
-            current = tab;
-            for (int i = 0; i < pages.Count; i++)
-            {
-                bool on = i == (int)tab;
-                pages[i].Visible = on;
-                tabButtons[i].ForeColor = on ? Theme.Cyan : Theme.Muted;
-                tabButtons[i].Font = new Font("Segoe UI" + (on ? " Semibold" : ""), 9.5F);
-            }
-            ((IPage)pages[(int)tab]).Shown();
+            DownloadsWindow.Snap(app, Path.Combine(dir, "downloads-window.png"));
+            LibraryWindow.Snap(app, Path.Combine(dir, "library-window.png"));
         }
     }
 
     interface IPage { void Shown(); }
 
-    // ---------------------------------------------------------------- Speakers --
-    sealed class SpeakersPage : Panel, IPage
-    {
-        readonly MonitorApp app;
-        readonly ListView list = Ui.List("Speaker", "Model", "Status");
-        readonly Label status = Ui.Text("", true);
-        readonly TrackBar volume = new TrackBar { Minimum = 0, Maximum = 100, TickStyle = TickStyle.None, Width = 220, Height = 28, BackColor = Theme.Panel };
-        readonly Label volumeText = Ui.Text("Speaker volume");
-        readonly Button castBtn = Ui.Btn("Cast to this"), stopBtn = Ui.Btn("Stop"), scanBtn = Ui.Btn("Scan");
-        readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 700 };
-        bool settingVolume;
-        string signature = "";
-
-        public SpeakersPage(MonitorApp app)
-        {
-            this.app = app;
-            BackColor = Theme.Panel;
-            var bar = Ui.Bar();
-            bar.Controls.AddRange(new Control[] { castBtn, stopBtn, scanBtn });
-            var foot = new Panel { Dock = DockStyle.Bottom, Height = 108, BackColor = Theme.Panel, Padding = new Padding(14, 8, 14, 8) };
-            volumeText.Location = new Point(14, 10);
-            volume.Location = new Point(10, 30);
-            status.Location = new Point(14, 62);
-            status.MaximumSize = new Size(760, 0);
-            var resume = new CheckBox { Text = "Resume casting to the last speaker when PC Manager starts", AutoSize = true, ForeColor = Theme.Text, Location = new Point(300, 34), Checked = app.Settings.CastResume };
-            resume.CheckedChanged += delegate { app.Settings.CastResume = resume.Checked; app.Settings.Save(); };
-            foot.Controls.AddRange(new Control[] { volumeText, volume, status, resume });
-            Controls.Add(list);
-            Controls.Add(foot);
-            Controls.Add(bar);
-            Ui.Fit(list, 250, 200, 280);
-
-            castBtn.Click += delegate { var d = Selected(); if (d != null) app.CastToSpeaker(d); };
-            stopBtn.Click += delegate { app.StopCasting(); };
-            scanBtn.Click += delegate { app.Caster.ScanAsync(); };
-            list.DoubleClick += delegate { var d = Selected(); if (d != null) app.CastToSpeaker(d); };
-            volume.ValueChanged += delegate
-            {
-                if (settingVolume) return;
-                app.SetSpeakerVolume(volume.Value / 100.0);
-            };
-            timer.Tick += delegate { Refresh2(); };
-            VisibleChanged += delegate { if (Visible) { timer.Start(); Refresh2(); } else timer.Stop(); };
-        }
-
-        CastDevice Selected()
-        {
-            if (list.SelectedItems.Count == 0) return null;
-            return list.SelectedItems[0].Tag as CastDevice;
-        }
-
-        public void Shown()
-        {
-            if (app.Caster.Devices.Count == 0 && !app.Caster.Scanning) app.Caster.ScanAsync();
-            Refresh2();
-        }
-
-        void Refresh2()
-        {
-            var c = app.Caster;
-            var devices = c.Devices;
-            var target = c.Target;
-            string sig = string.Join("|", devices.Select(d => d.Id + d.Name)) + "/" + (c.Active && target != null ? target.Id + c.State : "") + "/" + c.Scanning;
-            if (sig != signature)
-            {
-                signature = sig;
-                string keep = Selected() == null ? null : Selected().Id;
-                list.BeginUpdate();
-                list.Items.Clear();
-                foreach (var d in devices)
-                {
-                    bool on = c.Active && target != null && target.Id == d.Id;
-                    string st = on ? (c.State == CastState.Casting ? "Casting" : c.State == CastState.Reconnecting ? "Reconnecting..." : "Connecting...") : "";
-                    var it = new ListViewItem(d.Name + (d.IsGroup ? " (group)" : "")) { Tag = d, Selected = d.Id == keep || (keep == null && on) };
-                    it.SubItems.Add(d.Model ?? "");
-                    it.SubItems.Add(st);
-                    list.Items.Add(it);
-                }
-                list.EndUpdate();
-            }
-            stopBtn.Enabled = c.Active;
-            scanBtn.Enabled = !c.Scanning;
-            scanBtn.Text = c.Scanning ? "Scanning..." : "Scan";
-            if (!c.Active)
-                status.Text = devices.Count == 0
-                    ? (c.Scanning ? "Looking for speakers on your network..." : "No speakers found. The PC and the speaker must be on the same Wi-Fi network (set to Private).")
-                    : "Pick a speaker and press Cast. All sound playing on this PC goes to it.";
-            else
-                status.Text = (c.Note ?? "") != "" ? c.Note : (c.State == CastState.Casting ? "Casting all PC sound" + (c.Lag >= 0 ? " (speaker " + c.Lag.ToString("0.0") + " s behind)" : "") : "Connecting...");
-            status.ForeColor = c.Active && !string.IsNullOrEmpty(c.Note) ? Theme.Amber : Theme.Muted;
-            volume.Enabled = c.Active;
-            volumeText.Text = "Speaker volume" + (c.Active && c.Volume >= 0 ? "  " + (int)Math.Round(c.Volume * 100) + "%" : "");
-            if (c.Active && c.Volume >= 0 && !volume.Focused)
-            {
-                settingVolume = true;
-                volume.Value = Math.Max(0, Math.Min(100, (int)Math.Round(c.Volume * 100)));
-                settingVolume = false;
-            }
-        }
-    }
-
-    // --------------------------------------------------------------- Downloads --
-    sealed class DownloadsPage : Panel, IPage
-    {
-        readonly MonitorApp app;
-        readonly ListView list = Ui.List("File", "Size", "Progress", "Speed", "Left", "Status");
-        readonly Label footer = Ui.Text("", true);
-        bool dirty = true;
-
-        DownloadManager M { get { return app.Downloads; } }
-
-        public DownloadsPage(MonitorApp app)
-        {
-            this.app = app;
-            BackColor = Theme.Panel;
-            var bar = Ui.Bar();
-            var add = Ui.Btn("Add link", 84); var pause = Ui.Btn("Pause", 70); var resume = Ui.Btn("Resume", 76); var remove = Ui.Btn("Remove", 76);
-            var folder = Ui.Btn("Show in folder", 124); var clear = Ui.Btn("Clear finished", 112); var browser = Ui.Btn("Browser setup", 112);
-            bar.Controls.AddRange(new Control[] { add, pause, resume, remove, folder, clear, browser });
-            var foot = new Panel { Dock = DockStyle.Bottom, Height = 26, BackColor = Theme.Panel };
-            footer.Location = new Point(14, 5);
-            foot.Controls.Add(footer);
-            Controls.Add(list);
-            Controls.Add(foot);
-            Controls.Add(bar);
-            Ui.Fit(list, 290, 80, 140, 90, 70, 130);
-
-            add.Click += delegate { var f = new NewDownloadForm(M, this, null); f.Show(this); };
-            pause.Click += delegate { foreach (var d in Picked()) M.Pause(d); };
-            resume.Click += delegate { foreach (var d in Picked()) M.Start(d); };
-            remove.Click += async delegate
-            {
-                var picked = Picked();
-                if (picked.Count == 0) return;
-                bool files = picked.Any(d => d.Status == Status.Completed && File.Exists(d.FilePath)) &&
-                    MessageBox.Show(this, "Also delete the downloaded files from disk?", "Remove", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
-                foreach (var d in picked) await M.Remove(d, files);
-            };
-            folder.Click += delegate { var d = Picked().FirstOrDefault(); if (d != null) DlShell.ShowInFolder(d.Status == Status.Completed ? d.FilePath : d.Folder); };
-            clear.Click += delegate { M.ClearFinished(); };
-            browser.Click += delegate { new BrowserSetupForm(app).Show(this); };
-            list.DoubleClick += delegate { var d = Picked().FirstOrDefault(); if (d != null) app.OpenDownload(d); };
-            list.KeyDown += (s, e) => { if (e.KeyCode == Keys.Delete) remove.PerformClick(); };
-
-            M.Items.CollectionChanged += delegate { dirty = true; };
-            M.Ticked += delegate { if (Visible) Sync(); };
-            VisibleChanged += delegate { if (Visible) Sync(); };
-        }
-
-        List<DownloadItem> Picked() { return list.SelectedItems.Cast<ListViewItem>().Select(i => (DownloadItem)i.Tag).ToList(); }
-
-        public void Shown() { dirty = true; Sync(); }
-
-        void Sync()
-        {
-            if (dirty)
-            {
-                dirty = false;
-                var keep = new HashSet<DownloadItem>(Picked());
-                list.BeginUpdate();
-                list.Items.Clear();
-                foreach (var d in M.Items)
-                {
-                    var it = new ListViewItem(d.FileName ?? "") { Tag = d, Selected = keep.Contains(d) };
-                    for (int i = 0; i < 5; i++) it.SubItems.Add("");
-                    list.Items.Add(it);
-                }
-                list.EndUpdate();
-            }
-            foreach (ListViewItem it in list.Items)
-            {
-                var d = (DownloadItem)it.Tag;
-                it.Text = d.FileName ?? "";
-                it.SubItems[1].Text = d.SizeText;
-                it.SubItems[2].Text = d.Progress.ToString("0") + "%";
-                it.SubItems[3].Text = d.SpeedText;
-                it.SubItems[4].Text = d.LeftText;
-                it.SubItems[5].Text = d.StateText;
-            }
-            list.Invalidate();
-            int running = M.Items.Count(i => i.Status == Status.Downloading);
-            footer.Text = M.Items.Count == 0
-                ? "No downloads yet. Click a download in your browser (with the PC Manager extension), or press Add link."
-                : M.Items.Count + " downloads · " + running + " running" + (M.TotalSpeed > 0 ? " · " + Format.Bytes((long)M.TotalSpeed) + "/s" : "");
-        }
-    }
 
     // ----------------------------------------------------------------- Library --
     sealed class LibraryPage : Panel, IPage

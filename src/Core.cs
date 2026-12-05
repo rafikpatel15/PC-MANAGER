@@ -20,9 +20,9 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyDescription("PC Manager")]
 [assembly: System.Reflection.AssemblyCompany("INNOVATION HUB")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (c) 2026 Rafik Patel. MIT License.")]
-[assembly: System.Reflection.AssemblyVersion("0.1.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("0.1.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("0.1.0")] // shown by the installer and About
+[assembly: System.Reflection.AssemblyVersion("0.2.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.2.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("0.2.0")] // shown by the installer and About
 
 namespace PCManager
 {
@@ -259,6 +259,17 @@ namespace PCManager
         public bool CastStopSilent = true, CastVideoOnPc = true;
         public int CastSilenceMin = 15;
         public string CastMutedDevice = "", CastMutedSpeaker = "";
+        // The Full face: the cards turned off in Settings (names, comma-separated), and the calendar
+        // card as the whole month (otherwise today's date and what's on).
+        public string FullHidden = "";
+        public bool CalendarFull;
+        public bool FullShows(string card) { return !FullHidden.Split(',').Any(x => string.Equals(x.Trim(), card, StringComparison.OrdinalIgnoreCase)); }
+        public void SetFullShows(string card, bool show)
+        {
+            var list = FullHidden.Split(',').Select(x => x.Trim()).Where(x => x.Length > 0 && !string.Equals(x, card, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (!show) list.Add(card);
+            FullHidden = string.Join(",", list);
+        }
         // The cards' text size (0 small, 1 normal, 2 large, 3 extra large), and compact cards (the
         // main reading only, shorter).
         public int TextSize = 1;
@@ -475,6 +486,8 @@ namespace PCManager
                         case "CastSilenceMin": if (int.TryParse(v, out n)) s.CastSilenceMin = Math.Max(1, Math.Min(240, n)); break;
                         case "CastMutedDevice": s.CastMutedDevice = v; break;
                         case "CastMutedSpeaker": s.CastMutedSpeaker = v; break;
+                        case "FullHidden": s.FullHidden = v; break;
+                        case "CalendarFull": if (bool.TryParse(v, out b)) s.CalendarFull = b; break;
                         case "TextSize": if (int.TryParse(v, out n)) s.TextSize = Math.Max(0, Math.Min(3, n)); break;
                         case "CompactCards": if (bool.TryParse(v, out b)) s.CompactCards = b; break;
                         case "CleanTemp": if (bool.TryParse(v, out b)) s.CleanTemp = b; break;
@@ -560,6 +573,8 @@ namespace PCManager
             lines.Add("CastSilenceMin=" + CastSilenceMin);
             lines.Add("CastMutedDevice=" + CastMutedDevice);
             lines.Add("CastMutedSpeaker=" + CastMutedSpeaker);
+            lines.Add("FullHidden=" + FullHidden);
+            lines.Add("CalendarFull=" + CalendarFull);
             lines.Add("TextSize=" + TextSize);
             lines.Add("CompactCards=" + CompactCards);
             lines.Add("CleanTemp=" + CleanTemp);

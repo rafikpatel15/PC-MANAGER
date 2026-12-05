@@ -60,14 +60,37 @@ namespace PCManager.Downloads
         public string Theme { get; set; } = "dark";       // "dark", "light" or "system" (follow Windows)
         public string AccentColor { get; set; } = "#4C9EFF";
 
+        // Settings > Downloads (PC Manager's own): saving, the browser takeover and the button on sites.
+        public bool SortByCategory { get; set; } = true;  // Video, Audio, Documents... folders inside Root; otherwise all in Root
+        public bool AskFirst { get; set; } = true;        // browser downloads open the New download window (else they start at once)
+        public int SpeedLimitKB { get; set; }            // all downloads together, KB/s (0: no limit)
+        public bool CaptureBrowser { get; set; } = true;  // take over the browser's downloads
+        public int CaptureMinKB { get; set; }            // ...only files at least this big (0: any size)
+        public List<string> CaptureExts { get; set; } = new List<string>(); // ...only these types (empty: every type)
+        public List<string> SkipSites { get; set; } = new List<string>();   // never take over downloads from these sites
+        public bool SiteButton { get; set; } = true;      // the Download button on videos and audio
+        public string ButtonPlace { get; set; } = "top";  // "top" (top centre), "right" (top-right corner), "bottom", "corner" (pop-out in the page's corner)
+        public List<string> ButtonHiddenSites { get; set; } = new List<string>();
+
         public bool AutoStarts(string fileName)
         {
+            if (!AskFirst) return true;
             var ext = Path.GetExtension(fileName ?? "").TrimStart('.');
             return ext.Length > 0 && AutoStartExts != null && AutoStartExts.Exists(e => string.Equals(e, ext, StringComparison.OrdinalIgnoreCase));
         }
 
         public string FolderFor(string category) =>
-            Folders != null && Folders.TryGetValue(category ?? "Other", out var f) && !string.IsNullOrEmpty(f) ? f : Path.Combine(Root, category ?? "Other");
+            Folders != null && Folders.TryGetValue(category ?? "Other", out var f) && !string.IsNullOrEmpty(f) ? f
+            : SortByCategory ? Path.Combine(Root, category ?? "Other") : Root;
+
+        // A site in a list ("example.com" also covers "www." and other subdomains).
+        public static bool SiteIn(List<string> sites, string url)
+        {
+            if (sites == null || sites.Count == 0 || string.IsNullOrEmpty(url)) return false;
+            string host;
+            try { host = new Uri(url).Host.ToLowerInvariant(); } catch (UriFormatException) { return false; }
+            return sites.Exists(s => { var t = (s ?? "").Trim().ToLowerInvariant(); return t.Length > 0 && (host == t || host.EndsWith("." + t)); });
+        }
 
         public static Settings Load() => Json.Load<Settings>(AppPaths.Settings);
         public void Save() => Json.Save(AppPaths.Settings, this);

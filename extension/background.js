@@ -25,7 +25,49 @@ const pending = new Map();    // request id -> { resolve, reject }
 const handedBack = new Map(); // url -> time: downloads given back to the browser, not to capture again
 let capture = true;
 
-chrome.storage.local.get({ capture: true }).then((s) => { capture = s.capture; showCapture(); syncBrowserUi(); });
+// Settings > Downloads in PC Manager, sent after hello and whenever they change; kept for when the
+// app isn't running. capture: take over downloads at all; minSize / exts: only those; skipSites:
+// never from these; button / place / hiddenSites: the Download button on players.
+let config = { capture: true, minSize: 0, exts: [], skipSites: [], button: true, place: 'top', hiddenSites: [] };
+
+chrome.storage.local.get({ capture: true, config: null }).then((s) => {
+  if (s.config) config = { ...config, ...s.config };
+  capture = s.config ? config.capture : s.capture;
+  showCapture(); syncBrowserUi();
+});
+
+function applyConfig(msg) {
+  const { type, id, ...rest } = msg;
+  config = { ...config, ...rest };
+  capture = config.capture !== false;
+  chrome.storage.local.set({ config, capture });
+  showCapture();
+  syncBrowserUi();
+  // Open pages pick up the button's new place or visibility.
+  chrome.tabs.query({}).then((tabs) => {
+    for (const t of tabs) chrome.tabs.sendMessage(t.id, { type: 'mm-config' }).catch(() => {});
+  }).catch(() => {});
+}
+
+const hostOf = (u) => { try { return new URL(u).hostname.toLowerCase(); } catch { return ''; } };
+function siteIn(list, url) {
+  const h = hostOf(url);
+  return !!h && (list || []).some((s) => { const t = String(s || '').trim().toLowerCase(); return t && (h === t || h.endsWith('.' + t)); });
+}
+
+// Downloads the settings leave with the browser: a skipped site, too small, or a type not listed.
+function leaveWithBrowser(d, url) {
+  if (siteIn(config.skipSites, url) || siteIn(config.skipSites, d.referrer)) return true;
+  const size = d.totalBytes > 0 ? d.totalBytes : d.fileSize > 0 ? d.fileSize : 0;
+  if (config.minSize > 0 && size > 0 && size < config.minSize) return true;
+  if (config.exts && config.exts.length) {
+    let name = baseName(d.filename);
+    if (!name) { try { name = decodeURIComponent(new URL(url).pathname.split('/').pop() || ''); } catch { name = ''; } }
+    const ext = name.includes('.') ? name.split('.').pop().toLowerCase() : '';
+    if (ext && !config.exts.some((e) => String(e).toLowerCase().replace(/^\./, '') === ext)) return true;
+  }
+  return false;
+}
 
 // ---- the browser's own download bubble ---------------------------------------------------
 
@@ -74,6 +116,7 @@ function connect() {
     p.onMessage.addListener((msg) => {
       if (msg.type === 'hello') { clearTimeout(timer); everConnected = true; userExited = false; resolve(true); syncBrowserUi(); reloadIfUpdated(); return; }
       if (msg.type === 'exited') { userExited = true; syncBrowserUi(); return; }
+      if (msg.type === 'config') { applyConfig(msg); return; }
       const req = pending.get(msg.id);
       if (req) { pending.delete(msg.id); req.resolve(msg); }
     });
@@ -138,6 +181,7 @@ chrome.downloads.onCreated.addListener(async (d) => {
   // Our own "let the browser download it" (byExtensionId isn't always filled in).
   for (const [u, t] of handedBack) if (Date.now() - t > 60000) handedBack.delete(u);
   if (handedBack.has(d.url) || handedBack.has(url)) { handedBack.delete(d.url); handedBack.delete(url); showBrowserUiFor(4000); return; }
+  if (leaveWithBrowser(d, url)) { showBrowserUiFor(4000); return; }
 
   try { await chrome.downloads.pause(d.id); } catch { /* finished already */ }
   if (!(await connect())) {
@@ -394,6 +438,11 @@ const COMMANDS = {
   }),
   probe: (args, sender) => probe(args, sender),
   openFolder: async () => { await request({ type: 'show' }); return { ok: true }; },
+  // The Download button's settings for this page: shown at all here, and where.
+  config: async (args, sender) => ({
+    show: config.button !== false && !siteIn(config.hiddenSites, sender.tab?.url),
+    place: config.place || 'top',
+  }),
 };
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -425,8 +474,10 @@ function showCapture() {
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId === 'mm-capture') {
     capture = info.checked;
-    chrome.storage.local.set({ capture });
+    config.capture = capture;
+    chrome.storage.local.set({ capture, config });
     syncBrowserUi();
+    request({ type: 'set-capture', on: capture }).catch(() => {}); // keep PC Manager's setting the same
     return;
   }
   if (info.menuItemId === 'mm-link') {

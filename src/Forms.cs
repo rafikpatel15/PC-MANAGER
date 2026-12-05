@@ -30,7 +30,7 @@ namespace PCManager
         int pageHeight = 330;
 
         const int Wide = 470, PageTop = 40, ContentX = 16, ContentW = 438;
-        public const int ToolsTab = 4;
+        public const int ToolsTab = 4, DownloadsTab = 2;
 
         public SettingsForm(MonitorApp app)
         {
@@ -51,15 +51,15 @@ namespace PCManager
             TopMost = true; // stay above the always-on-top widget
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
 
-            string[] tabs = { "General", "Weather", "Calendar", "Alerts", "Tools", "About" };
-            int[] widths = { 76, 76, 80, 66, 62, 64 };
+            string[] tabs = { "General", "Weather & Calendar", "Downloads", "Alerts", "Tools", "About" };
+            int[] widths = { 72, 136, 86, 60, 56, 60 };
             int tx = 8;
             for (int i = 0; i < tabs.Length; i++)
             {
                 int index = i;
                 var b = new TabButton
                 {
-                    Text = tabs[i], Location = new Point(tx, 4), Size = new Size(widths[i], 34), FlatStyle = FlatStyle.Flat,
+                    Text = tabs[i].Replace("&", "&&"), Location = new Point(tx, 4), Size = new Size(widths[i], 34), FlatStyle = FlatStyle.Flat,
                     BackColor = Theme.Panel, ForeColor = Theme.Muted, Font = tabFont,
                 };
                 b.FlatAppearance.BorderSize = 0;
@@ -81,7 +81,8 @@ namespace PCManager
             }
             BuildGeneral(pages[0]);
             BuildWeather(pages[1]);
-            BuildCalendar(pages[2]);
+            BuildCalendar(pages[1], 236);
+            BuildDownloads(pages[2]);
             BuildAlerts(pages[3]);
             BuildTools(pages[4]);
             BuildAbout(pages[5]);
@@ -217,11 +218,13 @@ namespace PCManager
 
             y = 290;
             AddSection("CARDS", Theme.Amber, y);
+            // Which cards show: the Mini row's, and the Full monitor's (each can be turned off).
             var cardChecks = new List<CheckBox>();
+            AddLabel("Mini", ContentX + 4, y + 30, Theme.Muted);
             for (int i = 0; i < settings.Cards.Count; i++)
             {
                 var kind = settings.Cards[i].Kind;
-                var c = AddCheck(CardSetting.Title(kind), settings.Cards[i].Show, ContentX + 4 + i * 100, y + 28, null);
+                var c = AddCheck(CardSetting.Title(kind), settings.Cards[i].Show, ContentX + 44 + i * 98, y + 28, null);
                 c.CheckedChanged += delegate
                 {
                     if (loading) return;
@@ -230,34 +233,51 @@ namespace PCManager
                 };
                 cardChecks.Add(c);
             }
-            AddLabel("Drag a card to move it, its right edge for width, its bottom edge for height.\nRight-click a card to change its colour (its pop-out follows).", ContentX + 4, y + 54, Theme.Muted);
-            AddLabel("Text size", ContentX + 4, y + 96, Theme.Muted);
+            AddLabel("Full", ContentX + 4, y + 56, Theme.Muted);
+            string[] fullCards = { "System", "Weather", "Network", "Music", "Volume", "Downloads", "Calendar" };
+            string[] fullTitles = { "System", "Weather", "Network", "Music", "Volume", "Downloads", "Calendar" };
+            for (int i = 0; i < fullCards.Length; i++)
+            {
+                string card = fullCards[i];
+                var c = AddCheck(fullTitles[i], settings.FullShows(card), ContentX + 44 + i % 4 * 98, y + 54 + i / 4 * 24, null);
+                c.CheckedChanged += delegate
+                {
+                    if (loading) return;
+                    settings.SetFullShows(card, c.Checked);
+                    app.ApplySettings();
+                };
+                cardChecks.Add(c);
+            }
+            AddLabel("Full: Music shows only while something plays.\nMini: drag a card to move it, its edges to size it; right-click it for its colour.", ContentX + 4, y + 104, Theme.Muted);
+            AddLabel("Text size", ContentX + 4, y + 146, Theme.Muted);
             var textSize = new ComboBox
             {
                 DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat,
-                BackColor = Theme.Track, ForeColor = Theme.Text, Location = new Point(ContentX + 64, y + 92), Width = 100,
+                BackColor = Theme.Track, ForeColor = Theme.Text, Location = new Point(ContentX + 64, y + 142), Width = 100,
             };
             foreach (var n in Settings.TextSizeNames) textSize.Items.Add(n);
             textSize.SelectedIndex = settings.TextSize;
             textSize.SelectedIndexChanged += delegate { if (!loading) app.SetTextSize(textSize.SelectedIndex); };
             page.Controls.Add(textSize);
-            var compact = AddCheck("Compact (just the reading)", settings.CompactCards, ContentX + 176, y + 95, null);
+            var compact = AddCheck("Compact (just the reading)", settings.CompactCards, ContentX + 176, y + 145, null);
             compact.CheckedChanged += delegate { if (!loading) app.SetCompact(compact.Checked); };
-            AddCheck("Music strip above the cards (song, play, previous / next, library)", settings.MusicStrip, ContentX + 4, y + 124, v => settings.MusicStrip = v);
-            var resetCards = DarkButton("Reset card layout", new Point(ContentX + ContentW - 130, y + 150), new Size(130, 28));
+            AddCheck("Music strip above the Mini cards (song, play, previous / next, library)", settings.MusicStrip, ContentX + 4, y + 172, v => settings.MusicStrip = v);
+            var resetCards = DarkButton("Reset card layout", new Point(ContentX + ContentW - 130, y + 198), new Size(130, 28));
             resetCards.Click += delegate
             {
                 settings.Cards = CardSetting.Defaults();
                 settings.RowHeight = Settings.DefaultRowHeight;
+                settings.FullHidden = "";
                 loading = true;
                 foreach (var cc in cardChecks) cc.Checked = true;
                 loading = false;
                 app.EndLayout();
+                app.ApplySettings();
                 ShowTab(0);
             };
             page.Controls.Add(resetCards);
 
-            y = 482;
+            y = 530;
             var reset = DarkButton("Move the widget back to the top right", new Point(ContentX + 4, y), new Size(236, 28));
             reset.Click += delegate { app.ResetPosition(); };
             page.Controls.Add(reset);
@@ -387,8 +407,7 @@ namespace PCManager
             AddSection("OPTIONS", Theme.Cyan, y);
             AddCheck("Fahrenheit (°F)", settings.WeatherFahrenheit, ContentX + 4, y + 28, v => { settings.WeatherFahrenheit = v; app.SetWeatherPlace(null); });
             AddCheck("Pop up weather warnings, and rain less than an hour away", settings.WeatherNotify, ContentX + 4, y + 52, v => settings.WeatherNotify = v);
-            AddLabel("Warnings come from Environment Canada or the US National Weather Service;\nelsewhere from the forecast. The forecast is from Open-Meteo (no account needed).",
-                     ContentX + 4, y + 84, Theme.Muted);
+            AddLabel("Warnings: Environment Canada or the US weather service. Forecast: Open-Meteo.", ContentX + 4, y + 76, Theme.Muted);
         }
 
         void UpdateWeatherPlace()
@@ -397,10 +416,30 @@ namespace PCManager
         }
 
         // ---- Calendar -----------------------------------------------------
-        void BuildCalendar(Panel page)
+        // Under the weather, after a divider (the two share a tab).
+        void BuildCalendar(Panel page, int top)
         {
             target = page;
-            int y = 10;
+            page.Controls.Add(new Panel { BackColor = Theme.MenuHover, Location = new Point(0, top), Size = new Size(Wide, 2) });
+            int y = top + 12;
+            AddSection("CALENDAR CARD ON THE MONITOR", Color.FromArgb(255, 132, 102), y);
+            var today = new RadioButton { Text = "Today's date and what's on", AutoSize = true, Location = new Point(ContentX + 4, y + 26), ForeColor = Theme.Text, Checked = !settings.CalendarFull };
+            var month = new RadioButton { Text = "The whole month", AutoSize = true, Location = new Point(ContentX + 196, y + 26), ForeColor = Theme.Text, Checked = settings.CalendarFull };
+            EventHandler pick = delegate
+            {
+                if (loading || settings.CalendarFull == month.Checked) return;
+                settings.CalendarFull = month.Checked;
+                app.ApplySettings();
+            };
+            today.CheckedChanged += pick;
+            month.CheckedChanged += pick;
+            page.Controls.Add(today);
+            page.Controls.Add(month);
+            var open = DarkButton("Open calendar", new Point(ContentX + ContentW - 110, y + 22), new Size(110, 26));
+            open.Click += delegate { app.OpenCalendar(DateTime.Today, null, false); };
+            page.Controls.Add(open);
+
+            y += 58;
             AddSection("PUBLIC HOLIDAYS", Color.FromArgb(185, 120, 255), y);
             AddCheck("Show public holidays", settings.Holidays, ContentX + 4, y + 28, v => { settings.Holidays = v; app.LoadHolidays(n => ShowHolidayCount(n)); });
             AddLabel("Country", ContentX + 4, y + 58, Theme.Muted);
@@ -422,17 +461,17 @@ namespace PCManager
             page.Controls.Add(apply);
             holidayStatus = AddLabel("", ContentX + 4, y + 86, Theme.Muted);
 
-            y = 118;
+            y += 100;
             AddSection("LINKED CALENDARS", Color.FromArgb(70, 170, 255), y);
             AddLabel("iCal addresses, one per line (Google: Settings > your calendar > \"Secret address in iCal format\").", ContentX + 4, y + 26, Theme.Muted);
             var links = new TextBox
             {
-                Location = new Point(ContentX + 4, y + 46), Size = new Size(ContentW - 4, 84), Multiline = true, ScrollBars = ScrollBars.Vertical, WordWrap = false,
+                Location = new Point(ContentX + 4, y + 46), Size = new Size(ContentW - 4, 56), Multiline = true, ScrollBars = ScrollBars.Vertical, WordWrap = false,
                 BackColor = Theme.Track, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Text = string.Join(Environment.NewLine, settings.LinkedUrls),
             };
             page.Controls.Add(links);
-            var load = DarkButton("Save and load", new Point(ContentX + ContentW - 120, y + 138), new Size(120, 26));
-            linkedStatus = AddLabel(settings.LinkedUrls.Count == 0 ? "" : settings.LinkedUrls.Count + " linked.", ContentX + 4, y + 143, Theme.Muted);
+            var load = DarkButton("Save and load", new Point(ContentX + ContentW - 120, y + 108), new Size(120, 26));
+            linkedStatus = AddLabel(settings.LinkedUrls.Count == 0 ? "" : settings.LinkedUrls.Count + " linked.", ContentX + 4, y + 113, Theme.Muted);
             load.Click += delegate
             {
                 settings.LinkedUrls = links.Lines.Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
@@ -441,12 +480,142 @@ namespace PCManager
                 app.RefreshLinked(msg => { if (!IsDisposed && msg.Length > 0) linkedStatus.Text = msg; });
             };
             page.Controls.Add(load);
+            pageHeight = Math.Max(pageHeight, y + 144);
+        }
 
-            y = 296;
-            var open = DarkButton("Open the calendar window", new Point(ContentX + 4, y), new Size(190, 28));
-            open.Click += delegate { app.OpenCalendar(DateTime.Today, null, false); };
-            page.Controls.Add(open);
-            pageHeight = Math.Max(pageHeight, y + 40);
+        // ---- Downloads ----------------------------------------------------
+        // PC Manager's download settings: saving, the browser takeover and the button on sites. Taller
+        // than the window, so this tab scrolls.
+        void BuildDownloads(Panel page)
+        {
+            target = page;
+            page.AutoScroll = true;
+            var s = app.Downloads != null ? app.Downloads.Settings : new PCManager.Downloads.Settings();
+            Action changed = () => { if (!loading) app.DownloadSettingsChanged(); };
+            int y = 10;
+
+            AddSection("SAVING", Theme.Green, y);
+            AddLabel("Save to", ContentX + 4, y + 30, Theme.Muted);
+            var root = new TextBox { Location = new Point(ContentX + 56, y + 27), Width = 268, ReadOnly = true, BackColor = Theme.Track, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Text = s.Root };
+            var change = DarkButton("Change", new Point(ContentX + 330, y + 25), new Size(84, 26));
+            change.Click += delegate
+            {
+                using (var d = new FolderBrowserDialog { SelectedPath = s.Root, Description = "Where downloads are saved" })
+                {
+                    if (d.ShowDialog(this) != DialogResult.OK) return;
+                    s.Root = d.SelectedPath;
+                    root.Text = s.Root;
+                    changed();
+                }
+            };
+            page.Controls.Add(root);
+            page.Controls.Add(change);
+            AddCheck("Sort into folders by type (Video, Audio, Documents, Programs...)", s.SortByCategory, ContentX + 4, y + 58, v => { s.SortByCategory = v; changed(); }, false);
+            AddCheck("Ask before each browser download (otherwise it starts at once)", s.AskFirst, ContentX + 4, y + 82, v => { s.AskFirst = v; changed(); }, false);
+            AddLabel("At the same time", ContentX + 4, y + 112, Theme.Muted);
+            AddNumber(ContentX + 104, y + 109, s.MaxActive, 1, 10, v => { s.MaxActive = v; changed(); });
+            AddLabel("Connections each", ContentX + 164, y + 112, Theme.Muted);
+            AddNumber(ContentX + 268, y + 109, s.Connections, 1, 32, v => { s.Connections = v; changed(); });
+            AddLabel("Speed limit", ContentX + 4, y + 140, Theme.Muted);
+            AddNumber(ContentX + 104, y + 137, s.SpeedLimitKB, 0, 1000000, v => { s.SpeedLimitKB = v; changed(); }, 80);
+            AddLabel("KB/s in all (0 = no limit)", ContentX + 190, y + 140, Theme.Muted);
+
+            y = 178;
+            AddSection("BROWSER", Theme.Cyan, y);
+            var browsers = app.LinkedBrowsers;
+            AddLabel(browsers.Count == 0 ? "No browser is linked yet." : "Linked: " + string.Join(", ", browsers), ContentX + 4, y + 30, browsers.Count == 0 ? Theme.Amber : Theme.Text);
+            var setup = DarkButton("Set up a browser", new Point(ContentX + ContentW - 148, y + 25), new Size(130, 26));
+            setup.Click += delegate { app.OpenBrowserSetup(); };
+            page.Controls.Add(setup);
+            AddCheck("Take over the browser's downloads", s.CaptureBrowser, ContentX + 4, y + 58, v => { s.CaptureBrowser = v; changed(); }, false);
+            AddLabel("Only files bigger than", ContentX + 22, y + 86, Theme.Muted);
+            AddNumber(ContentX + 150, y + 83, s.CaptureMinKB, 0, 10000000, v => { s.CaptureMinKB = v; changed(); }, 80);
+            AddLabel("KB (0 = any size)", ContentX + 236, y + 86, Theme.Muted);
+            AddLabel("Only these file types (empty = all)", ContentX + 22, y + 112, Theme.Muted);
+            AddList(ContentX + 22, y + 130, ContentW - 44, 24, s.CaptureExts, false, v => { s.CaptureExts = v; changed(); }, "e.g.  zip exe iso mp4 pdf");
+            AddLabel("Never take over downloads from these sites (one per line)", ContentX + 22, y + 162, Theme.Muted);
+            AddList(ContentX + 22, y + 180, ContentW - 44, 48, s.SkipSites, true, v => { s.SkipSites = v; changed(); }, "e.g.  drive.google.com");
+
+            y = 418;
+            AddSection("DOWNLOAD BUTTON ON WEBSITES", Theme.Magenta, y);
+            AddCheck("Show a Download button on videos and audio", s.SiteButton, ContentX + 4, y + 28, v => { s.SiteButton = v; changed(); }, false);
+            AddLabel("Where", ContentX + 22, y + 56, Theme.Muted);
+            string[] places = { "top", "right", "bottom", "corner" };
+            string[] placeNames = { "Top of the video", "Top-right corner", "Bottom of the video", "Pop-out in the page corner" };
+            for (int i = 0; i < places.Length; i++)
+            {
+                string place = places[i];
+                var r = new RadioButton
+                {
+                    Text = placeNames[i], AutoSize = true, ForeColor = Theme.Text, Checked = (s.ButtonPlace ?? "top") == place,
+                    Location = new Point(ContentX + 70 + i % 2 * 170, y + 54 + i / 2 * 22),
+                };
+                r.CheckedChanged += delegate { if (r.Checked && !loading) { s.ButtonPlace = place; changed(); } };
+                page.Controls.Add(r);
+            }
+            AddLabel("Hide the button on these sites", ContentX + 22, y + 104, Theme.Muted);
+            AddList(ContentX + 22, y + 122, ContentW - 44, 48, s.ButtonHiddenSites, true, v => { s.ButtonHiddenSites = v; changed(); }, "e.g.  netflix.com");
+
+            y = 604;
+            AddSection("WHEN DONE", Theme.Amber, y);
+            AddCheck("A notice when a download finishes or fails", s.ShowToasts, ContentX + 4, y + 28, v => { s.ShowToasts = v; changed(); }, false);
+            AddCheck("Keep yt-dlp (the video downloader) up to date", s.UpdateYtDlp, ContentX + 4, y + 52, v => { s.UpdateYtDlp = v; changed(); }, false);
+            AddLabel("Take finished downloads off the list after", ContentX + 4, y + 82, Theme.Muted);
+            var forget = new ComboBox
+            {
+                DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Track, ForeColor = Theme.Text,
+                Location = new Point(ContentX + 236, y + 78), Width = 100,
+            };
+            int[] days = { 0, 1, 7, 30, 90 };
+            foreach (var d in days) forget.Items.Add(d == 0 ? "Never" : d == 1 ? "1 day" : d + " days");
+            forget.SelectedIndex = Math.Max(0, Array.IndexOf(days, s.ForgetFinishedDays));
+            forget.SelectedIndexChanged += delegate { if (!loading) { s.ForgetFinishedDays = days[forget.SelectedIndex]; changed(); } };
+            page.Controls.Add(forget);
+            AddLabel("Files stay on disk.", ContentX + 4, y + 106, Theme.Muted);
+            page.Controls.Add(new Panel { Location = new Point(0, y + 124), Size = new Size(1, 12) }); // room under the last row when scrolled down
+        }
+
+        NumericUpDown AddNumber(int x, int y, int value, int min, int max, Action<int> onChange, int width = 52)
+        {
+            var box = new NumericUpDown
+            {
+                Minimum = min, Maximum = max, Value = Math.Max(min, Math.Min(max, value)), Width = width,
+                Location = new Point(x, y), BackColor = Theme.Track, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle,
+            };
+            box.ValueChanged += delegate { if (!loading) onChange((int)box.Value); };
+            target.Controls.Add(box);
+            return box;
+        }
+
+        // A list typed into a box: sites or file types, split on spaces, commas and new lines.
+        void AddList(int x, int y, int w, int h, List<string> values, bool sites, Action<List<string>> onChange, string hint)
+        {
+            var box = new TextBox
+            {
+                Location = new Point(x, y), Size = new Size(w, h), Multiline = h > 30, ScrollBars = h > 30 ? ScrollBars.Vertical : ScrollBars.None,
+                BackColor = Theme.Track, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle,
+                Text = string.Join(h > 30 ? Environment.NewLine : " ", values ?? new List<string>()),
+            };
+            tips.SetToolTip(box, hint);
+            Action commit = () =>
+            {
+                var list = box.Text.Split(new[] { ' ', ',', ';', '\r', '\n', '\t' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(v => sites ? SiteName(v) : v.Trim().TrimStart('.').ToLowerInvariant())
+                    .Where(v => v.Length > 0).Distinct().ToList();
+                onChange(list);
+            };
+            box.Leave += delegate { commit(); };
+            FormClosing += delegate { if (box.Modified) commit(); };
+            target.Controls.Add(box);
+        }
+
+        // "https://www.example.com/page" -> "example.com".
+        static string SiteName(string v)
+        {
+            v = v.Trim().ToLowerInvariant();
+            Uri u;
+            if (Uri.TryCreate(v.Contains("://") ? v : "https://" + v, UriKind.Absolute, out u)) v = u.Host;
+            return v.StartsWith("www.") ? v.Substring(4) : v;
         }
 
         void ShowHolidayCount(int n)
@@ -526,7 +695,12 @@ namespace PCManager
             var check = DarkButton("Check for updates", new Point(ContentX + 4, y + 28), new Size(150, 28));
             var install = DarkButton(Settings.Portable ? "Download" : "Update now", new Point(ContentX + 164, y + 28), new Size(110, 28));
             install.Visible = false;
-            var status = AddLabel("Updates are checked only when you click.", ContentX + 4, y + 66, Theme.Muted);
+            var status = new Label
+            {
+                AutoSize = false, Location = new Point(ContentX + 4, y + 64), Size = new Size(ContentW - 4, 22), ForeColor = Theme.Muted, UseMnemonic = false, AutoEllipsis = true,
+                Text = "From GitHub, using this PC's GitHub sign-in. Only when you click.",
+            };
+            page.Controls.Add(status);
             var notes = new Label { AutoSize = false, Location = new Point(ContentX + 4, y + 88), Size = new Size(ContentW - 4, 52), ForeColor = Theme.Muted, UseMnemonic = false };
             page.Controls.Add(check);
             page.Controls.Add(install);
@@ -537,12 +711,18 @@ namespace PCManager
             {
                 Busy(check, install, status, "Checking…");
                 notes.Text = "";
-                RunInBackground(() => { try { return Updater.Latest(); } catch (Exception) { return null; } }, r =>
+                string error = null;
+                RunInBackground(() =>
+                {
+                    try { return Updater.Latest(); }
+                    catch (System.Net.WebException) { error = "Couldn't reach GitHub. Check the internet connection."; return null; }
+                    catch (Exception ex) { error = ex.Message; return null; }
+                }, r =>
                 {
                     Busy(check, install, status, null);
                     found = r;
                     install.Visible = r != null && Updater.IsNewer(r);
-                    if (r == null) { status.Text = "Couldn't reach the update site. Check the internet connection."; status.ForeColor = Theme.Amber; return; }
+                    if (r == null) { status.Text = error ?? "Couldn't check for updates."; status.ForeColor = Theme.Amber; return; }
                     status.ForeColor = install.Visible ? Theme.Green : Theme.Muted;
                     status.Text = install.Visible ? AppInfo.Name + " " + r.Version + " is available" + (r.Date.Length > 0 ? " (" + r.Date + ")" : "") + "."
                                                   : "You have the latest version (" + r.Version + ").";
@@ -553,7 +733,7 @@ namespace PCManager
             install.Click += delegate
             {
                 if (found == null) return;
-                if (Settings.Portable) { MonitorApp.Open(found.Portable.Length > 0 ? found.Portable : found.Setup); return; }
+                if (Settings.Portable) { MonitorApp.Open("https://github.com/" + Updater.Repo + "/releases/latest"); return; }
                 var r = found;
                 status.ForeColor = Theme.Muted;
                 Busy(check, install, status, "Downloading " + r.Version + "…");
@@ -655,7 +835,8 @@ namespace PCManager
             return l;
         }
 
-        CheckBox AddCheck(string text, bool value, int x, int y, Action<bool> onChange)
+        // apply: the widget's settings (saved and applied); false for others that save themselves.
+        CheckBox AddCheck(string text, bool value, int x, int y, Action<bool> onChange, bool apply = true)
         {
             var c = new CheckBox { Text = text, Checked = value, AutoSize = true, Location = new Point(x, y), ForeColor = Theme.Text, FlatStyle = FlatStyle.Flat };
             c.FlatAppearance.BorderColor = Theme.Muted;
@@ -665,7 +846,7 @@ namespace PCManager
                 {
                     if (loading) return;
                     onChange(c.Checked);
-                    app.ApplySettings();
+                    if (apply) app.ApplySettings();
                 };
             target.Controls.Add(c);
             return c;

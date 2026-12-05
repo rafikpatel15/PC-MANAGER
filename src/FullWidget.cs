@@ -28,7 +28,7 @@ namespace PCManager
         // glass; Top before the first section, Gap between sections, Bottom after the last.
         const float W = 200, BandH = 38, X0 = 10, TopGap = 7, Gap = 10, BottomGap = 8;
         const float BeadD = 32, BeadGap = 4;
-        const float WeatherH = 108, CpuH = 40, DialGap = 5, DialRowH = 44, NetworkH = 74, MusicH = 66, VolumeH = 37, DownloadsH = 37;
+        const float WeatherH = 60, CpuH = 40, DialGap = 5, DialRowH = 44, NetworkH = 74, MusicH = 66, VolumeH = 37, DownloadsH = 37;
         const float CalHead = 27, CalWeek = 15, CalRow = 18, CalFoot = 29, CalPad = 7;
         // The music card stays this long after the music stops, then the column closes up.
         static readonly TimeSpan MusicLinger = TimeSpan.FromMinutes(5);
@@ -129,9 +129,12 @@ namespace PCManager
                 case Sec.Downloads: return DownloadsH;
                 case Sec.Music: return MusicH;
                 case Sec.Volume: return VolumeH;
-                default: return CalendarH;
+                default: return app.Settings.CalendarFull ? CalendarH : CalTodayH;
             }
         }
+
+        // The calendar card's tidy form: a date tile with what's on beside it.
+        const float CalTodayH = 62, CalTile = 46;
 
         // The music card shows while music plays and for MusicLinger after it stops or pauses
         // (so it can be resumed with one click); otherwise it's left out and the column is shorter.
@@ -155,12 +158,14 @@ namespace PCManager
             foreach (Sec s in Enum.GetValues(typeof(Sec)))
             {
                 if (s == Sec.Music && !music) continue;
+                if (!app.Settings.FullShows(s.ToString())) continue; // turned off in Settings > General
                 if (items.Count > 0) y += Gap;
                 float h = SecHeight(s);
                 items.Add(new Item { Kind = s, Box = new RectangleF(X0, y, CW, h) });
                 y += h;
             }
             baseH = y + BottomGap + V3Glass.Bezel;
+            if (Box(Sec.Weather).IsEmpty) liveSky = false; // no card, no moving sky
         }
 
         RectangleF Box(Sec s)
@@ -492,12 +497,15 @@ namespace PCManager
                 case Sec.Calendar:
                     {
                         var next = app.Calendar.Next(DateTime.Now);
-                        string key = lit + "|" + DateTime.Today.Ticks + "|" + calendarVersion + "|" + app.Calendar.Items.Count + "|" +
-                                     (next == null ? "-" : next.When.Ticks + next.Text);
+                        bool full = app.Settings.CalendarFull;
+                        var agenda = full ? null : Agenda();
+                        string key = lit + "|" + full + "|" + DateTime.Today.Ticks + "|" + calendarVersion + "|" + app.Calendar.Items.Count + "|" +
+                                     (next == null ? "-" : next.When.Ticks + next.Text) + "|" + (agenda == null ? "" : string.Join("\u0001", agenda.Select(a => a.When + a.Text)));
                         Cached(g, "calendar", panel, 2, key, cg =>
                         {
                             Panel(cg, panel, k, tint, lit);
-                            DrawCalendar(cg, k, box, next);
+                            if (full) DrawCalendar(cg, k, box, next);
+                            else DrawCalendarToday(cg, k, box, agenda);
                         });
                     }
                     break;
@@ -584,24 +592,7 @@ namespace PCManager
             float condW = Math.Min(Gfx.Measure(g, cond, f.Body), w * 0.55f);
             SoftTextFit(g, cond, f.Body, white, right - condW, y + 27 * k, condW, k);
             SoftText(g, "H:" + Fmt.Temp(n.High) + "  L:" + Fmt.Temp(n.Low), f.Body, white, right, y + 41 * k, StringAlignment.Far, k);
-
-            // The hours: "Now" and the next four.
-            float divider = y + 60 * k;
-            using (var pen = new Pen(Color.FromArgb(70, 255, 255, 255), 1f)) g.DrawLine(pen, left, divider, right, divider);
-            var slots = new List<WeatherHour> { new WeatherHour { Time = DateTime.MinValue, Temp = n.Temp, Code = n.Code, IsDay = n.IsDay } };
-            slots.AddRange(n.Hours.Skip(1).Take(4));
-            float colW = (right - left) / Math.Max(1, slots.Count);
-            for (int i = 0; i < slots.Count; i++)
-            {
-                var h = slots[i];
-                float cx = left + colW * (i + 0.5f);
-                string label = i == 0 ? "Now" : h.Time.ToString("h tt", CultureInfo.InvariantCulture);
-                SoftText(g, label, f.Small, soft, cx, divider + 4 * k, StringAlignment.Center, k);
-                Color c;
-                string hg = WeatherService.Glyph(h.Code, h.IsDay, out c);
-                Overlay(g, hg, f.SymbolSmall, c, cx - Gfx.Measure(g, hg, f.SymbolSmall) / 2, divider + 17 * k, false, SkyHalo, k);
-                SoftText(g, Fmt.Temp(h.Temp), f.Bold, white, cx + 2 * k, divider + 32 * k, StringAlignment.Center, k);
-            }
+            // Just the top: the hour-by-hour forecast is in the Weather pop-out.
         }
 
         // The moving sky: the kept sky, this moment's effects clipped to the card, then the text.
@@ -922,6 +913,7 @@ namespace PCManager
 
         void DrawMeterLive(Graphics g, float k)
         {
+            if (Box(Sec.Volume).IsEmpty) return; // the card is turned off
             var a = app.Data.Audio;
             bool on = a.Available || Casting, muted = !Casting && a.Available && (a.Muted || previewMuted);
             meter.DrawLive(g, S(VolTrack, k), S(VolSpeaker, k), S(VolBar, k), k, on, muted, ShownVolume,
@@ -966,6 +958,88 @@ namespace PCManager
                 try { using (new FontFamily(n)) return n; }
                 catch (ArgumentException) { }
             return "Segoe UI";
+        }
+
+        // ---- the calendar's tidy form: today's date in a tile, what's on beside it ------------
+        struct AgendaLine { public string When, Text; public Color Color; }
+
+        // Today's holidays, reminders still to come and notes; when today has nothing, the next
+        // thing coming (with its day). At most three lines.
+        List<AgendaLine> Agenda()
+        {
+            var cal = app.Calendar;
+            var now = DateTime.Now;
+            var list = new List<AgendaLine>();
+            foreach (var i in cal.On(DateTime.Today))
+            {
+                if (i.HasTime && (i.Done || i.When < now.AddMinutes(-30))) continue; // gone by
+                list.Add(new AgendaLine
+                {
+                    When = i.HasTime ? i.When.ToString("h:mm tt", CultureInfo.CurrentCulture) : "",
+                    Text = (i.Text ?? "").Replace("\r", "").Replace("\n", " "), Color = CalendarStore.ColorOf(i),
+                });
+                if (list.Count == 3) break;
+            }
+            if (list.Count == 0)
+            {
+                var next = cal.Next(now);
+                if (next != null)
+                    list.Add(new AgendaLine
+                    {
+                        When = next.When.Date == DateTime.Today.AddDays(1) ? "Tomorrow" : next.When.ToString("ddd d", CultureInfo.CurrentCulture),
+                        Text = next.When.ToString("h:mm tt", CultureInfo.CurrentCulture) + "  " + (next.Text ?? "").Replace("\r", "").Replace("\n", " "),
+                        Color = CalendarStore.ColorOf(next),
+                    });
+            }
+            return list;
+        }
+
+        void DrawCalendarToday(Graphics g, float k, RectangleF card, List<AgendaLine> agenda)
+        {
+            var f = fonts;
+            var today = DateTime.Today;
+            Color ink = C(245, 245, 247), grey = C(152, 152, 157), red = C(255, 69, 58);
+            float radius = 10 * k;
+            using (var path = Gfx.Rounded(new RectangleF(card.X, card.Y + 1.5f * k, card.Width, card.Height), radius))
+            using (var b = new SolidBrush(Color.FromArgb(60, 0, 0, 0))) g.FillPath(b, path);
+            using (var path = Gfx.Rounded(card, radius))
+            {
+                using (var b = Gfx.Vertical(card, Color.FromArgb(246, 44, 44, 48), Color.FromArgb(246, 30, 30, 33))) g.FillPath(b, path);
+                using (var pen = new Pen(Color.FromArgb(38, 255, 255, 255), 1f)) g.DrawPath(pen, path);
+            }
+
+            // The tile: the month in red, the day large, the weekday under it.
+            float pad = CalPad * k;
+            var tile = new RectangleF(card.X + pad, card.Y + (card.Height - CalTile * k) / 2, CalTile * k, CalTile * k);
+            using (var path = Gfx.Rounded(tile, 7 * k))
+            using (var b = new SolidBrush(Color.FromArgb(255, 250, 250, 252))) g.FillPath(b, path);
+            var head = new RectangleF(tile.X, tile.Y, tile.Width, 13 * k);
+            var clip = g.Save();
+            using (var round = Gfx.Rounded(tile, 7 * k)) g.SetClip(round, CombineMode.Intersect);
+            using (var b = new SolidBrush(red)) g.FillRectangle(b, head);
+            g.Restore(clip);
+            float cx = tile.X + tile.Width / 2;
+            Gfx.Text(g, today.ToString("MMM", CultureInfo.CurrentCulture).ToUpper(CultureInfo.CurrentCulture), f.CalWeek, Color.White, cx, tile.Y + 1.5f * k, StringAlignment.Center);
+            Gfx.Text(g, today.Day.ToString(CultureInfo.InvariantCulture), f.CalHead, C(28, 28, 30), cx, tile.Y + 13.5f * k, StringAlignment.Center);
+            Gfx.Text(g, today.ToString("ddd", CultureInfo.CurrentCulture), f.CalWeek, C(110, 110, 116), cx, tile.Y + 31 * k, StringAlignment.Center);
+
+            // What's on: up to three lines, each with its kind's colour bar.
+            float x = tile.Right + 8 * k, right = card.Right - pad, lineH = 15 * k;
+            if (agenda.Count == 0)
+            {
+                Gfx.Text(g, "Nothing on today", f.CalSmallBold, ink, x, card.Y + card.Height / 2 - 14 * k);
+                Gfx.Text(g, "Click to open the calendar", f.CalSmall, grey, x, card.Y + card.Height / 2 + 1 * k);
+                return;
+            }
+            float y = card.Y + (card.Height - agenda.Count * lineH) / 2;
+            foreach (var a in agenda)
+            {
+                Gfx.FillRounded(g, new RectangleF(x, y + 2 * k, 2.5f * k, 11 * k), 1.2f * k, a.Color);
+                float tx = x + 6 * k;
+                if (a.When.Length > 0) tx += Gfx.Text(g, a.When, f.CalSmallBold, ink, tx, y + 1 * k) + 4 * k;
+                if (tx < right) Gfx.TextFit(g, a.Text, f.CalSmall, grey, tx, y + 1 * k, right - tx);
+                y += lineH;
+            }
         }
 
         void DrawCalendar(Graphics g, float k, RectangleF card, CalendarItem next)
@@ -1278,8 +1352,7 @@ namespace PCManager
             var n = Wx;
             string key = skyArea + "|" + k.ToString("R", CultureInfo.InvariantCulture) + "|" + City + "|" + app.Data.WeatherError + "|" +
                          (n == null ? "-" : Fmt.Temp(n.Temp) + Fmt.Temp(n.High) + Fmt.Temp(n.Low) + n.Code + n.IsDay + "|" +
-                          n.Alerts.Count + (n.Alerts.Count > 0 ? n.Alerts[0].Level.ToString() : "") + (n.RainSoon != null) + "|" +
-                          string.Join(",", n.Hours.Skip(1).Take(4).Select(h => h.Time.Hour + ":" + Fmt.Temp(h.Temp) + h.Code + h.IsDay)));
+                          n.Alerts.Count + (n.Alerts.Count > 0 ? n.Alerts[0].Level.ToString() : "") + (n.RainSoon != null));
             if (skyText != null && skyText.Size == skyArea.Size && key == skyTextKey) return;
             if (skyText != null) skyText.Dispose();
             skyText = new Bitmap(Math.Max(1, skyArea.Width), Math.Max(1, skyArea.Height), PixelFormat.Format32bppPArgb);

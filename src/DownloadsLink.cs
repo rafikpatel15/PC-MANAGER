@@ -95,6 +95,14 @@ namespace PCManager
             if (h != null) h();
         }
 
+        // A message to every linked browser (settings changed).
+        public void Broadcast(Dictionary<string, object> body)
+        {
+            List<Client> all;
+            lock (clients) all = clients.ToList();
+            foreach (var c in all) Reply(c, null, new Dictionary<string, object>(body));
+        }
+
         public static void Reply(Client c, object id, object body)
         {
             var d = body as Dictionary<string, object> ?? new Dictionary<string, object>();
@@ -280,6 +288,14 @@ namespace PCManager
                 case "hello":
                     app.Bridge.SetBrowser(c, Bridge.Str(m, "browser"));
                     Bridge.Reply(c, null, new Dictionary<string, object> { { "type", "hello" }, { "version", AppInfo.Version } });
+                    Bridge.Reply(c, null, Config(manager.Settings));
+                    break;
+                case "set-capture":
+                    // The extension's own "Send browser downloads to PC Manager" tick.
+                    manager.Settings.CaptureBrowser = Bridge.Str(m, "on") == "True" || Bridge.Str(m, "on") == "true";
+                    manager.Settings.Save();
+                    app.Bridge.Broadcast(Config(manager.Settings));
+                    Bridge.Reply(c, id, new Dictionary<string, object> { { "ok", true } });
                     break;
                 case "show":
                     app.OpenManager(ManagerTab.Downloads);
@@ -316,6 +332,29 @@ namespace PCManager
                     break;
             }
         }
+
+        // Settings > Downloads, as the extension needs them: what to take over, and the button on sites.
+        public static Dictionary<string, object> Config(PCManager.Downloads.Settings s)
+        {
+            return new Dictionary<string, object>
+            {
+                { "type", "config" }, { "capture", s.CaptureBrowser }, { "minSize", (long)Math.Max(0, s.CaptureMinKB) * 1024 },
+                { "exts", (s.CaptureExts ?? new List<string>()).ToArray() }, { "skipSites", (s.SkipSites ?? new List<string>()).ToArray() },
+                { "button", s.SiteButton }, { "place", s.ButtonPlace ?? "top" }, { "hiddenSites", (s.ButtonHiddenSites ?? new List<string>()).ToArray() },
+            };
+        }
+
+        // ---- Refresh link (as in IDM) ----
+        // The download waiting for a new address: the next download the browser hands over within
+        // RefreshWindow is taken as its new link (it carries on, or starts over if the size differs).
+        static DownloadItem refreshing;
+        static DateTime refreshSince;
+        static readonly TimeSpan RefreshWindow = TimeSpan.FromMinutes(5);
+        public static event Action<DownloadItem> Refreshed;
+
+        public static void AwaitRefresh(DownloadItem item) { refreshing = item; refreshSince = DateTime.UtcNow; }
+        public static void CancelRefresh() { refreshing = null; }
+        public static DownloadItem Refreshing { get { return refreshing != null && DateTime.UtcNow - refreshSince < RefreshWindow ? refreshing : null; } }
 
         static DownloadItem Find(DownloadManager manager, Dictionary<string, object> m)
         {
@@ -540,6 +579,28 @@ namespace PCManager
             };
 
             var manager = app.Downloads;
+            // A site set to "never take over" (an older extension may still send it): back to the browser.
+            if (!manager.Settings.CaptureBrowser || PCManager.Downloads.Settings.SiteIn(manager.Settings.SkipSites, item.Url) || PCManager.Downloads.Settings.SiteIn(manager.Settings.SkipSites, item.PageUrl))
+            {
+                Answer(c, id, NewDownloadResult.Browser);
+                return;
+            }
+            // Refresh link: this is the new address of the download that asked for one.
+            var waiting = Refreshing;
+            if (waiting != null && manager.Items.Contains(waiting))
+            {
+                refreshing = null;
+                bool otherFile = item.Size > 0 && waiting.Size > 0 && item.Size != waiting.Size;
+                if (waiting.Status == Status.Downloading || waiting.Status == Status.Queued) manager.Pause(waiting);
+                for (int i = 0; i < 100 && waiting.Status == Status.Downloading; i++) await System.Threading.Tasks.Task.Delay(50);
+                if (manager.Refresh(waiting, item.Url, otherFile, item))
+                {
+                    Answer(c, id, NewDownloadResult.Started);
+                    var h = Refreshed;
+                    if (h != null) h(waiting);
+                    return;
+                }
+            }
             // A link or file already here is never started silently: the window asks first.
             bool duplicate = manager.FindDuplicate(item.Url, item.FileName, manager.Settings.FolderFor(Categories.Of(item.FileName)), item.Size) != null;
             if (manager.Settings.AutoStarts(item.FileName) && !duplicate)

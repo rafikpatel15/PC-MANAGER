@@ -8,6 +8,36 @@ using System.Threading.Tasks;
 
 namespace PCManager.Downloads
 {
+    // Settings > Downloads > Speed limit: one allowance shared by every connection of every download
+    // (a token bucket holding at most one second's worth). 0: no limit.
+    public static class SpeedLimit
+    {
+        public static long BytesPerSecond;
+        static readonly object gate = new object();
+        static double allowance;
+        static long last = System.Diagnostics.Stopwatch.GetTimestamp();
+
+        public static async Task Take(int n, CancellationToken ct)
+        {
+            while (true)
+            {
+                long rate = Interlocked.Read(ref BytesPerSecond);
+                if (rate <= 0) return;
+                int waitMs;
+                lock (gate)
+                {
+                    long now = System.Diagnostics.Stopwatch.GetTimestamp();
+                    allowance = Math.Min(rate, allowance + (now - last) * (double)rate / System.Diagnostics.Stopwatch.Frequency);
+                    last = now;
+                    // A read bigger than a whole second's allowance goes through once the bucket is full.
+                    if (allowance >= n || allowance >= rate) { allowance -= n; return; }
+                    waitMs = (int)Math.Ceiling((Math.Min(n, rate) - allowance) * 1000 / rate);
+                }
+                await Task.Delay(Math.Max(5, Math.Min(waitMs, 500)), ct).ConfigureAwait(false);
+            }
+        }
+    }
+
     // Downloads one item over several connections with dynamic segmentation (the IDM approach).
     //
     // The first connection starts at byte 0. If the server answers 206 with a total size, more
@@ -304,6 +334,7 @@ namespace PCManager.Downloads
                         file.Write(buf, 0, take);
                     }
                     Interlocked.Add(ref done, take);
+                    await SpeedLimit.Take(take, cts.Token).ConfigureAwait(false);
                 }
             }
         }

@@ -12,13 +12,12 @@ namespace PCManager
     // ------------------------------------------------------ downloads drawer --
     // Slides out from the Full face's Downloads card: how the downloads are going, the latest five
     // (each with Pause / Resume / Retry / Open and a click to show it in its folder), Add link, Pause
-    // or Resume all, Clear finished, the full list, and Media Manager's settings that apply here.
+    // or Resume all, Clear finished, the Downloads window, and the way to Settings > Downloads.
     sealed class DownloadsDrawer : Drawer
     {
         const float W = 340, Pad = 14, Gap = 8, SummaryH = 62, RowH = 44, LabelH = 22, OptH = 30, FootH = 26;
         const int MaxRows = 5;
-        const int AddPart = 1, PauseAllPart = 2, ClearPart = 3, ListPart = 4, RowPart = 20, ActionPart = 40,
-                  FolderPart = 60, ActiveMinus = 61, ActivePlus = 62, ConnMinus = 63, ConnPlus = 64, NoticePart = 65, YtDlpPart = 66, BrowserPart = 67;
+        const int AddPart = 1, PauseAllPart = 2, ClearPart = 3, ListPart = 4, RowPart = 20, ActionPart = 40, SettingsPart = 60;
 
         static readonly Color Edge = Color.FromArgb(40, 170, 120);
 
@@ -65,9 +64,8 @@ namespace PCManager
         static float ListLabelY { get { return SummaryY + SummaryH + Gap; } }
         static float RowsY { get { return ListLabelY + LabelH; } }
         float FootY { get { return RowsY + RowCount * RowH + 2; } }
-        float SetLabelY { get { return FootY + FootH + Gap + 4; } }
-        float SetY { get { return SetLabelY + LabelH; } }
-        float H { get { return SetY + 6 * OptH + Pad; } }
+        float SetY { get { return FootY + FootH + Gap; } }
+        float H { get { return SetY + OptH + Pad; } }
         protected override SizeF BaseSize { get { return new SizeF(W, H); } }
 
         RectangleF AddRect { get { return new RectangleF(W - 44 - 96, 12, 96, 22); } }
@@ -75,9 +73,7 @@ namespace PCManager
         RectangleF ActionRect(int i) { var r = RowRect(i); return new RectangleF(r.Right - 74, r.Y + 7, 68, 22); }
         RectangleF FootRect(int i) { float w = (W - 2 * Pad - 2 * Gap) / 3; return new RectangleF(Pad + i * (w + Gap), FootY, w, FootH); }
         RectangleF OptRect(int i) { return new RectangleF(Pad, SetY + i * OptH, W - 2 * Pad, OptH - 3); }
-        RectangleF Switch(int i) { var r = OptRect(i); return new RectangleF(r.Right - 40, r.Y + (r.Height - 20) / 2, 34, 20); }
-        RectangleF Stepper(int i, bool plus) { var r = OptRect(i); return new RectangleF(plus ? r.Right - 28 : r.Right - 92, r.Y + 3, 24, r.Height - 6); }
-        RectangleF RightPill(int i) { var r = OptRect(i); return new RectangleF(r.Right - 78, r.Y + 3, 74, r.Height - 6); }
+        RectangleF RightPill(int i) { var r = OptRect(i); return new RectangleF(r.Right - 96, r.Y + 3, 92, r.Height - 6); }
 
         protected override int PartAt(PointF u)
         {
@@ -89,14 +85,7 @@ namespace PCManager
                 if (RowRect(i).Contains(u)) return RowPart + i;
             }
             for (int i = 0; i < 3; i++) if (FootRect(i).Contains(u)) return PauseAllPart + i;
-            if (RightPill(0).Contains(u)) return FolderPart;
-            if (Stepper(1, false).Contains(u)) return ActiveMinus;
-            if (Stepper(1, true).Contains(u)) return ActivePlus;
-            if (Stepper(2, false).Contains(u)) return ConnMinus;
-            if (Stepper(2, true).Contains(u)) return ConnPlus;
-            if (OptRect(3).Contains(u)) return NoticePart;
-            if (OptRect(4).Contains(u)) return YtDlpPart;
-            if (RightPill(5).Contains(u)) return BrowserPart;
+            if (RightPill(0).Contains(u)) return SettingsPart;
             return -1;
         }
 
@@ -105,7 +94,6 @@ namespace PCManager
         protected override void ClickPart(int part, PointF u)
         {
             if (M == null) return;
-            var set = M.Settings;
             var shown = Shown();
             if (part == AddPart) app.NewDownload();
             else if (part >= ActionPart && part < ActionPart + MaxRows && part - ActionPart < shown.Count)
@@ -126,16 +114,7 @@ namespace PCManager
             else if (part == PauseAllPart) { if (AnyRunning) M.PauseAll(); else M.StartAll(); }
             else if (part == ClearPart) M.ClearFinished();
             else if (part == ListPart) { app.CloseDrawers(); app.OpenManager(ManagerTab.Downloads); return; }
-            else if (part == FolderPart)
-            {
-                using (var dlg = new FolderBrowserDialog { Description = "Where downloads are saved (each type gets its own folder inside)", SelectedPath = set.Root })
-                    if (dlg.ShowDialog() == DialogResult.OK) { set.Root = dlg.SelectedPath; set.Save(); }
-            }
-            else if (part == ActiveMinus || part == ActivePlus) { set.MaxActive = Math.Max(1, Math.Min(10, set.MaxActive + (part == ActivePlus ? 1 : -1))); set.Save(); M.Pump(); }
-            else if (part == ConnMinus || part == ConnPlus) { set.Connections = Math.Max(1, Math.Min(32, set.Connections + (part == ConnPlus ? 1 : -1))); set.Save(); }
-            else if (part == NoticePart) { set.ShowToasts = !set.ShowToasts; set.Save(); }
-            else if (part == YtDlpPart) { set.UpdateYtDlp = !set.UpdateYtDlp; set.Save(); }
-            else if (part == BrowserPart) { app.CloseDrawers(); app.OpenBrowserSetup(); return; }
+            else if (part == SettingsPart) { app.CloseDrawers(); app.OpenSettings(SettingsForm.DownloadsTab); return; }
             Follow(true); // rows come and go: its height follows
         }
 
@@ -164,7 +143,7 @@ namespace PCManager
             if (shown.Count == 0)
             {
                 var r = S(RowRect(0), k);
-                Gfx.TextFit(g, "Nothing yet. Add a link, or set up your browser below.", f.Small, Gfx.InkSoft, r.X + 8 * k, r.Y + 12 * k, r.Width - 16 * k);
+                Gfx.TextFit(g, "Nothing yet. Add a link, or download something in your browser.", f.Small, Gfx.InkSoft, r.X + 8 * k, r.Y + 12 * k, r.Width - 16 * k);
             }
             for (int i = 0; i < shown.Count; i++) DrawRow(g, k, i, shown[i]);
 
@@ -172,7 +151,7 @@ namespace PCManager
             Color[] footC = { TOrange, TViolet, TBlue };
             for (int i = 0; i < 3; i++) PillButton(g, k, FootRect(i), foot[i], footC[i], hotPart == PauseAllPart + i);
 
-            DrawSettings(g, k);
+            DrawSettingsRow(g, k);
         }
 
         void DrawRow(Graphics g, float k, int i, DownloadItem d)
@@ -215,58 +194,16 @@ namespace PCManager
             PillButton(g, k, ActionRect(i), act, ac, hotPart == ActionPart + i);
         }
 
-        void DrawSettings(Graphics g, float k)
+        // One row instead of settings: where things stand with the browser, and the way to
+        // Settings > Downloads (everything about downloads is set there).
+        void DrawSettingsRow(Graphics g, float k)
         {
             var f = fonts;
-            var set = M != null ? M.Settings : new PCManager.Downloads.Settings();
-            Gfx.Text(g, "SETTINGS", f.Tiny, Gfx.InkSoft, (Pad + 4) * k, (SetLabelY + 4) * k);
-
-            // Where downloads go.
-            var r0 = S(OptRect(0), k);
-            Gfx.Text(g, "Save to", f.Small, Gfx.Ink, r0.X + 6 * k, r0.Y + (r0.Height - f.Small.GetHeight(g)) / 2);
-            float px = r0.X + 62 * k;
-            Gfx.TextFit(g, set.Root, f.Tiny, Gfx.InkSoft, px, r0.Y + (r0.Height - f.Tiny.GetHeight(g)) / 2, S(RightPill(0), k).X - px - 6 * k);
-            PillButton(g, k, RightPill(0), "Change", TViolet, hotPart == FolderPart);
-
-            DrawStepper(g, k, 1, "Downloads at the same time", set.MaxActive, ActiveMinus);
-            DrawStepper(g, k, 2, "Connections per download", set.Connections, ConnMinus);
-            DrawSwitch(g, k, 3, "Show a notice when a download finishes", set.ShowToasts, TTeal, hotPart == NoticePart);
-            DrawSwitch(g, k, 4, "Keep yt-dlp (video downloads) up to date", set.UpdateYtDlp, TPink, hotPart == YtDlpPart);
-
-            // The browser link: which browsers have reached PC Manager, and the setup window.
-            var r5 = S(OptRect(5), k);
+            var r = S(OptRect(0), k);
             var browsers = app.LinkedBrowsers;
-            string b = browsers.Count > 0 ? "Browsers linked: " + string.Join(", ", browsers) : "Browsers: not linked yet";
-            Gfx.TextFit(g, b, f.Small, Gfx.Ink, r5.X + 6 * k, r5.Y + (r5.Height - f.Small.GetHeight(g)) / 2, S(RightPill(5), k).X - r5.X - 12 * k);
-            PillButton(g, k, RightPill(5), "Set up", TBlue, hotPart == BrowserPart);
-        }
-
-        void DrawStepper(Graphics g, float k, int i, string text, int value, int minusPart)
-        {
-            var f = fonts;
-            var r = S(OptRect(i), k);
-            Gfx.TextFit(g, text, f.Small, Gfx.Ink, r.X + 6 * k, r.Y + (r.Height - f.Small.GetHeight(g)) / 2, r.Width - 110 * k);
-            var minus = S(Stepper(i, false), k);
-            var plus = S(Stepper(i, true), k);
-            foreach (var pair in new[] { Tuple.Create(minus, "\u2212", minusPart), Tuple.Create(plus, "+", minusPart + 1) })
-            {
-                bool hot = hotPart == pair.Item3;
-                Gfx.FillRounded(g, pair.Item1, pair.Item1.Height / 2, Color.FromArgb(hot ? 80 : 45, 40, 90, 70));
-                Gfx.Text(g, pair.Item2, f.SmallBold, Gfx.Ink, pair.Item1.X + pair.Item1.Width / 2, pair.Item1.Y + (pair.Item1.Height - f.SmallBold.GetHeight(g)) / 2, StringAlignment.Center);
-            }
-            Gfx.Text(g, value.ToString(), f.SmallBold, Gfx.Ink, (minus.Right + plus.X) / 2, minus.Y + (minus.Height - f.SmallBold.GetHeight(g)) / 2, StringAlignment.Center);
-        }
-
-        void DrawSwitch(Graphics g, float k, int i, string text, bool on, Color c, bool hot)
-        {
-            var f = fonts;
-            var r = S(OptRect(i), k);
-            if (hot) Gfx.FillRounded(g, r, 8 * k, Color.FromArgb(24, 40, 90, 70));
-            Gfx.TextFit(g, text, f.Small, Gfx.Ink, r.X + 6 * k, r.Y + (r.Height - f.Small.GetHeight(g)) / 2, r.Width - 56 * k);
-            var sw = S(Switch(i), k);
-            Gfx.FillRounded(g, sw, sw.Height / 2, on ? c : Color.FromArgb(70, 90, 100, 130));
-            float kd = sw.Height - 6 * k, kx = on ? sw.Right - 3 * k - kd : sw.X + 3 * k;
-            using (var b = new SolidBrush(Color.White)) g.FillEllipse(b, kx, sw.Y + 3 * k, kd, kd);
+            string b = browsers.Count > 0 ? "Linked: " + string.Join(", ", browsers) : "No browser linked yet";
+            Gfx.TextFit(g, b, f.Small, browsers.Count > 0 ? Gfx.Ink : TRed, r.X + 6 * k, r.Y + (r.Height - f.Small.GetHeight(g)) / 2, S(RightPill(0), k).X - r.X - 12 * k);
+            PillButton(g, k, RightPill(0), "\u2699  Settings", TViolet, hotPart == SettingsPart);
         }
     }
 }

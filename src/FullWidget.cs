@@ -28,11 +28,14 @@ namespace PCManager
         // glass; Top before the first section, Gap between sections, Bottom after the last.
         const float W = 200, BandH = 38, X0 = 10, TopGap = 7, Gap = 10, BottomGap = 8;
         const float BeadD = 32, BeadGap = 4;
-        const float WeatherH = 108, CpuH = 40, RamH = 36, BatteryH = 30, NetworkH = 74, MusicH = 66, VolumeH = 37;
+        const float WeatherH = 108, CpuH = 40, DialGap = 5, DialRowH = 44, NetworkH = 74, MusicH = 66, VolumeH = 37;
         const float CalHead = 27, CalWeek = 15, CalRow = 18, CalFoot = 29, CalPad = 7;
+        // The music card stays this long after the music stops, then the column closes up.
+        static readonly TimeSpan MusicLinger = TimeSpan.FromMinutes(5);
         static float CW { get { return W - 2 * X0; } }
 
-        enum Sec { Weather, Cpu, Ram, Drives, Battery, Network, Music, Volume, Calendar }
+        // System: the CPU graph with small dials under it (RAM, each drive, the battery on PCs with one).
+        enum Sec { System, Weather, Network, Music, Volume, Calendar }
 
         // What the mouse can be over: a few fixed parts, or a section's body (SectionPart + Sec).
         const int PNone = -1, PHeader = 0, PTitle = 1, PMusicBead = 2, PPowerBead = 3, PRestart = 4, PShutDown = 5,
@@ -44,13 +47,10 @@ namespace PCManager
         {
             switch (s)
             {
-                case Sec.Ram: return C(90, 205, 150);
-                case Sec.Drives: return C(235, 185, 95);
-                case Sec.Battery: return C(170, 225, 90);
                 case Sec.Music: return C(236, 112, 184);
                 case Sec.Volume: return C(180, 130, 240);
                 case Sec.Calendar: return C(255, 132, 102);
-                default: return C(70, 170, 235); // CPU, network, weather
+                default: return C(70, 170, 235); // system, network, weather
             }
         }
 
@@ -117,17 +117,12 @@ namespace PCManager
         static int CalRows { get { var m = CalMonth; return ((m - CalStart).Days + DateTime.DaysInMonth(m.Year, m.Month) + 6) / 7; } }
         static float CalendarH { get { return CalHead + CalWeek + CalRows * CalRow + CalFoot; } }
 
-        float DrivesH { get { return 20 + Math.Max(1, app.Data.Drives.Count) * 20 - 3; } }
-
         float SecHeight(Sec s)
         {
             switch (s)
             {
+                case Sec.System: return CpuH + DialGap + DialRowH;
                 case Sec.Weather: return WeatherH;
-                case Sec.Cpu: return CpuH;
-                case Sec.Ram: return RamH;
-                case Sec.Drives: return DrivesH;
-                case Sec.Battery: return BatteryH;
                 case Sec.Network: return NetworkH;
                 case Sec.Music: return MusicH;
                 case Sec.Volume: return VolumeH;
@@ -135,14 +130,28 @@ namespace PCManager
             }
         }
 
-        // The sections in order, each with its content box; the battery only where there is one.
+        // The music card shows while music plays and for MusicLinger after it stops or pauses
+        // (so it can be resumed with one click); otherwise it's left out and the column is shorter.
+        DateTime musicLastPlaying = DateTime.MinValue;
+        bool MusicShows
+        {
+            get
+            {
+                var p = app.Player;
+                if (p.NowState == PlayState.Playing) { musicLastPlaying = DateTime.Now; return true; }
+                return p.NowInfo != null && DateTime.Now - musicLastPlaying < MusicLinger;
+            }
+        }
+
+        // The sections in order, each with its content box; the music card only while it's wanted.
         void DoLayout()
         {
             items.Clear();
             float y = V3Glass.Bezel + BandH + TopGap;
+            bool music = MusicShows;
             foreach (Sec s in Enum.GetValues(typeof(Sec)))
             {
-                if (s == Sec.Battery && !app.Data.HasBattery) continue;
+                if (s == Sec.Music && !music) continue;
                 if (items.Count > 0) y += Gap;
                 float h = SecHeight(s);
                 items.Add(new Item { Kind = s, Box = new RectangleF(X0, y, CW, h) });
@@ -177,10 +186,14 @@ namespace PCManager
         }
         RectangleF GripRect { get { return new RectangleF(W - 13, baseH - 13, 12, 12); } }
 
+        // The system section's parts: the CPU graph across the top, the dials' row under it.
+        RectangleF CpuRect { get { var b = Box(Sec.System); return new RectangleF(b.X, b.Y, b.Width, CpuH); } }
+        RectangleF DialRow { get { var b = Box(Sec.System); return new RectangleF(b.X, b.Y + CpuH + DialGap, b.Width, DialRowH); } }
+
         // The CPU graph's Restart and Shut down icons (v3's), at its top right.
         RectangleF PowerIcon(int i)
         {
-            var b = Box(Sec.Cpu);
+            var b = CpuRect;
             float size = 20, gap = 3, right = b.Right - 3, top = b.Y + 3;
             return i == 0 ? new RectangleF(right - 2 * size - gap, top, size, size) : new RectangleF(right - size, top, size, size);
         }
@@ -219,7 +232,7 @@ namespace PCManager
                 if (!panel.Contains(u)) continue;
                 switch (it.Kind)
                 {
-                    case Sec.Cpu:
+                    case Sec.System:
                         if (app.Settings.PowerButton)
                             for (int i = 0; i < 2; i++) if (PowerIcon(i).Contains(u)) return i == 0 ? PRestart : PShutDown;
                         break;
@@ -370,7 +383,7 @@ namespace PCManager
             switch (s)
             {
                 case Sec.Weather: return app.WeatherOpen;
-                case Sec.Cpu: case Sec.Ram: case Sec.Drives: case Sec.Battery: return app.SystemOpen;
+                case Sec.System: return app.SystemOpen;
                 case Sec.Network: return app.NetworkOpen;
                 case Sec.Music: return app.PlayerOpen || previewLit;
                 case Sec.Calendar: return app.CalendarOpen;
@@ -397,62 +410,17 @@ namespace PCManager
                 case Sec.Weather:
                     DrawWeather(g, k, box, panel, lit);
                     break;
-                case Sec.Cpu:
-                    Panel(g, panel, k, tint, lit);
-                    DrawCpu(g, k, box);
-                    break;
-                case Sec.Ram:
+                case Sec.System:
                     {
-                        string used = d.MemTotal > 0 ? "Used " + Fmt.Bytes(d.MemUsed) + "  " + Fmt.Percent(d.MemFraction) : "";
-                        string free = d.MemTotal > 0 ? "Free " + Fmt.Bytes(d.MemTotal - d.MemUsed) : "";
-                        string key = lit + "|" + used + "|" + free + "|" + Math.Round(d.MemFraction * 400);
-                        Cached(g, "ram", panel, 2, key, cg =>
+                        // The panel and the dials change rarely (kept); the CPU graph moves each second.
+                        var dials = Dials();
+                        string key = lit + "|" + string.Join(";", dials.Select(x => x.Label + x.Value + Math.Round(x.Share * 200)));
+                        Cached(g, "system", panel, 2, key, cg =>
                         {
                             Panel(cg, panel, k, tint, lit);
-                            var f = fonts;
-                            Gfx.Text(cg, "RAM:", f.Heading, Ink, box.X, box.Y);
-                            Gfx.Text(cg, "Total " + (d.MemTotal > 0 ? Fmt.Bytes(d.MemTotal) : "…"), f.Body, InkSoft, box.Right, box.Y + 1.5f * k, StringAlignment.Far);
-                            bool full = d.MemFraction >= 0.9;
-                            UsageBar(cg, k, new RectangleF(box.X, box.Y + 19 * k, box.Width, 17 * k), d.MemFraction, used, free, null, null,
-                                     full ? HotLight : TealLight, full ? Hot : Teal);
+                            DrawDials(cg, k, S(DialRow, k), dials);
                         });
-                    }
-                    break;
-                case Sec.Drives:
-                    {
-                        var drives = d.Drives;
-                        string key = lit + "|" + string.Join(";", drives.Select(x => x.Name + x.Used + "/" + x.Total));
-                        Cached(g, "drives", panel, 2, key, cg =>
-                        {
-                            Panel(cg, panel, k, tint, lit);
-                            var f = fonts;
-                            Gfx.Text(cg, "Drives:", f.Heading, Ink, box.X, box.Y);
-                            float ry = box.Y + 20 * k;
-                            if (drives.Count == 0) Gfx.Text(cg, d.DrivesAt == DateTime.MinValue ? "Looking…" : "No drives found", f.Body, InkSoft, box.X, ry);
-                            // Per drive: a slim used-space bar, "C:  114 GB / 238 GB" and the used % (red at 90% full).
-                            foreach (var dr in drives)
-                            {
-                                double used = dr.Total > 0 ? dr.Used / (double)dr.Total : 0;
-                                bool full = used >= 0.9;
-                                UsageBar(cg, k, new RectangleF(box.X, ry, box.Width, 17 * k), used, dr.Name + "  " + Fmt.Bytes(dr.Used) + " / " + Fmt.Bytes(dr.Total),
-                                         Fmt.Percent(used), null, null, full ? HotLight : DriveLight, full ? Hot : DriveDark);
-                                ry += 20 * k;
-                            }
-                        });
-                    }
-                    break;
-                case Sec.Battery:
-                    {
-                        string state = d.Charging ? "Charging" : d.OnAc ? "Plugged in" : "On battery";
-                        string left = !d.OnAc && d.BatteryLeft > 0 ? Fmt.TimeLeft(d.BatteryLeft) : "";
-                        bool low = !d.OnAc && d.Battery <= 0.2;
-                        string key = lit + "|" + Fmt.Percent(d.Battery) + state + left + low;
-                        Cached(g, "battery", panel, 2, key, cg =>
-                        {
-                            Panel(cg, panel, k, tint, lit);
-                            UsageBar(cg, k, new RectangleF(box.X, box.Y, box.Width, 30 * k), d.Battery, "Battery " + Fmt.Percent(d.Battery), state, left, "",
-                                     low ? HotLight : TealLight, low ? Hot : Teal);
-                        });
+                        DrawCpu(g, k, S(CpuRect, k));
                     }
                     break;
                 case Sec.Network:
@@ -669,6 +637,69 @@ namespace PCManager
             }
         }
 
+        // ---- the dials under the CPU graph: RAM, each drive, the battery (laptops) --------------
+        // Minimal on purpose (the System pop-out has the details): a ring filled to the share used,
+        // the percent in the middle, a short label under it; red from 90% (battery: at 20% or less
+        // while unplugged).
+        struct Dial { public string Label, Value; public double Share; public Color Light, Dark; }
+
+        List<Dial> Dials()
+        {
+            var d = app.Data;
+            var list = new List<Dial>();
+            bool ramFull = d.MemFraction >= 0.9;
+            list.Add(new Dial { Label = "RAM", Share = d.MemTotal > 0 ? d.MemFraction : 0, Value = d.MemTotal > 0 ? Fmt.Percent(d.MemFraction) : "…",
+                                Light = ramFull ? HotLight : TealLight, Dark = ramFull ? Hot : Teal });
+            foreach (var dr in d.Drives)
+            {
+                double used = dr.Total > 0 ? dr.Used / (double)dr.Total : 0;
+                bool full = used >= 0.9;
+                list.Add(new Dial { Label = dr.Name.TrimEnd('\\'), Share = used, Value = Fmt.Percent(used), Light = full ? HotLight : DriveLight, Dark = full ? Hot : DriveDark });
+            }
+            if (d.HasBattery)
+            {
+                bool low = !d.OnAc && d.Battery <= 0.2;
+                list.Add(new Dial { Label = d.Charging ? "Charging" : "Battery", Share = d.Battery, Value = Fmt.Percent(d.Battery),
+                                    Light = low ? HotLight : C(190, 240, 110), Dark = low ? Hot : C(110, 180, 40) });
+            }
+            return list;
+        }
+
+        void DrawDials(Graphics g, float k, RectangleF row, List<Dial> dials)
+        {
+            if (dials.Count == 0) return;
+            var f = fonts;
+            float labelH = f.Small.GetHeight(g);
+            float slot = row.Width / dials.Count;
+            float dia = Math.Min(Math.Min(32 * k, slot - 8 * k), row.Height - labelH - 1 * k);
+            float ring = Math.Max(2.5f * k, dia * 0.14f);
+            for (int i = 0; i < dials.Count; i++)
+            {
+                var dl = dials[i];
+                float cx = row.X + slot * (i + 0.5f);
+                var disc = new RectangleF(cx - dia / 2, row.Y, dia, dia);
+                // The navy face (as the CPU track), then the ring's groove and its coloured share.
+                using (var b = Gfx.Vertical(disc, C(26, 42, 70), C(10, 20, 40))) g.FillEllipse(b, disc);
+                using (var pen = new Pen(Color.FromArgb(150, 36, 56, 84), 1f)) g.DrawEllipse(pen, disc);
+                var arc = RectangleF.Inflate(disc, -ring / 2 - 1.5f * k, -ring / 2 - 1.5f * k);
+                using (var pen = new Pen(Color.FromArgb(55, 255, 255, 255), ring)) g.DrawEllipse(pen, arc);
+                float sweep = (float)(360 * Math.Max(0, Math.Min(1, dl.Share)));
+                if (sweep > 0.5f)
+                    using (var pen = new Pen(Gfx.Lighten(dl.Light, 0.1f), ring) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                        g.DrawArc(pen, arc, -90, sweep);
+                // The percent, as large as fits inside the ring.
+                string value = dl.Value.Replace("%", "");
+                var vf = f.Bold;
+                float vw = Gfx.Measure(g, value, vf);
+                float room = arc.Width - ring - 1 * k;
+                if (vw > room && vw > 0)
+                    using (var smaller = new Font(vf.FontFamily, Math.Max(6f * k, vf.Size * room / vw), vf.Style, GraphicsUnit.Pixel))
+                        Gfx.Text(g, value, smaller, Color.White, cx, disc.Y + (dia - smaller.GetHeight(g)) / 2, StringAlignment.Center);
+                else Gfx.Text(g, value, vf, Color.White, cx, disc.Y + (dia - vf.GetHeight(g)) / 2, StringAlignment.Center);
+                Gfx.TextFit(g, dl.Label, f.Small, Ink, cx - slot / 2 + 2 * k, disc.Bottom + 0.5f * k, slot - 4 * k, StringAlignment.Center);
+            }
+        }
+
         // A filled line graph across the track, newest sample at the right edge.
         static void AreaGraph(Graphics g, float k, RectangleF r, List<double> values, double max, Color color)
         {
@@ -798,6 +829,7 @@ namespace PCManager
         void DrawSpectrum(Graphics g, float k)
         {
             var p = app.Player;
+            if (Box(Sec.Music).IsEmpty) return; // the card isn't shown (laid out again on the next whole redraw)
             bool live = p.NowState == PlayState.Playing && p.Spectrum(rawBars);
             bool anyBar = false;
             for (int i = 0; i < bars.Length; i++)

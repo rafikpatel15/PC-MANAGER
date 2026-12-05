@@ -146,6 +146,9 @@ namespace PCManager
         readonly PlayerDrawer playerDrawer;
         readonly CleanupDrawer cleanDrawer;
         readonly TodayDrawer todayDrawer;
+        readonly SpeakersDrawer spkDrawer;
+        // Speaker Cast's options (mute the PC, stop after silence, fullscreen video on the PC); null in --snapshot.
+        public CastHelper CastExtras;
         // Today's screen time and stats (the Today pop-out and the daily report).
         public readonly DayLog DayLog;
         int unsavedSeconds; // data-used totals are saved once a minute
@@ -191,6 +194,7 @@ namespace PCManager
         public bool PlayerOpen { get { return playerDrawer.IsOpen; } }
         public bool CleanupOpen { get { return cleanDrawer.IsOpen; } }
         public bool TodayOpen { get { return todayDrawer.IsOpen; } }
+        public bool SpeakersOpen { get { return spkDrawer.IsOpen; } }
 
         public MonitorApp(bool openSettings, string snapshot)
         {
@@ -214,6 +218,7 @@ namespace PCManager
             playerDrawer = new PlayerDrawer(this, Player);
             cleanDrawer = new CleanupDrawer(this);
             todayDrawer = new TodayDrawer(this);
+            spkDrawer = new SpeakersDrawer(this);
             DayLog = new DayLog(Settings);
             if (snapshot == null) DayLog.Startup();
             // The header shows the track, so the widget redraws with the player's news.
@@ -228,6 +233,7 @@ namespace PCManager
             Caster.Changed += delegate { Post(OnCastChanged); };
             if (snapshot == null)
             {
+                CastExtras = new CastHelper(this);
                 StartDownloads();
                 // A first look for speakers a few seconds after start, so the Speakers menu is ready when opened,
                 // and casting picks up again where it was if that was asked for.
@@ -579,6 +585,20 @@ namespace PCManager
             if (active != castWasActive) { castWasActive = active; ApplySettings(); }
             else if (!hidden) Face.Render();
             if (tray != null) tray.Text = CastTrayText() ?? tray.Text;
+            if (spkDrawer.IsOpen) spkDrawer.Follow(true); // its rows and height follow the casting state
+        }
+
+        // The cast options changed something worth showing (the PC muted or given back, fullscreen video).
+        public void CastOptionsChanged()
+        {
+            if (!hidden) Face.Render();
+            if (spkDrawer.IsOpen) spkDrawer.Render();
+        }
+
+        // A quiet note from the tray (not a warning).
+        public void Inform(string title, string text)
+        {
+            if (tray != null) tray.ShowBalloonTip(5000, title, text, ToolTipIcon.Info);
         }
 
         // Stop by the user: casting will not resume at the next start.
@@ -867,6 +887,7 @@ namespace PCManager
 
         public void ToggleCleanup() { Toggle(cleanDrawer); }
         public void ToggleToday() { Toggle(todayDrawer); }
+        public void ToggleSpeakers() { Toggle(spkDrawer); }
 
         public void ToggleSystem() { Toggle(sysDrawer); }
 
@@ -1050,7 +1071,7 @@ namespace PCManager
             foreach (var d in Drawers) d.Follow(true);
         }
 
-        IEnumerable<Drawer> Drawers { get { return new Drawer[] { calDrawer, wxDrawer, netDrawer, sysDrawer, playerDrawer, cleanDrawer, todayDrawer }; } }
+        IEnumerable<Drawer> Drawers { get { return new Drawer[] { calDrawer, wxDrawer, netDrawer, sysDrawer, playerDrawer, cleanDrawer, todayDrawer, spkDrawer }; } }
 
         // Where the widget dropped at `at` ends up: its edges stick to the screen's edges.
         public Point SnapPos(Point at, Size size)
@@ -1522,6 +1543,22 @@ namespace PCManager
                     todayDrawer.Preview = SampleDay();
                     Save(todayDrawer.DrawForSnapshot(PopupK), "today.png");
                     todayDrawer.Preview = null;
+                    // The Speakers pop-out: casting to a made-up speaker, then idle.
+                    spkDrawer.Preview = new List<CastDevice>
+                    {
+                        new CastDevice { Id = "fake", Name = "Living Room speaker", Model = "Google Nest Audio", Port = 8009 },
+                        new CastDevice { Id = "k", Name = "Kitchen", Model = "Google Nest Mini", Port = 8009 },
+                        new CastDevice { Id = "g", Name = "Whole house", Model = "Google Cast Group", Port = 8009 },
+                    };
+                    Caster.FakeForSnapshot("Living Room speaker", CastState.Casting, null);
+                    Caster.Volume = 0.62; Caster.Lag = 1.2;
+                    Save(spkDrawer.DrawForSnapshot(PopupK), "speakers.png");
+                    full.Render();
+                    Save(full.Snapshot(), "full-casting.png");
+                    Caster.FakeForSnapshot(null, CastState.Idle, null);
+                    Caster.Volume = -1; Caster.Lag = -1;
+                    Save(spkDrawer.DrawForSnapshot(PopupK), "speakers-idle.png");
+                    spkDrawer.Preview = null;
                     // The settings window's General and Tools tabs, drawn off screen.
                     using (var sf = new SettingsForm(this) { StartPosition = FormStartPosition.Manual, Location = new Point(-20000, -20000), ShowInTaskbar = false })
                     {
@@ -2035,6 +2072,7 @@ namespace PCManager
             if (settingsForm != null && !settingsForm.IsDisposed) settingsForm.Close();
             if (calendarForm != null && !calendarForm.IsDisposed) calendarForm.Close();
             if (reminderPopup != null && !reminderPopup.IsDisposed) reminderPopup.Close();
+            if (CastExtras != null) CastExtras.Dispose(); // gives the PC its sound back first
             Caster.Dispose();
             if (Downloads != null)
             {
@@ -2042,7 +2080,7 @@ namespace PCManager
                 Downloads.Shutdown();
             }
             Player.Dispose();
-            foreach (var w in new LayeredWindow[] { calDrawer, wxDrawer, netDrawer, sysDrawer, playerDrawer, cleanDrawer, todayDrawer, main, full })
+            foreach (var w in new LayeredWindow[] { calDrawer, wxDrawer, netDrawer, sysDrawer, playerDrawer, cleanDrawer, todayDrawer, spkDrawer, main, full })
             {
                 w.AllowClose = true;
                 w.Close();

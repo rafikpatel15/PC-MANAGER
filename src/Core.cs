@@ -253,6 +253,12 @@ namespace PCManager
         public string CastLastId = "", CastLastName = "";
         public bool CastWas, CastResume = true, CastMutePc;
         public string CastVolumes = "";
+        // Speaker Cast's options: let the speaker go after CastSilenceMin minutes of nothing playing;
+        // fullscreen video and games play on the PC (in sync with the picture) while the speaker is muted.
+        // CastMutedDevice / CastMutedSpeaker: what we muted, so the sound comes back even after a crash.
+        public bool CastStopSilent = true, CastVideoOnPc = true;
+        public int CastSilenceMin = 15;
+        public string CastMutedDevice = "", CastMutedSpeaker = "";
         // The cards' text size (0 small, 1 normal, 2 large, 3 extra large), and compact cards (the
         // main reading only, shorter).
         public int TextSize = 1;
@@ -464,6 +470,11 @@ namespace PCManager
                         case "CastResume": if (bool.TryParse(v, out b)) s.CastResume = b; break;
                         case "CastMutePc": if (bool.TryParse(v, out b)) s.CastMutePc = b; break;
                         case "CastVolumes": s.CastVolumes = v; break;
+                        case "CastStopSilent": if (bool.TryParse(v, out b)) s.CastStopSilent = b; break;
+                        case "CastVideoOnPc": if (bool.TryParse(v, out b)) s.CastVideoOnPc = b; break;
+                        case "CastSilenceMin": if (int.TryParse(v, out n)) s.CastSilenceMin = Math.Max(1, Math.Min(240, n)); break;
+                        case "CastMutedDevice": s.CastMutedDevice = v; break;
+                        case "CastMutedSpeaker": s.CastMutedSpeaker = v; break;
                         case "TextSize": if (int.TryParse(v, out n)) s.TextSize = Math.Max(0, Math.Min(3, n)); break;
                         case "CompactCards": if (bool.TryParse(v, out b)) s.CompactCards = b; break;
                         case "CleanTemp": if (bool.TryParse(v, out b)) s.CleanTemp = b; break;
@@ -544,6 +555,11 @@ namespace PCManager
             lines.Add("CastResume=" + CastResume);
             lines.Add("CastMutePc=" + CastMutePc);
             lines.Add("CastVolumes=" + CastVolumes);
+            lines.Add("CastStopSilent=" + CastStopSilent);
+            lines.Add("CastVideoOnPc=" + CastVideoOnPc);
+            lines.Add("CastSilenceMin=" + CastSilenceMin);
+            lines.Add("CastMutedDevice=" + CastMutedDevice);
+            lines.Add("CastMutedSpeaker=" + CastMutedSpeaker);
             lines.Add("TextSize=" + TextSize);
             lines.Add("CompactCards=" + CompactCards);
             lines.Add("CleanTemp=" + CleanTemp);

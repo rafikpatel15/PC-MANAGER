@@ -108,6 +108,16 @@ namespace PCManager
 
         public void Dispose() { Stop(); }
 
+        // For CastHelper (Speaker Cast's options):
+        /// Loudest PC sample since the last call (0..1); 0 while not capturing.
+        public float TakePeak() { var a = audio; return a == null ? 0f : a.TakePeak(); }
+        /// The PC output being captured (its endpoint id), or null.
+        public string CaptureDeviceId { get { var a = audio; return a == null ? null : a.DeviceName; } }
+        /// The speaker reports it's actually playing (not just connected or buffering).
+        public bool SpeakerPlaying { get { var s = session; return s != null && State == CastState.Casting && s.PlayerState == "PLAYING"; } }
+        /// Mutes or unmutes the Google speaker itself (fullscreen video plays on the PC meanwhile).
+        public void SetSpeakerMuted(bool muted) { var s = session; if (s != null) try { s.SetMuted(muted); } catch (Exception) { } }
+
         // For --snapshot only: shows a state without casting anything.
         public void FakeForSnapshot(string speaker, CastState state, string note)
         {

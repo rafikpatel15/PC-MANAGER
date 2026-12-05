@@ -241,14 +241,15 @@ namespace PCManager
                         if (RectangleF.Inflate(MusicButton(3), 1.5f, 1.5f).Contains(u)) return PLibrary;
                         break;
                     case Sec.Volume:
-                        // The speaker and the bar only answer while there is an output device to set.
-                        if (!app.Data.Audio.Available) return PNone;
+                        // The speaker and the bar answer while there's something to set (the PC output, or the
+                        // Google speaker while casting); the rest of the card opens the Speakers pop-out.
+                        if (!app.Data.Audio.Available && !Casting) return SectionPart + (int)Sec.Volume;
                         var sp = VolSpeaker;
                         float dx = u.X - (sp.X + sp.Width / 2), dy = u.Y - (sp.Y + sp.Height / 2), sr = sp.Width / 2 + 2;
                         if (dx * dx + dy * dy <= sr * sr) return PSpeaker;
                         var t = VolTrack;
                         if (u.Y >= t.Y - 2 && u.Y <= t.Bottom + 2 && u.X >= VolBar.X - 5 && u.X <= VolBar.Right + 5) return PVolume;
-                        return PNone; // the rest of it just moves the widget
+                        break;
                 }
                 return SectionPart + (int)it.Kind;
             }
@@ -385,6 +386,7 @@ namespace PCManager
                 case Sec.Weather: return app.WeatherOpen;
                 case Sec.System: return app.SystemOpen;
                 case Sec.Network: return app.NetworkOpen;
+                case Sec.Volume: return app.SpeakersOpen;
                 case Sec.Music: return app.PlayerOpen || previewLit;
                 case Sec.Calendar: return app.CalendarOpen;
                 default: return false;
@@ -452,8 +454,9 @@ namespace PCManager
                 case Sec.Volume:
                     {
                         var a = d.Audio;
-                        bool muted = a.Available && (a.Muted || previewMuted);
-                        string key = lit + "|" + a.Available + "|" + muted + "|" + a.Volume.ToString("R", CultureInfo.InvariantCulture) + "|" + a.DeviceName + "|" + hot + "|" + pressing + "|" + downPart;
+                        bool muted = !Casting && a.Available && (a.Muted || previewMuted); // casting: the PC may be muted on purpose
+                        string key = lit + "|" + a.Available + "|" + muted + "|" + a.Volume.ToString("R", CultureInfo.InvariantCulture) + "|" + a.DeviceName + "|" + hot + "|" + pressing + "|" + downPart + "|" +
+                                     (Casting ? app.Caster.Target.Name + app.Caster.State + app.Caster.Volume.ToString("0.00", CultureInfo.InvariantCulture) : "-");
                         Cached(g, "volume", panel, 2, key, cg =>
                         {
                             Panel(cg, panel, k, tint, lit);
@@ -624,7 +627,11 @@ namespace PCManager
             // Scaled in 25% steps so light loads still fill the panel.
             double peak = d.CpuHistory.DefaultIfEmpty(0).Max();
             AreaGraph(g, k, r, d.CpuHistory, Math.Min(100, Math.Max(25, Math.Ceiling(peak * 1.15 / 25) * 25)), CpuBar);
-            GlowCached(g, k, "CPU " + (d.Ready ? d.CpuNow.ToString("0") + "%" : "…"), r.X + pad, r.Y + 3 * k, 11.5f * k, Cyan);
+            // "CPU" small, the reading large beside it (bottoms lined up), so the load reads at a glance.
+            const float LabelPx = 11.5f, ValuePx = 22f;
+            GlowCached(g, k, "CPU", r.X + pad, r.Y + 13 * k, LabelPx * k, Cyan);
+            float valueX = r.X + pad + Gfx.Measure(g, "CPU", fonts.Bold) + 5 * k;
+            GlowCached(g, k, d.Ready ? d.CpuNow.ToString("0") + "%" : "…", valueX, r.Y + 1 * k, ValuePx * k, Cyan);
             Overlay(g, "Up " + (d.Ready ? Fmt.Uptime(d.Uptime) : "…"), fonts.Uptime, UptimeColor, r.Right - pad, r.Bottom - 11.5f * 1.39f * k, true, Halo, k);
             if (app.Settings.PowerButton)
             {
@@ -853,26 +860,46 @@ namespace PCManager
         // ---- volume: v3's section, with the shared LED meter --------------------------------
         readonly LedMeter meter = new LedMeter();
 
+        // Casting to a Google speaker: the card shows the speaker and its volume, and the bar sets it.
+        bool Casting { get { return app.Caster.Active && app.Caster.Target != null; } }
+        float ShownVolume
+        {
+            get
+            {
+                if (Casting) return (float)Math.Max(0, Math.Min(1, app.Caster.Volume >= 0 ? app.Caster.Volume : 0));
+                return Math.Max(0, Math.Min(1, app.Data.Audio.Volume));
+            }
+        }
+
         void DrawVolumeStill(Graphics g, float k, RectangleF box, bool muted)
         {
             var f = fonts;
             var a = app.Data.Audio;
+            bool casting = Casting;
+            bool on = a.Available || casting;
             Gfx.Text(g, "Volume:", f.Heading, Ink, box.X, box.Y);
-            string level = !a.Available ? "" : muted ? "Muted" : Fmt.Percent(Math.Max(0, Math.Min(1, a.Volume)));
+            string level = !on ? "" : muted ? "Muted" : casting && app.Caster.Volume < 0 ? "…" : Fmt.Percent(ShownVolume);
             float lw = Gfx.Measure(g, level, f.Bold);
             Gfx.Text(g, level, f.Bold, muted ? Hot : Ink, box.Right, box.Y + 1.5f * k, StringAlignment.Far);
             float left = box.X + Gfx.Measure(g, "Volume:", f.Heading) + 6 * k, right = box.Right - lw;
-            Gfx.TextFit(g, a.Available ? a.DeviceName : "No sound output", f.Small, InkSoft, left, box.Y + 2.5f * k, right - 6 * k - left);
+            if (casting)
+            {
+                // A cast icon, then the speaker's name in violet.
+                var ic = new RectangleF(left, box.Y + 2 * k, 13 * k, 13 * k);
+                Gfx.Icon(g, "", ic, C(110, 60, 200), 10 * k);
+                Gfx.TextFit(g, app.Caster.Target.Name, f.Small, C(95, 50, 185), ic.Right + 3 * k, box.Y + 2.5f * k, right - 6 * k - ic.Right - 3 * k);
+            }
+            else Gfx.TextFit(g, a.Available ? a.DeviceName : "No sound output", f.Small, InkSoft, left, box.Y + 2.5f * k, right - 6 * k - left);
             V3Glass.Track(g, S(VolTrack, k), k);
             bool spHot = hot == PSpeaker;
-            meter.DrawStill(g, S(VolSpeaker, k), S(VolBar, k), k, a.Available, muted, Math.Max(0, Math.Min(1, a.Volume)), spHot, spHot && pressing && downPart == PSpeaker);
+            meter.DrawStill(g, S(VolSpeaker, k), S(VolBar, k), k, on, muted, ShownVolume, spHot, spHot && pressing && downPart == PSpeaker);
         }
 
         void DrawMeterLive(Graphics g, float k)
         {
             var a = app.Data.Audio;
-            bool on = a.Available, muted = on && (a.Muted || previewMuted);
-            meter.DrawLive(g, S(VolTrack, k), S(VolSpeaker, k), S(VolBar, k), k, on, muted, Math.Max(0, Math.Min(1, a.Volume)),
+            bool on = a.Available || Casting, muted = !Casting && a.Available && (a.Muted || previewMuted);
+            meter.DrawLive(g, S(VolTrack, k), S(VolSpeaker, k), S(VolBar, k), k, on, muted, ShownVolume,
                            muted ? 0 : a.Level, muted ? 0 : a.PeakHold, muted ? 0 : a.Beat, hot == PVolume || draggingVolume);
         }
 
@@ -1351,7 +1378,7 @@ namespace PCManager
                         case Sec.Network: app.ToggleNetwork(); break;
                         case Sec.Music: app.TogglePlayer(); break;
                         case Sec.Calendar: app.ToggleCalendar(); break;
-                        case Sec.Volume: break;
+                        case Sec.Volume: app.ToggleSpeakers(); break;
                         default: app.ToggleSystem(); break; // CPU, RAM, drives, battery
                     }
                     break;
@@ -1370,7 +1397,8 @@ namespace PCManager
         void SetVolumeAt(int x)
         {
             var bar = VolBar;
-            app.SetVolume((x / K - bar.X) / bar.Width);
+            double v = Math.Max(0, Math.Min(1, (x / K - bar.X) / bar.Width));
+            if (Casting) app.SetSpeakerVolume(v); else app.SetVolume((float)v);
         }
 
         protected override void OnMouseCaptureChanged(EventArgs e)

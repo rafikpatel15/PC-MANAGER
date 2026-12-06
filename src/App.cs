@@ -683,6 +683,7 @@ namespace PCManager
                 drop.Items.Add(new ToolStripMenuItem(Caster.Scanning ? "Looking for speakers..." : "No speakers found") { Enabled = false });
             drop.Items.Add(new ToolStripSeparator());
             drop.Items.Add(new ToolStripMenuItem("Scan for speakers", null, delegate { Caster.ScanAsync(); }) { Enabled = !Caster.Scanning });
+            drop.Items.Add(new ToolStripMenuItem("Speaker settings...", null, delegate { ShowSpeakers(); }));
             menu.Items.Add(item);
         }
 
@@ -1304,28 +1305,24 @@ namespace PCManager
                 Add("Music strip", () => { Settings.MusicStrip = !Settings.MusicStrip; ApplySettings(); }).Checked = Settings.MusicStrip;
             }
             // Pop-out size is offered on Mini only.
-            if (isFull)
+            if (!isFull)
             {
-                AddManagerMenu();
-                AddSpeakersMenu();
-                menu.Items.Add(new ToolStripSeparator());
-                Add("Settings...", () => OpenSettings()).Font = new Font(menu.Font, FontStyle.Bold);
-                Add("Exit", Exit);
-                return;
+                var size = new ToolStripMenuItem("Pop-out size");
+                var drop = (ToolStripDropDownMenu)size.DropDown;
+                drop.Renderer = menu.Renderer;
+                drop.ShowImageMargin = false;
+                drop.ShowCheckMargin = true;
+                for (int i = 0; i < Settings.SizeSteps.Length; i++)
+                {
+                    float v = Settings.SizeSteps[i];
+                    size.DropDownItems.Add(new ToolStripMenuItem(Settings.SizeNames[i], null, delegate { SetSize(v); }) { Checked = Math.Abs(Settings.PopupSizeOrDefault - v) < 0.02f });
+                }
+                size.DropDownItems.Add(new ToolStripSeparator());
+                size.DropDownItems.Add(new ToolStripMenuItem("Size the widget by dragging its corner") { Enabled = false });
+                menu.Items.Add(size);
             }
-            var size = new ToolStripMenuItem("Pop-out size");
-            var drop = (ToolStripDropDownMenu)size.DropDown;
-            drop.Renderer = menu.Renderer;
-            drop.ShowImageMargin = false;
-            drop.ShowCheckMargin = true;
-            for (int i = 0; i < Settings.SizeSteps.Length; i++)
-            {
-                float v = Settings.SizeSteps[i];
-                size.DropDownItems.Add(new ToolStripMenuItem(Settings.SizeNames[i], null, delegate { SetSize(v); }) { Checked = Math.Abs(Settings.PopupSizeOrDefault - v) < 0.02f });
-            }
-            size.DropDownItems.Add(new ToolStripSeparator());
-            size.DropDownItems.Add(new ToolStripMenuItem("Size the widget by dragging its corner") { Enabled = false });
-            menu.Items.Add(size);
+            // The windows and casting, then Settings and Exit.
+            menu.Items.Add(new ToolStripSeparator());
             AddManagerMenu();
             AddSpeakersMenu();
             menu.Items.Add(new ToolStripSeparator());
@@ -1342,9 +1339,9 @@ namespace PCManager
 
         void AddManagerMenu()
         {
-            Add("Downloads", () => OpenManager(ManagerTab.Downloads)).Font = new Font(menu.Font, FontStyle.Bold);
+            Add("Downloads", () => OpenManager(ManagerTab.Downloads));
             Add("Music library", () => OpenManager(ManagerTab.Library));
-            Add("Speakers", () => OpenManager(ManagerTab.Speakers));
+            // Speakers: AddSpeakersMenu's submenu (the speakers found, Stop, Scan).
         }
 
         // The widget's downloads row: shown while something downloads or waits.

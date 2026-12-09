@@ -1427,6 +1427,7 @@ namespace PCManager
             // Finished audio joins the library (without starting to play over what is playing).
             if (Player.IsMusic(d.FilePath) && !Player.Queue.Exists(q => string.Equals(q, d.FilePath, StringComparison.OrdinalIgnoreCase)))
                 Player.Add(new[] { d.FilePath }, false);
+            if (Downloads.Settings.PlaySounds) Chime.Done();
             if (Downloads.Settings.ShowToasts && tray != null)
             {
                 tray.BalloonTipTitle = "Download finished";
@@ -1438,6 +1439,7 @@ namespace PCManager
 
         void OnDownloadFailed(PCManager.Downloads.DownloadItem d)
         {
+            if (Downloads.Settings.PlaySounds) Chime.Failed();
             if (Downloads.Settings.ShowToasts && tray != null)
             {
                 tray.BalloonTipTitle = "Download failed";
@@ -1453,6 +1455,7 @@ namespace PCManager
             if (Player.IsMusic(d.FilePath))
             {
                 Player.Add(new[] { d.FilePath }, false);
+            if (Downloads.Settings.PlaySounds) Chime.Done();
                 int i = Player.Queue.FindIndex(p => string.Equals(p, d.FilePath, StringComparison.OrdinalIgnoreCase));
                 if (i >= 0) Player.PlayIndex(i);
             }

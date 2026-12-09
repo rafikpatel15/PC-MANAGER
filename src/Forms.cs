@@ -559,20 +559,21 @@ namespace PCManager
             y = 604;
             AddSection("WHEN DONE", Theme.Amber, y);
             AddCheck("A notice when a download finishes or fails", s.ShowToasts, ContentX + 4, y + 28, v => { s.ShowToasts = v; changed(); }, false);
-            AddCheck("Keep yt-dlp (the video downloader) up to date", s.UpdateYtDlp, ContentX + 4, y + 52, v => { s.UpdateYtDlp = v; changed(); }, false);
-            AddLabel("Take finished downloads off the list after", ContentX + 4, y + 82, Theme.Muted);
+            AddCheck("A chime when a download finishes (a low tone if one fails)", s.PlaySounds, ContentX + 4, y + 52, v => { s.PlaySounds = v; changed(); if (v && !loading) Chime.Done(); }, false);
+            AddCheck("Keep yt-dlp (the video downloader) up to date", s.UpdateYtDlp, ContentX + 4, y + 76, v => { s.UpdateYtDlp = v; changed(); }, false);
+            AddLabel("Take finished downloads off the list after", ContentX + 4, y + 106, Theme.Muted);
             var forget = new ComboBox
             {
                 DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Track, ForeColor = Theme.Text,
-                Location = new Point(ContentX + 236, y + 78), Width = 100,
+                Location = new Point(ContentX + 236, y + 102), Width = 100,
             };
             int[] days = { 0, 1, 7, 30, 90 };
             foreach (var d in days) forget.Items.Add(d == 0 ? "Never" : d == 1 ? "1 day" : d + " days");
             forget.SelectedIndex = Math.Max(0, Array.IndexOf(days, s.ForgetFinishedDays));
             forget.SelectedIndexChanged += delegate { if (!loading) { s.ForgetFinishedDays = days[forget.SelectedIndex]; changed(); } };
             page.Controls.Add(forget);
-            AddLabel("Files stay on disk.", ContentX + 4, y + 106, Theme.Muted);
-            page.Controls.Add(new Panel { Location = new Point(0, y + 124), Size = new Size(1, 12) }); // room under the last row when scrolled down
+            AddLabel("Files stay on disk.", ContentX + 4, y + 130, Theme.Muted);
+            page.Controls.Add(new Panel { Location = new Point(0, y + 148), Size = new Size(1, 12) }); // room under the last row when scrolled down
         }
 
         NumericUpDown AddNumber(int x, int y, int value, int min, int max, Action<int> onChange, int width = 52)

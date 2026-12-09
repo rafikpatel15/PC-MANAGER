@@ -519,7 +519,6 @@ namespace PCManager
             d.SampleSystem();
             d.RefreshDrives(false, Settings.Layout == FaceLayout.Full && !hidden || sysDrawer.IsOpen ? 15 : 60);
             if (pingTick++ % 10 == 0) PingNow();
-            if (Settings.Layout == FaceLayout.Full && !hidden && Settings.FullShows("Network")) LookUpPublicIp(30);
             d.Audio.CheckDevice(); // follows the default output device, e.g. headphones plugged in
             d.DownSeries.Add(d.Net.Down);
             d.UpSeries.Add(d.Net.Up);
@@ -912,7 +911,7 @@ namespace PCManager
         public void ToggleSystem() { Toggle(sysDrawer); }
 
         // The public address, looked up when the network pop-out opens (at most every 10 minutes)
-        // and, while the Full face shows its Network card, every half hour.
+        // (the Full face's Network card no longer shows it).
         DateTime publicIpAt = DateTime.MinValue;
         public string PublicAddress { get { return netDrawer.PublicAddress; } }
         public bool LookingUpPublicIp { get { return netDrawer.LookingUp; } }
@@ -938,11 +937,12 @@ namespace PCManager
         {
             string msg = "Reset the data used to zero?\n\nSince " + Settings.NetSince.ToString("d MMM yyyy") + ":\n" +
                          Fmt.Down + " " + Fmt.Bytes(Settings.NetTotalDown) + " downloaded,  " + Fmt.Up + " " + Fmt.Bytes(Settings.NetTotalUp) + " uploaded";
-            if (MessageBox.Show(netDrawer, msg, AppInfo.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            if (MessageBox.Show(netDrawer.Visible ? (IWin32Window)netDrawer : Face, msg, AppInfo.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             Settings.NetTotalDown = Settings.NetTotalUp = Settings.NetTodayDown = Settings.NetTodayUp = 0;
             Settings.NetSince = DateTime.Now;
             Settings.Save();
             netDrawer.Render();
+            if (!hidden) Face.Render();
         }
 
         public void ToggleCalendar() { Toggle(calDrawer, () => calDrawer.ShowDay(DateTime.Today)); }
@@ -1295,7 +1295,6 @@ namespace PCManager
             Add(isFull ? "Mini monitor" : "Full monitor", () => SetLayout(isFull ? FaceLayout.Mini : FaceLayout.Full));
 
             Add("Always on top", () => { Settings.TopMost = !Settings.TopMost; ApplyTopMost(); }).Checked = Settings.TopMost;
-            if (isFull) Add("Reset network data used...", ConfirmResetNetworkUsage); // the Network pop-out's button, for Full
             var text = new ToolStripMenuItem("Text size");
             var texts = (ToolStripDropDownMenu)text.DropDown;
             texts.Renderer = menu.Renderer;

@@ -31,7 +31,7 @@ namespace PCManager
         // glass; Top before the first section, Gap between sections, Bottom after the last.
         const float W = 200, BandH = 38, X0 = 10, TopGap = 7, Gap = 10, BottomGap = 8;
         const float BeadD = 32, BeadGap = 4;
-        const float WeatherH = 60, CpuH = 40, DialGap = 5, DialRowH = 60, NetworkH = 108, MusicH = 66, VolumeH = 37, DownloadsH = 37;
+        const float WeatherH = 60, CpuH = 40, DialGap = 5, DialRowH = 60, NetworkH = 62, MusicH = 66, VolumeH = 37, DownloadsH = 37;
         const float CalHead = 27, CalWeek = 15, CalRow = 18, CalFoot = 29, CalPad = 7;
         // The music card stays this long after the music stops, then the column closes up.
         static readonly TimeSpan MusicLinger = TimeSpan.FromMinutes(5);
@@ -44,7 +44,7 @@ namespace PCManager
         // What the mouse can be over: a few fixed parts, or a section's body (SectionPart + Sec).
         const int PNone = -1, PHeader = 0, PTitle = 1, PMusicBead = 2, PPowerBead = 3, PRestart = 4, PShutDown = 5,
                   PPrev = 6, PPlay = 7, PNext = 8, PSpeaker = 9, PVolume = 10, PGrip = 11, PFaceBead = 13, PCleanBead = 14,
-                  PTodayBead = 15, PLibrary = 16, PAddLink = 17, SectionPart = 100;
+                  PTodayBead = 15, PLibrary = 16, PAddLink = 17, PNetReset = 18, SectionPart = 100;
 
         // v3's "Colourful" palette: each section's panel colour.
         static Color Tint(Sec s)
@@ -241,6 +241,9 @@ namespace PCManager
         RectangleF VolBar { get { var t = VolTrack; var s = VolSpeaker; return new RectangleF(s.Right + 6, t.Y + 5, t.Right - s.Right - 12, t.Height - 8); } }
 
         // The downloads section's parts: the "+" (add a link) at the heading's right, the bar under it.
+        // The network card's small reset button, at the right of its Today line.
+        RectangleF NetResetRect { get { var b = Box(Sec.Network); return new RectangleF(b.Right - 16, b.Y + 44, 15, 15); } }
+
         RectangleF AddLinkRect { get { var b = Box(Sec.Downloads); return new RectangleF(b.Right - 18, b.Y - 1, 18, 18); } }
 
         static RectangleF S(RectangleF r, float k) { return new RectangleF(r.X * k, r.Y * k, r.Width * k, r.Height * k); }
@@ -262,6 +265,9 @@ namespace PCManager
                     case Sec.System:
                         if (app.Settings.PowerButton)
                             for (int i = 0; i < 2; i++) if (PowerIcon(i).Contains(u)) return i == 0 ? PRestart : PShutDown;
+                        break;
+                    case Sec.Network:
+                        if (RectangleF.Inflate(NetResetRect, 2, 2).Contains(u)) return PNetReset;
                         break;
                     case Sec.Downloads:
                         if (RectangleF.Inflate(AddLinkRect, 2, 2).Contains(u)) return PAddLink;
@@ -464,7 +470,7 @@ namespace PCManager
                         string key = lit + "|" + n.AdapterName + "|" + n.Ip + "|" + n.Connected + d.Ready + "|" + n.LinkBitsPerSec + "|" + Fmt.Rate(n.Down) + "|" + Fmt.Rate(n.Up) + "|" +
                                      Fmt.Bytes(app.Settings.NetTotalDown) + "|" + Fmt.Bytes(app.Settings.NetTotalUp) + "|" +
                                      Math.Round(d.DownHistory.Sum() + d.UpHistory.Sum()) + "|" + d.DownHistory.Count + "|" + // the graph
-                                     app.PublicAddress + app.LookingUpPublicIp + "|" + d.PingKnown + Math.Round(d.PingMs) + "|" +
+                                     (hot == PNetReset) + "|" + pressing + downPart + "|" +
                                      Fmt.Bytes(app.Settings.NetTodayDown) + Fmt.Bytes(app.Settings.NetTodayUp);
                         Cached(g, "network", panel, 2, key, cg =>
                         {
@@ -824,70 +830,59 @@ namespace PCManager
             var d = app.Data;
             var n = d.Net;
             V3Glass.Track(g, box, k);
-            float pad = 6 * k, x = box.X + pad, w = box.Width - 2 * pad, ry = box.Y + 3 * k;
-            Shade(g, "Network", f.Heading, Cyan, x, ry, false, k);
-            float headingRight = x + Gfx.Measure(g, "Network", f.Heading);
-            Gfx.TextFit(g, n.AdapterName, f.Body, TrackSoft, headingRight + 6 * k, ry + 1.5f * k, x + w - headingRight - 6 * k, StringAlignment.Far);
+            float pad = 6 * k, x = box.X + pad, w = box.Width - 2 * pad, ry = box.Y + 2 * k;
 
-            ry += 18 * k;
-            float col = x + Gfx.Measure(g, "Public", f.Body) + 6 * k;
-            Gfx.Text(g, "IP", f.Body, TrackSoft, x, ry);
-            string ip = !n.Connected && d.Ready ? "Offline" : string.IsNullOrEmpty(n.Ip) ? "-" : n.Ip;
-            Shade(g, ip, f.Bold, Color.White, col, ry, false, k);
-            string link = n.LinkBitsPerSec > 0 ? Fmt.BitRate(n.LinkBitsPerSec) : "";
-            if (link.Length > 0 && col + Gfx.Measure(g, ip, f.Bold) + 6 * k < x + w - Gfx.Measure(g, link, f.Body))
-                Gfx.Text(g, link, f.Body, TrackSoft, x + w, ry, StringAlignment.Far);
-
-            // The address the internet sees, and the ping to it (1.1.1.1, every 10 seconds).
-            ry += 17 * k;
-            Gfx.Text(g, "Public", f.Body, TrackSoft, x, ry);
-            string pub = app.PublicAddress ?? (app.LookingUpPublicIp ? "Looking up…" : "-");
-            Shade(g, pub, f.Bold, Color.White, col, ry, false, k);
-            string ping = !d.PingKnown ? "" : d.PingMs >= 0 ? "Ping " + Math.Round(d.PingMs) + " ms" : "No reply";
-            Color pingC = d.PingMs < 0 ? HotLight : d.PingMs >= 150 ? UpColor : TrackSoft;
-            if (ping.Length > 0 && col + Gfx.Measure(g, pub, f.Bold) + 6 * k < x + w - Gfx.Measure(g, ping, f.Body))
-                Gfx.Text(g, ping, f.Body, pingC, x + w, ry, StringAlignment.Far);
-
-            // The last minute's speeds, faint behind the speed and data rows.
-            var graph = new RectangleF(box.X + 1 * k, ry + 15 * k, box.Width - 2 * k, box.Bottom - ry - 16 * k);
+            // The last minute's speeds, faint behind the speeds.
+            var graph = new RectangleF(box.X + 1 * k, box.Y + 4 * k, box.Width - 2 * k, 34 * k);
             double top = Math.Max(8 * 1024, Math.Max(d.DownHistory.DefaultIfEmpty(0).Max(), d.UpHistory.DefaultIfEmpty(0).Max()) * 1.1);
             Sparkline(g, k, graph, d.UpHistory, top, UpColor);
             Sparkline(g, k, graph, d.DownHistory, top, DownColor);
 
-            // The download (red) and upload (amber) speeds now, then the data used. Each number
-            // sits in a slot as wide as its widest, so the arrows and units stay put as it changes.
-            ry += 17 * k;
-            Speed(g, k, Fmt.Down, n.Down, DownColor, x, ry, false);
-            Speed(g, k, Fmt.Up, n.Up, UpColor, x + w, ry, true);
+            // The download speed large (red), the upload beside it (amber), their bottoms lined up.
+            // Each number ends at a fixed place, so the arrows and units hold still as it changes.
+            Speed(g, k, f.NetBig, Fmt.Down, n.Down, DownColor, x, ry, false);
+            float lift = f.NetBig.GetHeight(g) - f.Body.GetHeight(g) - 2 * k;
+            Speed(g, k, f.Body, Fmt.Up, n.Up, UpColor, x + w, ry + lift, true);
 
-            // The data used today (from midnight) and since the last reset (right-click > Reset).
+            // This PC's address on the network, and the link speed.
+            ry += 27 * k;
+            Gfx.Text(g, "IP", f.Small, TrackSoft, x, ry + 1 * k);
+            string ip = !n.Connected && d.Ready ? "Offline" : string.IsNullOrEmpty(n.Ip) ? "-" : n.Ip;
+            float ipX = x + Gfx.Measure(g, "IP", f.Small) + 5 * k;
+            Shade(g, ip, f.Body, Color.White, ipX, ry, false, k);
+            string link = n.LinkBitsPerSec > 0 ? Fmt.BitRate(n.LinkBitsPerSec) : "";
+            if (link.Length > 0 && ipX + Gfx.Measure(g, ip, f.Body) + 6 * k < x + w - Gfx.Measure(g, link, f.Small))
+                Gfx.Text(g, link, f.Small, TrackSoft, x + w, ry + 1 * k, StringAlignment.Far);
+
+            // The data used today (from midnight), and the small button that resets the count (its
+            // question says what was used since the last reset).
             var s = app.Settings;
-            ry += 17 * k;
-            DataRow(g, k, "Today", s.NetToday == DateTime.Today ? s.NetTodayDown : 0, s.NetToday == DateTime.Today ? s.NetTodayUp : 0, x, x + w, ry);
-            ry += 17 * k;
-            DataRow(g, k, "Total", s.NetTotalDown, s.NetTotalUp, x, x + w, ry);
+            ry += 16 * k;
+            var reset = S(NetResetRect, k);
+            DataRow(g, k, "Today", s.NetToday == DateTime.Today ? s.NetTodayDown : 0, s.NetToday == DateTime.Today ? s.NetTodayUp : 0, x, reset.X - 4 * k, ry);
+            bool rHot = hot == PNetReset;
+            IconButton(g, k, reset, "\uE72C", C(185, 205, 230), rHot, rHot && pressing && downPart == PNetReset);
         }
 
         // "Today      ↓ 1.2 GB     ↑ 80 MB": the label, then the two amounts in fixed columns.
         void DataRow(Graphics g, float k, string label, long down, long up, float left, float right, float y)
         {
             var f = fonts;
-            Gfx.Text(g, label, f.Body, TrackSoft, left, y);
-            float upCol = right - Gfx.Measure(g, Fmt.Up + " 88.8 MB", f.Bold);
-            Shade(g, Fmt.Down + " " + Fmt.Bytes(down), f.Bold, Color.White, upCol - 8 * k, y, true, k);
-            Shade(g, Fmt.Up + " " + Fmt.Bytes(up), f.Bold, Color.White, right, y, true, k);
+            Gfx.Text(g, label, f.Small, TrackSoft, left, y + 1 * k);
+            float upCol = right - Gfx.Measure(g, Fmt.Up + " 88.8 MB", f.Body);
+            Shade(g, Fmt.Down + " " + Fmt.Bytes(down), f.Body, Color.White, upCol - 6 * k, y, true, k);
+            Shade(g, Fmt.Up + " " + Fmt.Bytes(up), f.Body, Color.White, right, y, true, k);
         }
 
         // "↓ 12.4 MB/s": the number ends at a fixed place (its digits are all one width, so the
         // decimal point holds still too) and the unit has a slot of its own after it, so neither
         // moves as the speed changes; the arrow sits just before the number. From x (or, alignRight,
         // ending at x).
-        void Speed(Graphics g, float k, string arrow, double rate, Color c, float x, float y, bool alignRight)
+        void Speed(Graphics g, float k, Font f, string arrow, double rate, Color c, float x, float y, bool alignRight)
         {
-            var f = fonts.Bold;
             string num, unit;
             Fmt.RateParts(rate, out num, out unit);
-            float gap = 3 * k, aw = Gfx.Measure(g, arrow, f), nw = Gfx.Measure(g, "88.8", f);
+            float gap = 3 * k * f.Size / fonts.Bold.Size, aw = Gfx.Measure(g, arrow, f), nw = Gfx.Measure(g, "88.8", f);
             float uw = new[] { "KB/s", "MB/s", "GB/s" }.Max(u => Gfx.Measure(g, u, f));
             float numEnd = alignRight ? x - uw - gap : x + aw + gap + nw;
             Shade(g, num, f, c, numEnd, y, true, k);
@@ -1657,6 +1652,7 @@ namespace PCManager
                     break;
                 case PSpeaker: app.ToggleMute(); break;
                 case PAddLink: Render(); app.NewDownload(); break;
+                case PNetReset: Render(); app.ConfirmResetNetworkUsage(); break;
                 default:
                     if (part < SectionPart) { Render(); break; }
                     var s = (Sec)(part - SectionPart);
@@ -1729,7 +1725,7 @@ namespace PCManager
             public readonly float K;
             public readonly Font Body, Bold, Heading, Small, Symbol, SymbolSmall, Thin, Uptime,
                 BandNone, BandTitle, BandDot, BandArtist, CalHead, CalWeek, CalDay, CalDayBold, CalSmall, CalSmallBold,
-                TileMonth, TileDay, TileWeek, AgendaText, AgendaBold, Tiny;
+                TileMonth, TileDay, TileWeek, AgendaText, AgendaBold, Tiny, NetBig;
 
             public FullFonts(float k)
             {
@@ -1758,6 +1754,7 @@ namespace PCManager
                 TileWeek = F(CalFamily, 9.5f, FontStyle.Bold);
                 AgendaText = F(CalFamily, 9f, FontStyle.Regular);
                 AgendaBold = F(CalFamily, 9f, FontStyle.Bold);
+                NetBig = F("Segoe UI", 18f, FontStyle.Bold);
                 Tiny = F("Segoe UI", 9f, FontStyle.Regular);
             }
 
@@ -1767,7 +1764,7 @@ namespace PCManager
             {
                 foreach (var f in new[] { Body, Bold, Heading, Small, Symbol, SymbolSmall, Thin, Uptime, BandNone, BandTitle, BandDot, BandArtist,
                                           CalHead, CalWeek, CalDay, CalDayBold, CalSmall, CalSmallBold,
-                                          TileMonth, TileDay, TileWeek, AgendaText, AgendaBold, Tiny }) f.Dispose();
+                                          TileMonth, TileDay, TileWeek, AgendaText, AgendaBold, Tiny, NetBig }) f.Dispose();
             }
         }
     }

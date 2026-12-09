@@ -134,7 +134,7 @@ namespace PCManager
         }
 
         // The calendar card's tidy form: a date tile with what's on beside it.
-        const float CalTodayH = 62, CalTile = 46;
+        const float CalTodayH = 68, CalTile = 56;
 
         // The music card shows while music plays and for MusicLinger after it stops or pauses
         // (so it can be resumed with one click); otherwise it's left out and the column is shorter.
@@ -1013,31 +1013,31 @@ namespace PCManager
             var tile = new RectangleF(card.X + pad, card.Y + (card.Height - CalTile * k) / 2, CalTile * k, CalTile * k);
             using (var path = Gfx.Rounded(tile, 7 * k))
             using (var b = new SolidBrush(Color.FromArgb(255, 250, 250, 252))) g.FillPath(b, path);
-            var head = new RectangleF(tile.X, tile.Y, tile.Width, 13 * k);
+            var head = new RectangleF(tile.X, tile.Y, tile.Width, 15 * k);
             var clip = g.Save();
             using (var round = Gfx.Rounded(tile, 7 * k)) g.SetClip(round, CombineMode.Intersect);
             using (var b = new SolidBrush(red)) g.FillRectangle(b, head);
             g.Restore(clip);
             float cx = tile.X + tile.Width / 2;
-            Gfx.Text(g, today.ToString("MMM", CultureInfo.CurrentCulture).ToUpper(CultureInfo.CurrentCulture), f.CalWeek, Color.White, cx, tile.Y + 1.5f * k, StringAlignment.Center);
-            Gfx.Text(g, today.Day.ToString(CultureInfo.InvariantCulture), f.CalHead, C(28, 28, 30), cx, tile.Y + 13.5f * k, StringAlignment.Center);
-            Gfx.Text(g, today.ToString("ddd", CultureInfo.CurrentCulture), f.CalWeek, C(110, 110, 116), cx, tile.Y + 31 * k, StringAlignment.Center);
+            Gfx.Text(g, today.ToString("MMM", CultureInfo.CurrentCulture).ToUpper(CultureInfo.CurrentCulture), f.TileMonth, Color.White, cx, tile.Y + 1.5f * k, StringAlignment.Center);
+            Gfx.Text(g, today.Day.ToString(CultureInfo.InvariantCulture), f.TileDay, C(28, 28, 30), cx, tile.Y + 11 * k, StringAlignment.Center);
+            Gfx.Text(g, today.ToString("ddd", CultureInfo.CurrentCulture), f.TileWeek, C(110, 110, 116), cx, tile.Y + 41 * k, StringAlignment.Center);
 
             // What's on: up to three lines, each with its kind's colour bar.
-            float x = tile.Right + 8 * k, right = card.Right - pad, lineH = 15 * k;
+            float x = tile.Right + 8 * k, right = card.Right - pad, lineH = 13 * k;
             if (agenda.Count == 0)
             {
-                Gfx.Text(g, "Nothing on today", f.CalSmallBold, ink, x, card.Y + card.Height / 2 - 14 * k);
-                Gfx.Text(g, "Click to open the calendar", f.CalSmall, grey, x, card.Y + card.Height / 2 + 1 * k);
+                Gfx.Text(g, "Nothing on today", f.AgendaBold, ink, x, card.Y + card.Height / 2 - 13 * k);
+                Gfx.Text(g, "Click to open the calendar", f.AgendaText, grey, x, card.Y + card.Height / 2 + 1 * k);
                 return;
             }
             float y = card.Y + (card.Height - agenda.Count * lineH) / 2;
             foreach (var a in agenda)
             {
-                Gfx.FillRounded(g, new RectangleF(x, y + 2 * k, 2.5f * k, 11 * k), 1.2f * k, a.Color);
+                Gfx.FillRounded(g, new RectangleF(x, y + 2 * k, 2.5f * k, 9.5f * k), 1.2f * k, a.Color);
                 float tx = x + 6 * k;
-                if (a.When.Length > 0) tx += Gfx.Text(g, a.When, f.CalSmallBold, ink, tx, y + 1 * k) + 4 * k;
-                if (tx < right) Gfx.TextFit(g, a.Text, f.CalSmall, grey, tx, y + 1 * k, right - tx);
+                if (a.When.Length > 0) tx += Gfx.Text(g, a.When, f.AgendaBold, ink, tx, y + 0.5f * k) + 4 * k;
+                if (tx < right) Gfx.TextFit(g, a.Text, f.AgendaText, grey, tx, y + 0.5f * k, right - tx);
                 y += lineH;
             }
         }
@@ -1565,7 +1565,8 @@ namespace PCManager
         {
             public readonly float K;
             public readonly Font Body, Bold, Heading, Small, Symbol, SymbolSmall, Thin, Uptime,
-                BandNone, BandTitle, BandDot, BandArtist, CalHead, CalWeek, CalDay, CalDayBold, CalSmall, CalSmallBold;
+                BandNone, BandTitle, BandDot, BandArtist, CalHead, CalWeek, CalDay, CalDayBold, CalSmall, CalSmallBold,
+                TileMonth, TileDay, TileWeek, AgendaText, AgendaBold;
 
             public FullFonts(float k)
             {
@@ -1588,6 +1589,12 @@ namespace PCManager
                 CalDayBold = F(CalFamily, 10.5f, FontStyle.Bold);
                 CalSmall = F(CalFamily, 10f, FontStyle.Regular);
                 CalSmallBold = F(CalFamily, 10f, FontStyle.Bold);
+                // The calendar card's date tile (a big day number) and its agenda lines (smaller).
+                TileMonth = F(CalFamily, 9.5f, FontStyle.Bold);
+                TileDay = F(CalFamily, 25f, FontStyle.Bold);
+                TileWeek = F(CalFamily, 9.5f, FontStyle.Bold);
+                AgendaText = F(CalFamily, 9f, FontStyle.Regular);
+                AgendaBold = F(CalFamily, 9f, FontStyle.Bold);
             }
 
             Font F(string family, float px, FontStyle style) { return new Font(family, px * K, style, GraphicsUnit.Pixel); }
@@ -1595,7 +1602,8 @@ namespace PCManager
             public void Dispose()
             {
                 foreach (var f in new[] { Body, Bold, Heading, Small, Symbol, SymbolSmall, Thin, Uptime, BandNone, BandTitle, BandDot, BandArtist,
-                                          CalHead, CalWeek, CalDay, CalDayBold, CalSmall, CalSmallBold }) f.Dispose();
+                                          CalHead, CalWeek, CalDay, CalDayBold, CalSmall, CalSmallBold,
+                                          TileMonth, TileDay, TileWeek, AgendaText, AgendaBold }) f.Dispose();
             }
         }
     }

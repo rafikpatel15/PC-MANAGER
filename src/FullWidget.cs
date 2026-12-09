@@ -805,8 +805,8 @@ namespace PCManager
             // The last minute's speeds, faint behind the speeds.
             var graph = new RectangleF(box.X + 1 * k, box.Y + 4 * k, box.Width - 2 * k, 34 * k);
             double top = Math.Max(8 * 1024, Math.Max(d.DownHistory.DefaultIfEmpty(0).Max(), d.UpHistory.DefaultIfEmpty(0).Max()) * 1.1);
-            Sparkline(g, k, graph, d.UpHistory, top, UpColor);
-            Sparkline(g, k, graph, d.DownHistory, top, DownColor);
+            Sparkline(g, k, graph, d.UpHistory, top, C(150, 235, 170));  // the graph in green: upload pale,
+            Sparkline(g, k, graph, d.DownHistory, top, CpuBar);           // download the CPU graph's green
 
             // The download speed large (red), the upload beside it (amber), their bottoms lined up.
             // Each number ends at a fixed place, so the arrows and units hold still as it changes.

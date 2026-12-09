@@ -81,7 +81,7 @@ namespace PCManager
         // Opens the current default output and pumps it until stopped, the device goes away or the default changes.
         void CaptureOnce()
         {
-            var en = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
+            var en = (IMMDeviceEnumerator)Activator.CreateInstance(Type.GetTypeFromCLSID(EnumeratorClsid));
             IMMDevice device = null;
             IAudioClient client = null;
             IAudioCaptureClient cap = null;
@@ -282,8 +282,8 @@ namespace PCManager
 
         // ---------- COM ----------
 
-        [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
-        class MMDeviceEnumeratorCom { }
+        // Created by CLSID, not a [ComImport] class: two such classes with one CLSID in the exe break each other.
+        static readonly Guid EnumeratorClsid = new Guid("BCDE0395-E52F-467C-8E3D-C4579291692E");
 
         [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         interface IMMDeviceEnumerator

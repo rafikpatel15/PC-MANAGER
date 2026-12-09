@@ -229,7 +229,7 @@ namespace PCManager
             object o = null;
             try
             {
-                en = (IDeviceEnumerator)new DeviceEnumeratorCom();
+                en = (IDeviceEnumerator)Activator.CreateInstance(Type.GetTypeFromCLSID(EnumeratorClsid));
                 if (en.GetDevice(id, out dev) < 0 || dev == null) return;
                 Guid iid = typeof(IEndpointVolume).GUID;
                 if (dev.Activate(ref iid, 23 /* CLSCTX_ALL */, IntPtr.Zero, out o) < 0 || o == null) return;
@@ -244,8 +244,8 @@ namespace PCManager
             }
         }
 
-        [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
-        class DeviceEnumeratorCom { }
+        // Created by CLSID, not a [ComImport] class: two such classes with one CLSID in the exe break each other.
+        static readonly Guid EnumeratorClsid = new Guid("BCDE0395-E52F-467C-8E3D-C4579291692E");
 
         [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         interface IDeviceEnumerator

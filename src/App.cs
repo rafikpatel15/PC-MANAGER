@@ -61,6 +61,7 @@ namespace PCManager
 
         public readonly CpuMonitor Cpu = new CpuMonitor();
         public readonly NetworkMonitor Net = new NetworkMonitor();
+        public readonly HwMonitor Hw = new HwMonitor(); // GPU and disk activity, on a thread of its own
         public readonly AudioMonitor Audio = new AudioMonitor();
         public readonly CalendarStore Calendar = CalendarStore.Load();
         public readonly List<double> CpuHistory = new List<double>();
@@ -322,6 +323,7 @@ namespace PCManager
             new Thread(() =>
             {
                 Data.Cpu.Init();
+                Data.Hw.Start();
                 Post(() =>
                 {
                     Data.Ready = true;

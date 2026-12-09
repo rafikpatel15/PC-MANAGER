@@ -20,9 +20,9 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyDescription("PC Manager")]
 [assembly: System.Reflection.AssemblyCompany("INNOVATION HUB")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (c) 2026 Rafik Patel. MIT License.")]
-[assembly: System.Reflection.AssemblyVersion("1.2.4.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.2.4.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.2.4")] // shown by the installer and About
+[assembly: System.Reflection.AssemblyVersion("1.3.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.3.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.3.0")] // shown by the installer and About
 
 namespace PCManager
 {
@@ -87,6 +87,23 @@ namespace PCManager
         }
 
         public static string Percent(double fraction) { return (fraction * 100).ToString("0") + "%"; }
+
+        // A sound device's name without Windows' generic wrapper: "Speakers (2- Jabra SPEAK 510 USB)"
+        // -> "Jabra SPEAK 510 USB". Names that start with something specific (a monitor's) stay whole.
+        static readonly System.Text.RegularExpressions.Regex GenericDevice = new System.Text.RegularExpressions.Regex(
+            @"^\s*(Speakers?|Headphones?|Headset( Earphone| Microphone)?|Earphones?|Line( Out)?|Digital (Output|Audio)|Output)\s*\((.+)\)\s*$",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+        public static string Device(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return name;
+            var m = GenericDevice.Match(name);
+            string s = m.Success ? m.Groups[5].Value : name;
+            s = System.Text.RegularExpressions.Regex.Replace(s, @"^\d+\s*-\s*", "");
+            s = s.Replace("(R)", "").Replace("(TM)", "").Replace("®", "").Replace("™", "");
+            s = System.Text.RegularExpressions.Regex.Replace(s, @"\s{2,}", " ").Trim();
+            return s.Length > 0 ? s : name;
+        }
 
         public static string Temp(double t) { return Math.Round(t).ToString("0") + "°"; }
 

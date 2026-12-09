@@ -173,6 +173,8 @@ namespace PCManager
         public static readonly Color[] FaceBead = { C(110, 230, 255), C(30, 170, 240), C(30, 90, 220) };
         public static readonly Color[] CleanBead = { C(140, 245, 190), C(40, 200, 130), C(10, 140, 110) };
         public static readonly Color[] TodayBead = { C(255, 225, 120), C(255, 175, 40), C(235, 110, 20) };
+        // Every bead at rest: steel blue, a little lighter than the band.
+        public static readonly Color[] PlainBead = { C(150, 190, 235), C(78, 128, 196), C(40, 74, 140) };
         public const string FullGlyph = "\uE740", MiniGlyph = "\uE73F", CleanGlyph = "\uE74D", TodayGlyph = "\uE9D2";
         public const string MusicGlyph = "", PowerGlyph = "";
 
@@ -187,6 +189,9 @@ namespace PCManager
         // of the bead's height).
         public static void Bead(Graphics g, RectangleF r, float k, Color[] c, string glyph, float glyphShare, bool isHot, bool down, bool lit)
         {
+            // All beads wear one calm steel blue, so they don't compete with the cards; a bead takes
+            // its own colour only for a state: lit (its pop-out open), or Power under the mouse (red).
+            if (!lit && !(isHot && c == PowerBead)) c = PlainBead;
             float lift = down ? -0.18f : isHot ? 0.16f : 0;
             Func<Color, Color> tone = x => lift >= 0 ? Gfx.Lighten(x, lift) : Gfx.Mix(x, Color.Black, -lift);
             Color top = tone(c[0]), mid = tone(c[1]), bottom = tone(c[2]);

@@ -146,7 +146,7 @@ namespace PCManager
 
             SectionLabel(g, k, "PLAY PC SOUND ON", ListLabelY);
             var list = Devices;
-            DrawRow(g, k, 0, "This PC", app.Data.Audio.Available ? app.Data.Audio.DeviceName : "PC speakers", "", !Casting, null, hotPart == PcRow);
+            DrawRow(g, k, 0, "This PC", app.Data.Audio.Available ? Fmt.Device(app.Data.Audio.DeviceName) : "PC speakers", "", !Casting, null, hotPart == PcRow);
             if (list.Count == 0)
             {
                 var r = S(RowRect(1), k);

@@ -28,7 +28,7 @@ namespace PCManager
         // glass; Top before the first section, Gap between sections, Bottom after the last.
         const float W = 200, BandH = 38, X0 = 10, TopGap = 7, Gap = 10, BottomGap = 8;
         const float BeadD = 32, BeadGap = 4;
-        const float WeatherH = 60, CpuH = 40, DialGap = 5, DialRowH = 44, NetworkH = 74, MusicH = 66, VolumeH = 37, DownloadsH = 37;
+        const float WeatherH = 60, CpuH = 40, DialGap = 5, DialRowH = 49, NetworkH = 74, MusicH = 66, VolumeH = 37, DownloadsH = 37;
         const float CalHead = 27, CalWeek = 15, CalRow = 18, CalFoot = 29, CalPad = 7;
         // The music card stays this long after the music stops, then the column closes up.
         static readonly TimeSpan MusicLinger = TimeSpan.FromMinutes(5);
@@ -62,7 +62,7 @@ namespace PCManager
         static readonly Color Ink = V3Glass.Ink, InkSoft = V3Glass.InkSoft, Cyan = V3Glass.Cyan, TrackSoft = V3Glass.BandSoft,
             CpuBar = C(70, 230, 120), UptimeColor = C(255, 160, 150), Halo = Color.FromArgb(230, 4, 12, 28), Grid = Color.FromArgb(30, 255, 255, 255),
             Hot = C(214, 70, 40), HotLight = C(255, 140, 90), Teal = C(34, 158, 132), TealLight = C(78, 212, 176),
-            DriveLight = C(110, 215, 95), DriveDark = C(40, 150, 55), DownColor = C(255, 110, 120), UpColor = C(255, 200, 70),
+            DriveLight = C(110, 215, 95), DriveDark = C(40, 150, 55), DownColor = C(255, 110, 120), UpColor = C(255, 200, 70), GpuLight = C(200, 160, 255), GpuDark = C(130, 80, 225),
             SkyHalo = Color.FromArgb(230, 4, 12, 28);
 
         struct Item { public Sec Kind; public RectangleF Box; } // Box: the section's content, in units
@@ -126,10 +126,22 @@ namespace PCManager
                 case Sec.System: return CpuH + DialGap + DialRowH;
                 case Sec.Weather: return WeatherH;
                 case Sec.Network: return NetworkH;
-                case Sec.Downloads: return DownloadsH;
+                case Sec.Downloads: return DownloadsActive ? DownloadsH : DownloadsIdleH;
                 case Sec.Music: return MusicH;
                 case Sec.Volume: return VolumeH;
                 default: return app.Settings.CalendarFull ? CalendarH : CalTodayH;
+            }
+        }
+
+        // The downloads card: its bar only while something downloads, else just the heading line.
+        const float DownloadsIdleH = 17;
+        bool DownloadsActive
+        {
+            get
+            {
+                string text, detail;
+                double share;
+                return DownloadsDrawer.Summary(app.Downloads, out text, out share, out detail);
             }
         }
 
@@ -432,7 +444,7 @@ namespace PCManager
                     {
                         // The panel and the dials change rarely (kept); the CPU graph moves each second.
                         var dials = Dials();
-                        string key = lit + "|" + string.Join(";", dials.Select(x => x.Label + x.Value + Math.Round(x.Share * 200)));
+                        string key = lit + "|" + string.Join(";", dials.Select(x => x.Label + x.Value + Math.Round(x.Share * 200) + (float.IsNaN(x.Activity) ? "" : "a" + Math.Round(x.Activity / 4))));
                         Cached(g, "system", panel, 2, key, cg =>
                         {
                             Panel(cg, panel, k, tint, lit);
@@ -445,7 +457,8 @@ namespace PCManager
                     {
                         var n = d.Net;
                         string key = lit + "|" + n.AdapterName + "|" + n.Ip + "|" + n.Connected + d.Ready + "|" + n.LinkBitsPerSec + "|" + Fmt.Rate(n.Down) + "|" + Fmt.Rate(n.Up) + "|" +
-                                     Fmt.Bytes(app.Settings.NetTotalDown) + "|" + Fmt.Bytes(app.Settings.NetTotalUp);
+                                     Fmt.Bytes(app.Settings.NetTotalDown) + "|" + Fmt.Bytes(app.Settings.NetTotalUp) + "|" +
+                                     Math.Round(d.DownHistory.Sum() + d.UpHistory.Sum()) + "|" + d.DownHistory.Count; // the graph
                         Cached(g, "network", panel, 2, key, cg =>
                         {
                             Panel(cg, panel, k, tint, lit);
@@ -578,11 +591,15 @@ namespace PCManager
             bool badged = n.Alerts.Count > 0 || n.RainSoon != null;
             float cityRoom = badged ? 80 * k : 96 * k;
             Gfx.TextFit(g, City, f.Bold, white, left, y + 5 * k, cityRoom);
+            float after = left + Math.Min(Gfx.Measure(g, City, f.Bold), cityRoom) + 4 * k;
             if (badged)
             {
-                float cityW = Math.Min(Gfx.Measure(g, City, f.Bold), cityRoom);
-                MainWidget.WeatherBadge(g, new RectangleF(left + cityW + 4 * k, y + 6 * k, 13 * k, 13 * k), n, 1f * k, 8f * k);
+                MainWidget.WeatherBadge(g, new RectangleF(after, y + 6 * k, 13 * k, 13 * k), n, 1f * k, 8f * k);
+                after += 17 * k;
             }
+            // When the last update failed and the reading is getting old, say how old.
+            string stale = Stale(n);
+            if (stale != null) SoftTextFit(g, stale, f.Small, Color.FromArgb(255, 255, 215, 150), after, y + 6.5f * k, right - 34 * k - after, k);
             SoftText(g, Fmt.Temp(n.Temp), f.Thin, white, left - 2 * k, y + 14 * k, StringAlignment.Near, k);
 
             Color glyphColor;
@@ -593,6 +610,17 @@ namespace PCManager
             SoftTextFit(g, cond, f.Body, white, right - condW, y + 27 * k, condW, k);
             SoftText(g, "H:" + Fmt.Temp(n.High) + "  L:" + Fmt.Temp(n.Low), f.Body, white, right, y + 41 * k, StringAlignment.Far, k);
             // Just the top: the hour-by-hour forecast is in the Weather pop-out.
+        }
+
+        // "40 min ago" once the forecast is older than about two refreshes (it's fetched every 15
+        // minutes, so this means updates are failing); null while it's fresh.
+        string Stale(WeatherNow n)
+        {
+            if (n == null || previewWeather != null) return null;
+            var age = DateTime.Now - n.Fetched;
+            if (age < TimeSpan.FromMinutes(35)) return null;
+            return age < TimeSpan.FromHours(1) ? (int)age.TotalMinutes + " min ago"
+                 : age < TimeSpan.FromDays(1) ? (int)age.TotalHours + " h ago" : (int)age.TotalDays + " d ago";
         }
 
         // The moving sky: the kept sky, this moment's effects clipped to the card, then the text.
@@ -664,7 +692,7 @@ namespace PCManager
         // Minimal on purpose (the System pop-out has the details): a ring filled to the share used,
         // the percent in the middle, a short label under it; red from 90% (battery: at 20% or less
         // while unplugged).
-        struct Dial { public string Label, Value; public double Share; public Color Light, Dark; }
+        struct Dial { public string Label, Value; public double Share; public Color Light, Dark; public float Activity; } // Activity: a drive's disk busy 0..100 (NaN: no bar)
 
         List<Dial> Dials()
         {
@@ -672,18 +700,25 @@ namespace PCManager
             var list = new List<Dial>();
             bool ramFull = d.MemFraction >= 0.9;
             list.Add(new Dial { Label = "RAM", Share = d.MemTotal > 0 ? d.MemFraction : 0, Value = d.MemTotal > 0 ? Fmt.Percent(d.MemFraction) : "…",
-                                Light = ramFull ? HotLight : TealLight, Dark = ramFull ? Hot : Teal });
+                                Light = ramFull ? HotLight : TealLight, Dark = ramFull ? Hot : Teal, Activity = float.NaN });
             foreach (var dr in d.Drives)
             {
                 double used = dr.Total > 0 ? dr.Used / (double)dr.Total : 0;
                 bool full = used >= 0.9;
-                list.Add(new Dial { Label = dr.Name.TrimEnd('\\'), Share = used, Value = Fmt.Percent(used), Light = full ? HotLight : DriveLight, Dark = full ? Hot : DriveDark });
+                list.Add(new Dial { Label = dr.Name.TrimEnd('\\'), Share = used, Value = Fmt.Percent(used), Light = full ? HotLight : DriveLight, Dark = full ? Hot : DriveDark,
+                                    Activity = d.Hw.DiskBusy(dr.Name) });
+            }
+            float gpu = d.Hw.Gpu;
+            if (!float.IsNaN(gpu))
+            {
+                bool busy = gpu >= 90;
+                list.Add(new Dial { Label = "GPU", Share = gpu / 100, Value = Fmt.Percent(gpu / 100), Light = busy ? HotLight : GpuLight, Dark = busy ? Hot : GpuDark, Activity = float.NaN });
             }
             if (d.HasBattery)
             {
                 bool low = !d.OnAc && d.Battery <= 0.2;
                 list.Add(new Dial { Label = d.Charging ? "Charging" : "Battery", Share = d.Battery, Value = Fmt.Percent(d.Battery),
-                                    Light = low ? HotLight : C(190, 240, 110), Dark = low ? Hot : C(110, 180, 40) });
+                                    Light = low ? HotLight : C(190, 240, 110), Dark = low ? Hot : C(110, 180, 40), Activity = float.NaN });
             }
             return list;
         }
@@ -720,6 +755,16 @@ namespace PCManager
                         Gfx.Text(g, value, smaller, Color.White, cx, disc.Y + (dia - smaller.GetHeight(g)) / 2, StringAlignment.Center);
                 else Gfx.Text(g, value, vf, Color.White, cx, disc.Y + (dia - vf.GetHeight(g)) / 2, StringAlignment.Center);
                 Gfx.TextFit(g, dl.Label, f.Small, Ink, cx - slot / 2 + 2 * k, disc.Bottom + 0.5f * k, slot - 4 * k, StringAlignment.Center);
+                // A drive's disk activity: a thin bar under its label (amber from 80% busy).
+                if (!float.IsNaN(dl.Activity))
+                {
+                    float bw = Math.Min(dia, slot - 8 * k), bh = 2.5f * k;
+                    var bar = new RectangleF(cx - bw / 2, disc.Bottom + labelH + 1 * k, bw, bh);
+                    Gfx.FillRounded(g, bar, bh / 2, Color.FromArgb(70, 8, 30, 64));
+                    float share = Math.Max(0, Math.Min(1, dl.Activity / 100));
+                    if (share > 0.005f)
+                        Gfx.FillRounded(g, new RectangleF(bar.X, bar.Y, Math.Max(bh, bw * share), bh), bh / 2, dl.Activity >= 80 ? C(235, 140, 30) : C(30, 120, 200));
+                }
             }
         }
 
@@ -763,14 +808,56 @@ namespace PCManager
             if (link.Length > 0 && col + Gfx.Measure(g, ip, f.Bold) + 6 * k < x + w - Gfx.Measure(g, link, f.Body))
                 Gfx.Text(g, link, f.Body, TrackSoft, x + w, ry, StringAlignment.Far);
 
-            // The download (red) and upload (amber) speeds now, then the data used.
+            // The last minute's speeds, faint behind the speed and total rows.
+            var graph = new RectangleF(box.X + 1 * k, ry + 15 * k, box.Width - 2 * k, box.Bottom - ry - 16 * k);
+            double top = Math.Max(8 * 1024, Math.Max(d.DownHistory.DefaultIfEmpty(0).Max(), d.UpHistory.DefaultIfEmpty(0).Max()) * 1.1);
+            Sparkline(g, k, graph, d.UpHistory, top, UpColor);
+            Sparkline(g, k, graph, d.DownHistory, top, DownColor);
+
+            // The download (red) and upload (amber) speeds now, then the data used. Each number
+            // sits in a slot as wide as its widest, so the arrows and units stay put as it changes.
             ry += 17 * k;
-            Shade(g, Fmt.Down + " " + Fmt.Rate(n.Down), f.Bold, DownColor, x, ry, false, k);
-            Shade(g, Fmt.Up + " " + Fmt.Rate(n.Up), f.Bold, UpColor, x + w, ry, true, k);
+            Speed(g, k, Fmt.Down, n.Down, DownColor, x, ry, false);
+            Speed(g, k, Fmt.Up, n.Up, UpColor, x + w, ry, true);
 
             ry += 17 * k;
             Gfx.Text(g, "Total", f.Body, TrackSoft, x, ry);
             Shade(g, Fmt.Down + " " + Fmt.Bytes(app.Settings.NetTotalDown) + "   " + Fmt.Up + " " + Fmt.Bytes(app.Settings.NetTotalUp), f.Bold, Color.White, x + w, ry, true, k);
+        }
+
+        // "↓ 12.4 MB/s": the number ends at a fixed place (its digits are all one width, so the
+        // decimal point holds still too) and the unit has a slot of its own after it, so neither
+        // moves as the speed changes; the arrow sits just before the number. From x (or, alignRight,
+        // ending at x).
+        void Speed(Graphics g, float k, string arrow, double rate, Color c, float x, float y, bool alignRight)
+        {
+            var f = fonts.Bold;
+            string num, unit;
+            Fmt.RateParts(rate, out num, out unit);
+            float gap = 3 * k, aw = Gfx.Measure(g, arrow, f), nw = Gfx.Measure(g, "88.8", f);
+            float uw = new[] { "KB/s", "MB/s", "GB/s" }.Max(u => Gfx.Measure(g, u, f));
+            float numEnd = alignRight ? x - uw - gap : x + aw + gap + nw;
+            Shade(g, num, f, c, numEnd, y, true, k);
+            Shade(g, arrow, f, c, numEnd - Gfx.Measure(g, num, f) - gap - aw, y, false, k);
+            Shade(g, unit, f, c, numEnd + gap, y, false, k);
+        }
+
+        // A faint line graph with a soft fill, newest at the right, for behind text.
+        static void Sparkline(Graphics g, float k, RectangleF r, List<double> values, double max, Color color)
+        {
+            if (values.Count < 2 || max <= 0) return;
+            float step = r.Width / (MonitorData.History - 1);
+            var pts = new PointF[values.Count];
+            for (int i = 0; i < pts.Length; i++)
+                pts[i] = new PointF(r.Right - (pts.Length - 1 - i) * step, r.Bottom - (float)(Math.Max(0, Math.Min(1, values[i] / max)) * r.Height));
+            using (var path = new GraphicsPath())
+            {
+                path.AddLines(pts);
+                path.AddLine(pts[pts.Length - 1].X, r.Bottom, pts[0].X, r.Bottom);
+                path.CloseFigure();
+                using (var fill = Gfx.Vertical(r, Color.FromArgb(60, color), Color.FromArgb(8, color))) g.FillPath(fill, path);
+            }
+            using (var pen = new Pen(Color.FromArgb(130, color), 1.2f * k) { LineJoin = LineJoin.Round }) g.DrawLines(pen, pts);
         }
 
         // ---- music (new): the track, the transport, a progress line and a small spectrum ------
@@ -893,11 +980,11 @@ namespace PCManager
             var a = app.Data.Audio;
             bool casting = Casting;
             bool on = a.Available || casting;
-            Gfx.Text(g, "Volume:", f.Heading, Ink, box.X, box.Y);
+            Gfx.Text(g, "Volume", f.Heading, Ink, box.X, box.Y);
             string level = !on ? "" : muted ? "Muted" : casting && app.Caster.Volume < 0 ? "…" : Fmt.Percent(ShownVolume);
             float lw = Gfx.Measure(g, level, f.Bold);
             Gfx.Text(g, level, f.Bold, muted ? Hot : Ink, box.Right, box.Y + 1.5f * k, StringAlignment.Far);
-            float left = box.X + Gfx.Measure(g, "Volume:", f.Heading) + 6 * k, right = box.Right - lw;
+            float left = box.X + Gfx.Measure(g, "Volume", f.Heading) + 6 * k, right = box.Right - lw;
             if (casting)
             {
                 // A cast icon, then the speaker's name in violet.
@@ -905,7 +992,7 @@ namespace PCManager
                 Gfx.Icon(g, "", ic, C(110, 60, 200), 10 * k);
                 Gfx.TextFit(g, app.Caster.Target.Name, f.Small, C(95, 50, 185), ic.Right + 3 * k, box.Y + 2.5f * k, right - 6 * k - ic.Right - 3 * k);
             }
-            else Gfx.TextFit(g, a.Available ? a.DeviceName : "No sound output", f.Small, InkSoft, left, box.Y + 2.5f * k, right - 6 * k - left);
+            else Gfx.TextFit(g, a.Available ? Fmt.Device(a.DeviceName) : "No sound output", f.Small, InkSoft, left, box.Y + 2.5f * k, right - 6 * k - left);
             V3Glass.Track(g, S(VolTrack, k), k);
             bool spHot = hot == PSpeaker;
             meter.DrawStill(g, S(VolSpeaker, k), S(VolBar, k), k, on, muted, ShownVolume, spHot, spHot && pressing && downPart == PSpeaker);
@@ -926,8 +1013,18 @@ namespace PCManager
         void DrawDownloads(Graphics g, float k, RectangleF box, bool active, string text, double share, string detail, bool addHot, bool addDown)
         {
             var f = fonts;
-            Gfx.Text(g, "Downloads:", f.Heading, Ink, box.X, box.Y);
+            Gfx.Text(g, "Downloads", f.Heading, Ink, box.X, box.Y);
             IconButton(g, k, S(AddLinkRect, k), "", Color.White, addHot, addDown);
+            if (!active)
+            {
+                // Nothing downloading: one slim line, today's tally beside the heading.
+                // The pop-out's words, made short enough for the room beside the heading.
+                string tally = text.Replace(" finished today", " today").Replace("Nothing downloading", "Idle").Replace("No downloads yet", "None yet") +
+                               (detail.Length > 0 ? " · " + detail : "");
+                float tx = box.X + Gfx.Measure(g, "Downloads", f.Heading) + 6 * k;
+                Gfx.TextFit(g, tally, f.Small, InkSoft, tx, box.Y + 2.5f * k, S(AddLinkRect, k).X - 4 * k - tx);
+                return;
+            }
             var t = S(DlTrack, k);
             V3Glass.Track(g, t, k);
             float pad = 6 * k;
@@ -1352,7 +1449,7 @@ namespace PCManager
             var n = Wx;
             string key = skyArea + "|" + k.ToString("R", CultureInfo.InvariantCulture) + "|" + City + "|" + app.Data.WeatherError + "|" +
                          (n == null ? "-" : Fmt.Temp(n.Temp) + Fmt.Temp(n.High) + Fmt.Temp(n.Low) + n.Code + n.IsDay + "|" +
-                          n.Alerts.Count + (n.Alerts.Count > 0 ? n.Alerts[0].Level.ToString() : "") + (n.RainSoon != null));
+                          n.Alerts.Count + (n.Alerts.Count > 0 ? n.Alerts[0].Level.ToString() : "") + (n.RainSoon != null) + "|" + Stale(n));
             if (skyText != null && skyText.Size == skyArea.Size && key == skyTextKey) return;
             if (skyText != null) skyText.Dispose();
             skyText = new Bitmap(Math.Max(1, skyArea.Width), Math.Max(1, skyArea.Height), PixelFormat.Format32bppPArgb);

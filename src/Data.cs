@@ -11,6 +11,7 @@ using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Web.Script.Serialization;
 
 namespace PCManager
@@ -58,6 +59,102 @@ namespace PCManager
         {
             try { return perf == null || maxMhz <= 0 ? 0 : perf.NextValue() * maxMhz / 100 / 1000; }
             catch (Exception) { return 0; }
+        }
+    }
+
+    // ------------------------------------------------------------ GPU and disk --
+    // GPU use as Task Manager shows it (the busiest engine type: 3D, video, copy..., each summed
+    // over every process) and how busy each drive's physical disk is (100 - "% Idle Time"). Read
+    // once a second on a thread of its own: the GPU counters list every process's engines, and the
+    // first read takes seconds. No administrator rights needed.
+    class HwMonitor
+    {
+        // GPU in use, 0..100; NaN when the PC has no GPU counters.
+        public volatile float Gpu = float.NaN;
+        // Drive letter ("C:") -> its disk's activity, 0..100.
+        Dictionary<string, float> disk = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
+
+        public float DiskBusy(string drive)
+        {
+            float v;
+            var d = disk;
+            return d.TryGetValue(drive.TrimEnd('\\'), out v) ? v : float.NaN;
+        }
+
+        public void Start()
+        {
+            new Thread(Run) { IsBackground = true, Name = "GPU and disk", Priority = ThreadPriority.BelowNormal }.Start();
+        }
+
+        void Run()
+        {
+            PerformanceCounterCategory gpuCat = null;
+            InstanceDataCollection lastGpu = null;
+            var idle = new List<KeyValuePair<string[], PerformanceCounter>>();
+            DateTime disksAt = DateTime.MinValue;
+            try { if (PerformanceCounterCategory.Exists("GPU Engine")) gpuCat = new PerformanceCounterCategory("GPU Engine"); }
+            catch (Exception) { }
+            while (true)
+            {
+                // The disks: one counter per physical disk ("0 C: D:"), its letters looked up again now and then.
+                if (DateTime.Now - disksAt > TimeSpan.FromMinutes(1))
+                {
+                    disksAt = DateTime.Now;
+                    foreach (var c in idle) c.Value.Dispose();
+                    idle.Clear();
+                    try
+                    {
+                        foreach (var name in new PerformanceCounterCategory("PhysicalDisk").GetInstanceNames())
+                        {
+                            if (name == "_Total") continue;
+                            var letters = name.Split(' ').Where(s => s.Length == 2 && s[1] == ':').ToArray();
+                            if (letters.Length == 0) continue;
+                            var pc = new PerformanceCounter("PhysicalDisk", "% Idle Time", name, true);
+                            pc.NextValue(); // primes it
+                            idle.Add(new KeyValuePair<string[], PerformanceCounter>(letters, pc));
+                        }
+                    }
+                    catch (Exception) { }
+                }
+                var busy = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
+                foreach (var c in idle)
+                {
+                    try
+                    {
+                        float v = Math.Max(0, Math.Min(100, 100 - c.Value.NextValue()));
+                        foreach (var l in c.Key) busy[l] = v;
+                    }
+                    catch (Exception) { }
+                }
+                disk = busy;
+
+                if (gpuCat != null)
+                {
+                    try
+                    {
+                        var now = gpuCat.ReadCategory()["Utilization Percentage"];
+                        if (lastGpu != null && now != null)
+                        {
+                            var byType = new Dictionary<string, float>();
+                            foreach (InstanceData d in now.Values)
+                            {
+                                var old = lastGpu[d.InstanceName];
+                                if (old == null) continue;
+                                int at = d.InstanceName.IndexOf("engtype_", StringComparison.Ordinal);
+                                string type = at < 0 ? "" : d.InstanceName.Substring(at + 8);
+                                float v = CounterSample.Calculate(old.Sample, d.Sample);
+                                float sum;
+                                byType.TryGetValue(type, out sum);
+                                byType[type] = sum + v;
+                            }
+                            Gpu = byType.Count == 0 ? 0 : Math.Max(0, Math.Min(100, byType.Values.Max()));
+                        }
+                        lastGpu = now;
+                    }
+                    catch (Exception) { lastGpu = null; }
+                }
+                Thread.Sleep(1000);
+            }
         }
     }
 
@@ -374,6 +471,47 @@ namespace PCManager
 
         string lastId;
         long lastRx, lastTx, lastTicks;
+        readonly Queue<long[]> window = new Queue<long[]>(); // { ticks, received, sent }
+
+        // The adapter's bytes in and out from Windows' 64-bit counters (GetIfEntry2), so they never
+        // wrap at 4 GB; .NET's own statistics as a fallback.
+        [DllImport("iphlpapi.dll")]
+        static extern int GetIfEntry2(IntPtr row);
+        const int IfRow2Size = 1352, IfRow2Index = 8, IfRow2InOctets = 1208, IfRow2OutOctets = 1280; // MIB_IF_ROW2
+
+        static bool Octets(NetworkInterface ni, out long rx, out long tx)
+        {
+            rx = tx = 0;
+            try
+            {
+                var p4 = ni.GetIPProperties().GetIPv4Properties();
+                if (p4 != null)
+                {
+                    IntPtr row = Marshal.AllocHGlobal(IfRow2Size);
+                    try
+                    {
+                        for (int i = 0; i < IfRow2Size; i += 8) Marshal.WriteInt64(row, i, 0);
+                        Marshal.WriteInt32(row, IfRow2Index, p4.Index);
+                        if (GetIfEntry2(row) == 0)
+                        {
+                            rx = Marshal.ReadInt64(row, IfRow2InOctets);
+                            tx = Marshal.ReadInt64(row, IfRow2OutOctets);
+                            return true;
+                        }
+                    }
+                    finally { Marshal.FreeHGlobal(row); }
+                }
+            }
+            catch (Exception) { }
+            try
+            {
+                var st = ni.GetIPStatistics();
+                rx = st.BytesReceived;
+                tx = st.BytesSent;
+                return true;
+            }
+            catch (NetworkInformationException) { return false; }
+        }
 
         public static List<NetworkInterface> Candidates()
         {
@@ -439,24 +577,34 @@ namespace PCManager
                 lastId = null;
                 return;
             }
-            IPInterfaceStatistics st;
-            try { st = ni.GetIPStatistics(); }
-            catch (NetworkInformationException) { return; }
+            long rx, tx;
+            if (!Octets(ni, out rx, out tx)) return;
             long now = Stopwatch.GetTimestamp();
-            if (ni.Id == lastId)
+            if (ni.Id == lastId && rx >= lastRx && tx >= lastTx)
             {
-                double dt = (now - lastTicks) / (double)Stopwatch.Frequency;
-                DeltaDown = Math.Max(0, st.BytesReceived - lastRx);
-                DeltaUp = Math.Max(0, st.BytesSent - lastTx);
+                DeltaDown = rx - lastRx;
+                DeltaUp = tx - lastTx;
+                // The speed over the last ~3 seconds: one-second samples (on a timer that drifts a
+                // little) jump about; three are steady and still follow a change within a moment.
+                window.Enqueue(new long[] { now, rx, tx });
+                while (window.Count > 4) window.Dequeue();
+                var first = window.Peek();
+                double dt = (now - first[0]) / (double)Stopwatch.Frequency;
                 if (dt > 0)
                 {
-                    Down = DeltaDown / dt;
-                    Up = DeltaUp / dt;
+                    Down = (rx - first[1]) / dt;
+                    Up = (tx - first[2]) / dt;
                 }
             }
+            else
+            {
+                // A new adapter, or its counters were reset: start again from here.
+                window.Clear();
+                window.Enqueue(new long[] { now, rx, tx });
+            }
             lastId = ni.Id;
-            lastRx = st.BytesReceived;
-            lastTx = st.BytesSent;
+            lastRx = rx;
+            lastTx = tx;
             lastTicks = now;
             AdapterName = ni.Name;
             Description = ni.Description;
@@ -688,7 +836,7 @@ namespace PCManager
                                "&current=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m,is_day,apparent_temperature,relative_humidity_2m,uv_index" +
                                "&hourly=temperature_2m,weather_code,is_day,precipitation_probability,precipitation" +
                                "&daily=temperature_2m_max,temperature_2m_min,weather_code,sunrise,sunset,precipitation_probability_max,precipitation_sum" +
-                               "&forecast_days=7&timezone=auto" +
+                               "&forecast_days=7&timezone=auto" + (country == "CA" ? "&models=gem_seamless" : "") +
                                (fahrenheit ? "&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch" : ""));
             var current = (Dictionary<string, object>)json["current"];
             var daily = (Dictionary<string, object>)json["daily"];
@@ -752,6 +900,18 @@ namespace PCManager
                 if (t > at) ahead.Add(h);
             }
             RainHeadsUp(now, ahead, at);
+
+            // In Canada the forecast is Environment Canada's GEM model (closer there than the global
+            // blend), which has no UV index: that one reading comes from the blend.
+            if (double.IsNaN(now.Uv))
+            {
+                try
+                {
+                    var uv = (Dictionary<string, object>)GetJson("https://api.open-meteo.com/v1/forecast?" + at0 + "&current=uv_index&timezone=auto")["current"];
+                    now.Uv = NumOr(uv, "uv_index", double.NaN);
+                }
+                catch (Exception) { }
+            }
 
             try
             {

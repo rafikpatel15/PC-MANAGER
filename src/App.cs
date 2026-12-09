@@ -519,6 +519,7 @@ namespace PCManager
             d.SampleSystem();
             d.RefreshDrives(false, Settings.Layout == FaceLayout.Full && !hidden || sysDrawer.IsOpen ? 15 : 60);
             if (pingTick++ % 10 == 0) PingNow();
+            if (Settings.Layout == FaceLayout.Full && !hidden && Settings.FullShows("Network")) LookUpPublicIp(30);
             d.Audio.CheckDevice(); // follows the default output device, e.g. headphones plugged in
             d.DownSeries.Add(d.Net.Down);
             d.UpSeries.Add(d.Net.Up);
@@ -910,11 +911,14 @@ namespace PCManager
 
         public void ToggleSystem() { Toggle(sysDrawer); }
 
-        // The public address, looked up when the network pop-out opens (at most every 10 minutes).
+        // The public address, looked up when the network pop-out opens (at most every 10 minutes)
+        // and, while the Full face shows its Network card, every half hour.
         DateTime publicIpAt = DateTime.MinValue;
-        public void LookUpPublicIp()
+        public string PublicAddress { get { return netDrawer.PublicAddress; } }
+        public bool LookingUpPublicIp { get { return netDrawer.LookingUp; } }
+        public void LookUpPublicIp(int maxAgeMinutes = 10)
         {
-            if (netDrawer.LookingUp || DateTime.Now - publicIpAt < TimeSpan.FromMinutes(10) && netDrawer.PublicAddress != null) return;
+            if (netDrawer.LookingUp || DateTime.Now - publicIpAt < TimeSpan.FromMinutes(maxAgeMinutes) && netDrawer.PublicAddress != null) return;
             netDrawer.LookingUp = true;
             new Thread(() =>
             {
@@ -925,6 +929,7 @@ namespace PCManager
                     if (ip != null) { netDrawer.PublicAddress = ip; publicIpAt = DateTime.Now; }
                     else if (netDrawer.PublicAddress == null) netDrawer.PublicAddress = "Not available";
                     netDrawer.Render();
+                    if (!hidden) Face.Render();
                 });
             }) { IsBackground = true }.Start();
         }
@@ -1290,6 +1295,7 @@ namespace PCManager
             Add(isFull ? "Mini monitor" : "Full monitor", () => SetLayout(isFull ? FaceLayout.Mini : FaceLayout.Full));
 
             Add("Always on top", () => { Settings.TopMost = !Settings.TopMost; ApplyTopMost(); }).Checked = Settings.TopMost;
+            if (isFull) Add("Reset network data used...", ConfirmResetNetworkUsage); // the Network pop-out's button, for Full
             var text = new ToolStripMenuItem("Text size");
             var texts = (ToolStripDropDownMenu)text.DropDown;
             texts.Renderer = menu.Renderer;

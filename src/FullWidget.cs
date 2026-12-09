@@ -31,13 +31,13 @@ namespace PCManager
         // glass; Top before the first section, Gap between sections, Bottom after the last.
         const float W = 200, BandH = 38, X0 = 10, TopGap = 7, Gap = 10, BottomGap = 8;
         const float BeadD = 32, BeadGap = 4;
-        const float WeatherH = 60, CpuH = 40, DialGap = 5, DialRowH = 60, NetworkH = 62, MusicH = 66, VolumeH = 37, DownloadsH = 37;
+        const float WeatherH = 60, CpuH = 40, DialGap = 5, BarH = 17, BarStep = 20, NetworkH = 62, MusicH = 66, VolumeH = 37, DownloadsH = 37;
         const float CalHead = 27, CalWeek = 15, CalRow = 18, CalFoot = 29, CalPad = 7;
         // The music card stays this long after the music stops, then the column closes up.
         static readonly TimeSpan MusicLinger = TimeSpan.FromMinutes(5);
         static float CW { get { return W - 2 * X0; } }
 
-        // System: the CPU graph with small dials under it (RAM, each drive, the battery on PCs with one).
+        // System: the CPU graph with a usage bar under it for RAM, each drive, the GPU and the battery.
         // Downloads: one slim line (how many, how far, how fast; or today's tally), "+" to add a link.
         enum Sec { System, Weather, Network, Music, Volume, Downloads, Calendar }
 
@@ -212,6 +212,15 @@ namespace PCManager
 
         // The system section's parts: the CPU graph across the top, the dials' row under it.
         RectangleF CpuRect { get { var b = Box(Sec.System); return new RectangleF(b.X, b.Y, b.Width, CpuH); } }
+        // The usage bars under the CPU graph: RAM, each drive, the GPU, the battery (laptops).
+        float DialRowH
+        {
+            get
+            {
+                int count = 1 + app.Data.Drives.Count + (float.IsNaN(app.Data.Hw.Gpu) ? 0 : 1) + (app.Data.HasBattery ? 1 : 0);
+                return count * BarStep - (BarStep - BarH);
+            }
+        }
         RectangleF DialRow { get { var b = Box(Sec.System); return new RectangleF(b.X, b.Y + CpuH + DialGap, b.Width, DialRowH); } }
 
         // The CPU graph's Restart and Shut down icons (v3's), at its top right.
@@ -459,7 +468,7 @@ namespace PCManager
                         Cached(g, "system", panel, 2, key, cg =>
                         {
                             Panel(cg, panel, k, tint, lit);
-                            DrawDials(cg, k, S(DialRow, k), dials);
+                            DrawBars(cg, k, S(DialRow, k), dials);
                         });
                         DrawCpu(g, k, S(CpuRect, k));
                     }
@@ -705,10 +714,9 @@ namespace PCManager
             }
         }
 
-        // ---- the dials under the CPU graph: RAM, each drive, the battery (laptops) --------------
-        // Minimal on purpose (the System pop-out has the details): a ring filled to the share used,
-        // the percent in the middle, a short label under it; red from 90% (battery: at 20% or less
-        // while unplugged).
+        // ---- the usage bars under the CPU graph: RAM, each drive, the GPU, the battery (laptops) ----
+        // Each: the share used, its percent, a size line ("10/48 GB", "40 GB free"); red from 90%
+        // (battery: at 20% or less while unplugged).
         struct Dial { public string Label, Value; public double Share; public Color Light, Dark; public float Activity; public string Sub, SubShort; }
         // Activity: a drive's disk busy 0..100 (NaN: no bar). Sub: a line of detail under the label
         // ("6.8/32 GB", "120 GB free"), SubShort when that doesn't fit.
@@ -752,55 +760,23 @@ namespace PCManager
             return list;
         }
 
-        void DrawDials(Graphics g, float k, RectangleF row, List<Dial> dials)
+        // v3's usage bars, one under another: a white bar filled to the share used (red from 90%),
+        // the name and size on its left, the percent on its right. A drive's disk activity is a thin
+        // blue line along the bottom of its bar (amber from 80% busy).
+        void DrawBars(Graphics g, float k, RectangleF row, List<Dial> dials)
         {
-            if (dials.Count == 0) return;
-            var f = fonts;
-            float labelH = f.Small.GetHeight(g);
-            float slot = row.Width / dials.Count;
-            float dia = Math.Min(Math.Min(32 * k, slot - 8 * k), row.Height - labelH - 1 * k);
-            float ring = Math.Max(2.5f * k, dia * 0.14f);
             for (int i = 0; i < dials.Count; i++)
             {
                 var dl = dials[i];
-                float cx = row.X + slot * (i + 0.5f);
-                var disc = new RectangleF(cx - dia / 2, row.Y, dia, dia);
-                // The navy face (as the CPU track), then the ring's groove and its coloured share.
-                using (var b = Gfx.Vertical(disc, C(26, 42, 70), C(10, 20, 40))) g.FillEllipse(b, disc);
-                using (var pen = new Pen(Color.FromArgb(150, 36, 56, 84), 1f)) g.DrawEllipse(pen, disc);
-                var arc = RectangleF.Inflate(disc, -ring / 2 - 1.5f * k, -ring / 2 - 1.5f * k);
-                using (var pen = new Pen(Color.FromArgb(55, 255, 255, 255), ring)) g.DrawEllipse(pen, arc);
-                float sweep = (float)(360 * Math.Max(0, Math.Min(1, dl.Share)));
-                if (sweep > 0.5f)
-                    using (var pen = new Pen(Gfx.Lighten(dl.Light, 0.1f), ring) { StartCap = LineCap.Round, EndCap = LineCap.Round })
-                        g.DrawArc(pen, arc, -90, sweep);
-                // The percent, as large as fits inside the ring.
-                string value = dl.Value.Replace("%", "");
-                var vf = f.Bold;
-                float vw = Gfx.Measure(g, value, vf);
-                float room = arc.Width - ring - 1 * k;
-                if (vw > room && vw > 0)
-                    using (var smaller = new Font(vf.FontFamily, Math.Max(6f * k, vf.Size * room / vw), vf.Style, GraphicsUnit.Pixel))
-                        Gfx.Text(g, value, smaller, Color.White, cx, disc.Y + (dia - smaller.GetHeight(g)) / 2, StringAlignment.Center);
-                else Gfx.Text(g, value, vf, Color.White, cx, disc.Y + (dia - vf.GetHeight(g)) / 2, StringAlignment.Center);
-                Gfx.TextFit(g, dl.Label, f.Small, Ink, cx - slot / 2 + 2 * k, disc.Bottom + 0.5f * k, slot - 4 * k, StringAlignment.Center);
-                // The detail line under the label, the long form if it fits.
-                float subY = disc.Bottom + labelH - 1 * k, subH = f.Tiny.GetHeight(g);
-                if (!string.IsNullOrEmpty(dl.Sub))
-                {
-                    string sub = Gfx.Measure(g, dl.Sub, f.Tiny) <= slot - 2 * k ? dl.Sub : dl.SubShort;
-                    Gfx.TextFit(g, sub, f.Tiny, InkSoft, cx - slot / 2 + 1 * k, subY, slot - 2 * k, StringAlignment.Center);
-                }
-                // A drive's disk activity: a thin bar under its detail line (amber from 80% busy).
-                if (!float.IsNaN(dl.Activity))
-                {
-                    float bw = Math.Min(dia, slot - 8 * k), bh = 2.5f * k;
-                    var bar = new RectangleF(cx - bw / 2, subY + subH + 0.5f * k, bw, bh);
-                    Gfx.FillRounded(g, bar, bh / 2, Color.FromArgb(70, 8, 30, 64));
-                    float share = Math.Max(0, Math.Min(1, dl.Activity / 100));
-                    if (share > 0.005f)
-                        Gfx.FillRounded(g, new RectangleF(bar.X, bar.Y, Math.Max(bh, bw * share), bh), bh / 2, dl.Activity >= 80 ? C(235, 140, 30) : C(30, 120, 200));
-                }
+                var r = new RectangleF(row.X, row.Y + i * BarStep * k, row.Width, BarH * k);
+                UsageBar(g, k, r, dl.Share, string.IsNullOrEmpty(dl.Sub) ? dl.Label : dl.Label + "   " + dl.Sub, dl.Value, null, null, dl.Light, dl.Dark);
+                if (float.IsNaN(dl.Activity) || dl.Activity < 0.5f) continue;
+                var clip = g.Save();
+                using (var path = Gfx.Rounded(r, 4 * k)) g.SetClip(path, CombineMode.Intersect);
+                float share = Math.Min(1, dl.Activity / 100), lh = 2 * k;
+                using (var b = new SolidBrush(dl.Activity >= 80 ? C(235, 140, 30) : C(30, 120, 220)))
+                    g.FillRectangle(b, r.X, r.Bottom - lh, Math.Max(lh, r.Width * share), lh);
+                g.Restore(clip);
             }
         }
 

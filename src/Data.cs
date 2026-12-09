@@ -62,15 +62,11 @@ namespace PCManager
         }
     }
 
-    // ------------------------------------------------------------ GPU and disk --
-    // GPU use as Task Manager shows it (the busiest engine type: 3D, video, copy..., each summed
-    // over every process) and how busy each drive's physical disk is (100 - "% Idle Time"). Read
-    // once a second on a thread of its own: the GPU counters list every process's engines, and the
-    // first read takes seconds. No administrator rights needed.
+    // ------------------------------------------------------------------ disks --
+    // How busy each drive's physical disk is (100 - "% Idle Time"), read once a second on a thread
+    // of its own. No administrator rights needed.
     class HwMonitor
     {
-        // GPU in use, 0..100; NaN when the PC has no GPU counters.
-        public volatile float Gpu = float.NaN;
         // Drive letter ("C:") -> its disk's activity, 0..100.
         Dictionary<string, float> disk = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
 
@@ -83,17 +79,13 @@ namespace PCManager
 
         public void Start()
         {
-            new Thread(Run) { IsBackground = true, Name = "GPU and disk", Priority = ThreadPriority.BelowNormal }.Start();
+            new Thread(Run) { IsBackground = true, Name = "disk activity", Priority = ThreadPriority.BelowNormal }.Start();
         }
 
         void Run()
         {
-            PerformanceCounterCategory gpuCat = null;
-            InstanceDataCollection lastGpu = null;
             var idle = new List<KeyValuePair<string[], PerformanceCounter>>();
             DateTime disksAt = DateTime.MinValue;
-            try { if (PerformanceCounterCategory.Exists("GPU Engine")) gpuCat = new PerformanceCounterCategory("GPU Engine"); }
-            catch (Exception) { }
             while (true)
             {
                 // The disks: one counter per physical disk ("0 C: D:"), its letters looked up again now and then.
@@ -128,31 +120,6 @@ namespace PCManager
                 }
                 disk = busy;
 
-                if (gpuCat != null)
-                {
-                    try
-                    {
-                        var now = gpuCat.ReadCategory()["Utilization Percentage"];
-                        if (lastGpu != null && now != null)
-                        {
-                            var byType = new Dictionary<string, float>();
-                            foreach (InstanceData d in now.Values)
-                            {
-                                var old = lastGpu[d.InstanceName];
-                                if (old == null) continue;
-                                int at = d.InstanceName.IndexOf("engtype_", StringComparison.Ordinal);
-                                string type = at < 0 ? "" : d.InstanceName.Substring(at + 8);
-                                float v = CounterSample.Calculate(old.Sample, d.Sample);
-                                float sum;
-                                byType.TryGetValue(type, out sum);
-                                byType[type] = sum + v;
-                            }
-                            Gpu = byType.Count == 0 ? 0 : Math.Max(0, Math.Min(100, byType.Values.Max()));
-                        }
-                        lastGpu = now;
-                    }
-                    catch (Exception) { lastGpu = null; }
-                }
                 Thread.Sleep(1000);
             }
         }

@@ -37,7 +37,7 @@ namespace PCManager
         static readonly TimeSpan MusicLinger = TimeSpan.FromMinutes(5);
         static float CW { get { return W - 2 * X0; } }
 
-        // System: the CPU graph with a usage bar under it for RAM, each drive, the GPU and the battery.
+        // System: the CPU graph with a usage bar under it for RAM, each drive and the battery.
         // Downloads: one slim line (how many, how far, how fast; or today's tally), "+" to add a link.
         enum Sec { System, Weather, Network, Music, Volume, Downloads, Calendar }
 
@@ -65,7 +65,7 @@ namespace PCManager
         static readonly Color Ink = V3Glass.Ink, InkSoft = V3Glass.InkSoft, Cyan = V3Glass.Cyan, TrackSoft = V3Glass.BandSoft,
             CpuBar = C(70, 230, 120), UptimeColor = C(255, 160, 150), Halo = Color.FromArgb(230, 4, 12, 28), Grid = Color.FromArgb(30, 255, 255, 255),
             Hot = C(214, 70, 40), HotLight = C(255, 140, 90), Teal = C(34, 158, 132), TealLight = C(78, 212, 176),
-            DriveLight = C(110, 215, 95), DriveDark = C(40, 150, 55), DownColor = C(255, 110, 120), UpColor = C(255, 200, 70), GpuLight = C(200, 160, 255), GpuDark = C(130, 80, 225),
+            DriveLight = C(110, 215, 95), DriveDark = C(40, 150, 55), DownColor = C(255, 110, 120), UpColor = C(255, 200, 70),
             SkyHalo = Color.FromArgb(230, 4, 12, 28);
 
         struct Item { public Sec Kind; public RectangleF Box; } // Box: the section's content, in units
@@ -212,12 +212,12 @@ namespace PCManager
 
         // The system section's parts: the CPU graph across the top, the dials' row under it.
         RectangleF CpuRect { get { var b = Box(Sec.System); return new RectangleF(b.X, b.Y, b.Width, CpuH); } }
-        // The usage bars under the CPU graph: RAM, each drive, the GPU, the battery (laptops).
+        // The usage bars under the CPU graph: RAM, each drive, the battery (laptops).
         float DialRowH
         {
             get
             {
-                int count = 1 + app.Data.Drives.Count + (float.IsNaN(app.Data.Hw.Gpu) ? 0 : 1) + (app.Data.HasBattery ? 1 : 0);
+                int count = 1 + app.Data.Drives.Count + (app.Data.HasBattery ? 1 : 0);
                 return count * BarStep - (BarStep - BarH);
             }
         }
@@ -714,7 +714,7 @@ namespace PCManager
             }
         }
 
-        // ---- the usage bars under the CPU graph: RAM, each drive, the GPU, the battery (laptops) ----
+        // ---- the usage bars under the CPU graph: RAM, each drive, the battery (laptops) -----------
         // Each: the share used, its percent, a size line ("10/48 GB", "40 GB free"); red from 90%
         // (battery: at 20% or less while unplugged).
         struct Dial { public string Label, Value; public double Share; public Color Light, Dark; public float Activity; public string Sub, SubShort; }
@@ -742,12 +742,6 @@ namespace PCManager
                 bool full = used >= 0.9;
                 list.Add(new Dial { Label = dr.Name.TrimEnd('\\'), Share = used, Value = Fmt.Percent(used), Light = full ? HotLight : DriveLight, Dark = full ? Hot : DriveDark,
                                     Activity = d.Hw.DiskBusy(dr.Name), Sub = Fmt.Bytes(dr.Free) + " free", SubShort = Fmt.Bytes(dr.Free).Replace(" GB", "G").Replace(" TB", "T").Replace(" MB", "M") + " free" });
-            }
-            float gpu = d.Hw.Gpu;
-            if (!float.IsNaN(gpu))
-            {
-                bool busy = gpu >= 90;
-                list.Add(new Dial { Label = "GPU", Share = gpu / 100, Value = Fmt.Percent(gpu / 100), Light = busy ? HotLight : GpuLight, Dark = busy ? Hot : GpuDark, Activity = float.NaN, Sub = "", SubShort = "" });
             }
             if (d.HasBattery)
             {

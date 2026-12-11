@@ -775,11 +775,11 @@ namespace PCManager
 
         static RectangleF S(RectangleF r, float k) { return new RectangleF(r.X * k, r.Y * k, r.Width * k, r.Height * k); }
 
-        // ---- the band's beads: the player, the other face, cleanup and Today from the left, and
+        // ---- the band's beads: the player, the other face and Today from the left, and
         // Power (when on in Settings) at the right end. Each is a glossy bead in its own colours.
-        const int PlayerButton = 0, FaceButton = 1, CleanButton = 2, TodayButton = 3, PowerButton = 4;
+        const int PlayerButton = 0, FaceButton = 1, TodayButton = 2, PowerButton = 3;
         const float ButtonD = 42, ButtonGap = 7;
-        int ButtonCount { get { return 4 + (app.Settings.PowerButton ? 1 : 0); } }
+        int ButtonCount { get { return 3 + (app.Settings.PowerButton ? 1 : 0); } }
 
         RectangleF ButtonRect(int i)
         {
@@ -1121,7 +1121,7 @@ namespace PCManager
         // Whether a bead is lit: its pop-out (or window) is open.
         bool ButtonLit(int b)
         {
-            return b == PlayerButton ? app.PlayerOpen || previewLit : b == TodayButton ? app.TodayOpen : b == CleanButton && app.CleanupOpen;
+            return b == PlayerButton ? app.PlayerOpen || previewLit : b == TodayButton && app.TodayOpen;
         }
 
         // The meter's still part: v3's recessed track, and the percentage at its right end (red
@@ -1249,7 +1249,6 @@ namespace PCManager
             {
                 case PlayerButton: V3Glass.Bead(g, r, k, true, isHot, down, lit); break;
                 case FaceButton: V3Glass.Bead(g, r, k, V3Glass.FaceBead, V3Glass.FullGlyph, 0.5f, isHot, down, lit); break;
-                case CleanButton: V3Glass.Bead(g, r, k, V3Glass.CleanBead, V3Glass.CleanGlyph, 0.52f, isHot, down, lit); break;
                 case TodayButton: V3Glass.Bead(g, r, k, V3Glass.TodayBead, V3Glass.TodayGlyph, 0.52f, isHot, down, lit); break;
                 default: V3Glass.Bead(g, r, k, false, isHot, down, lit); break;
             }
@@ -1710,7 +1709,6 @@ namespace PCManager
                     {
                         case PlayerButton: app.TogglePlayer(); break;
                         case FaceButton: app.SetLayout(FaceLayout.Full); break;
-                        case CleanButton: app.ToggleCleanup(); break;
                         case TodayButton: app.ToggleToday(); break;
                         default: app.ShowPowerMenu(at); break;
                     }

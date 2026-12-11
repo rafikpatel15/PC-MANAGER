@@ -92,8 +92,6 @@ namespace PCManager
             sb.Append("</table></div><div class=\"card\"><h2>Right now</h2><table>");
             foreach (var dr in SystemInfo.Drives())
                 sb.Append("<tr><td>Drive " + H(dr.Name) + "</td><td>" + H(Fmt.Bytes(dr.Free)) + " free of " + H(Fmt.Bytes(dr.Total)) + "</td><td>" + (dr.Free < dr.Total / 10 ? "getting full" : "ok") + "</td></tr>");
-            var startup = StartupItems.All();
-            sb.Append("<tr><td>Starts with Windows</td><td>" + startup.Count(s => s.Enabled) + " apps on</td><td>" + (startup.Count(s => s.Enabled) > 12 ? "a lot: try the Startup apps window" : "ok") + "</td></tr>");
             sb.Append("<tr><td>Up since</td><td>" + H((DateTime.Now - SystemInfo.Uptime).ToString("ddd d MMM HH:mm", CultureInfo.CurrentCulture)) + "</td><td>" + (SystemInfo.Uptime.TotalDays > 7 ? "restart soon" : "ok") + "</td></tr>");
             sb.Append("</table></div><footer>Made by PC Manager on this PC from its daily history (kept 30 days).</footer></div></body></html>");
             return sb.ToString();

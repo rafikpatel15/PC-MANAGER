@@ -148,7 +148,6 @@ namespace PCManager
         public Bridge Bridge;
         string volumeAppliedFor = "";
         readonly PlayerDrawer playerDrawer;
-        readonly CleanupDrawer cleanDrawer;
         readonly ToolsDrawer toolsDrawer;
         readonly TodayDrawer todayDrawer;
         readonly SpeakersDrawer spkDrawer;
@@ -198,7 +197,6 @@ namespace PCManager
         public bool NetworkOpen { get { return netDrawer.IsOpen; } }
         public bool SystemOpen { get { return sysDrawer.IsOpen; } }
         public bool PlayerOpen { get { return playerDrawer.IsOpen; } }
-        public bool CleanupOpen { get { return cleanDrawer.IsOpen; } }
         public bool ToolsOpen { get { return toolsDrawer.IsOpen; } }
         public bool TodayOpen { get { return todayDrawer.IsOpen; } }
         public bool SpeakersOpen { get { return spkDrawer.IsOpen; } }
@@ -226,7 +224,6 @@ namespace PCManager
             netDrawer = new NetworkDrawer(this);
             sysDrawer = new SystemDrawer(this);
             playerDrawer = new PlayerDrawer(this, Player);
-            cleanDrawer = new CleanupDrawer(this);
             toolsDrawer = new ToolsDrawer(this);
             todayDrawer = new TodayDrawer(this);
             spkDrawer = new SpeakersDrawer(this);
@@ -967,7 +964,6 @@ namespace PCManager
             if (!playerDrawer.IsOpen) Toggle(playerDrawer);
         }
 
-        public void ToggleCleanup() { Toggle(cleanDrawer); }
         public void ToggleTools() { Toggle(toolsDrawer); }
         public void ToggleToday() { Toggle(todayDrawer); }
         public void ToggleSpeakers() { Toggle(spkDrawer); }
@@ -1170,7 +1166,7 @@ namespace PCManager
             foreach (var d in Drawers) d.Follow(true);
         }
 
-        IEnumerable<Drawer> Drawers { get { return new Drawer[] { calDrawer, wxDrawer, netDrawer, sysDrawer, playerDrawer, cleanDrawer, todayDrawer, spkDrawer, dlDrawer, toolsDrawer }; } }
+        IEnumerable<Drawer> Drawers { get { return new Drawer[] { calDrawer, wxDrawer, netDrawer, sysDrawer, playerDrawer, todayDrawer, spkDrawer, dlDrawer, toolsDrawer }; } }
 
         // Where the widget dropped at `at` ends up: its edges stick to the screen's edges.
         public Point SnapPos(Point at, Size size)
@@ -1675,15 +1671,8 @@ namespace PCManager
                     Save(netDrawer.DrawForSnapshot(PopupK), "network-flipped.png");
                     netDrawer.ShowBacks(false);
                     Save(sysDrawer.DrawForSnapshot(PopupK), "system.png");
-                    cleanDrawer.Preview(false);
-                    Save(cleanDrawer.DrawForSnapshot(PopupK), "cleanup.png");
-                    cleanDrawer.Preview(true);
-                    Save(cleanDrawer.DrawForSnapshot(PopupK), "cleanup-done.png");
-                    foreach (var tp in new[] { "", "net", "toggles", "timers" })
-                    {
-                        toolsDrawer.Preview(tp);
-                        Save(toolsDrawer.DrawForSnapshot(PopupK), "tools" + (tp.Length > 0 ? "-" + tp : "") + ".png");
-                    }
+                    toolsDrawer.Preview();
+                    Save(toolsDrawer.DrawForSnapshot(PopupK), "tools.png");
                     todayDrawer.Preview = SampleDay();
                     Save(todayDrawer.DrawForSnapshot(PopupK), "today.png");
                     todayDrawer.Preview = null;
@@ -1732,8 +1721,7 @@ namespace PCManager
                         "Volume: " + (Data.Audio.Available ? Math.Round(Data.Audio.Volume * 100) + "%" + (Data.Audio.Muted ? " (muted)" : "") + " on " + Data.Audio.DeviceName : "no output device") + "\r\n" +
                         "Holidays: " + Settings.HolidayCountryOrDefault + "-" + Settings.HolidayRegionOrDefault + "\r\n" +
                         "Busiest app (last 2 s): " + BusiestApp() + "\r\n" +
-                        "App in front: " + Foreground.Name() + "\r\n" +
-                        "Cleanup would free (measured only): " + MeasureCleanup() + "\r\n");
+                        "App in front: " + Foreground.Name() + "\r\n");
                 }
                 catch (Exception ex) { File.WriteAllText(Path.Combine(snapshotDir, "error.txt"), ex.ToString()); }
                 int benchSeconds;
@@ -2166,20 +2154,6 @@ namespace PCManager
             return Processes.TopSince() ?? "(none)";
         }
 
-        // For --snapshot: what each kind of cleanup would free (it only measures; nothing is deleted).
-        static string MeasureCleanup()
-        {
-            var parts = new List<string>();
-            foreach (Cleaner.Kind kind in Enum.GetValues(typeof(Cleaner.Kind)))
-            {
-                var it = new Cleaner.Item { Kind = kind };
-                var watch = Stopwatch.StartNew();
-                Cleaner.Measure(it);
-                parts.Add(Cleaner.Title(kind) + " " + Fmt.Bytes(it.Bytes) + (it.Note.Length > 0 ? " (" + it.Note + ")" : "") + " in " + watch.ElapsedMilliseconds + " ms");
-            }
-            return string.Join("; ", parts);
-        }
-
         // For --snapshot: a made-up day for the Today pop-out (and its report, written to the
         // snapshot folder).
         DayStats SampleDay()
@@ -2233,7 +2207,7 @@ namespace PCManager
                 Downloads.Shutdown();
             }
             Player.Dispose();
-            foreach (var w in new LayeredWindow[] { calDrawer, wxDrawer, netDrawer, sysDrawer, playerDrawer, cleanDrawer, todayDrawer, spkDrawer, dlDrawer, toolsDrawer, main, full })
+            foreach (var w in new LayeredWindow[] { calDrawer, wxDrawer, netDrawer, sysDrawer, playerDrawer, todayDrawer, spkDrawer, dlDrawer, toolsDrawer, main, full })
             {
                 w.AllowClose = true;
                 w.Close();

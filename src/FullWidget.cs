@@ -43,7 +43,7 @@ namespace PCManager
 
         // What the mouse can be over: a few fixed parts, or a section's body (SectionPart + Sec).
         const int PNone = -1, PHeader = 0, PTitle = 1, PMusicBead = 2, PPowerBead = 3, PRestart = 4, PShutDown = 5,
-                  PPrev = 6, PPlay = 7, PNext = 8, PSpeaker = 9, PVolume = 10, PGrip = 11, PFaceBead = 13, PCleanBead = 14,
+                  PPrev = 6, PPlay = 7, PNext = 8, PSpeaker = 9, PVolume = 10, PGrip = 11, PFaceBead = 13,
                   PTodayBead = 15, PLibrary = 16, PAddLink = 17, PNetReset = 18, PToolsBead = 19, SectionPart = 100;
 
         // Each section's colours: its own hue (Tint) running diagonally into a partner hue (Tint2)
@@ -211,10 +211,10 @@ namespace PCManager
 
         float BandCy { get { return V3Glass.Bezel + 0.5f + BandH / 2; } }
         const float BandLeft = 12; // where the band's first bead sits
-        // The band's beads, as Mini's: the player, the other face, cleanup and Today from the left,
+        // The band's beads, as Mini's: the player, the other face, Today and PC tools from the left,
         // and Power (when on in Settings) at the right end.
-        static readonly int[] BeadParts = { PMusicBead, PFaceBead, PCleanBead, PTodayBead, PToolsBead, PPowerBead };
-        int BeadCount { get { return 5 + (app.Settings.PowerButton ? 1 : 0); } }
+        static readonly int[] BeadParts = { PMusicBead, PFaceBead, PTodayBead, PToolsBead, PPowerBead };
+        int BeadCount { get { return 4 + (app.Settings.PowerButton ? 1 : 0); } }
         RectangleF BeadRect(int i)
         {
             float x = BeadParts[i] == PPowerBead ? W - 12 - BeadD : BandLeft + i * (BeadD + BeadGap);
@@ -222,7 +222,7 @@ namespace PCManager
         }
         bool BeadLit(int part)
         {
-            return part == PMusicBead ? app.PlayerOpen || previewLit : part == PTodayBead ? app.TodayOpen : part == PToolsBead ? app.ToolsOpen : part == PCleanBead && app.CleanupOpen;
+            return part == PMusicBead ? app.PlayerOpen || previewLit : part == PTodayBead ? app.TodayOpen : part == PToolsBead && app.ToolsOpen;
         }
         RectangleF GripRect { get { return new RectangleF(W - 13, baseH - 13, 12, 12); } }
 
@@ -422,7 +422,7 @@ namespace PCManager
         // The title band: the beads.
         void DrawBand(Graphics g, float k)
         {
-            string key = hot + "|" + pressing + "|" + downPart + "|" + BeadLit(PMusicBead) + BeadLit(PCleanBead) + BeadLit(PTodayBead) + BeadLit(PToolsBead) + "|" + BeadCount;
+            string key = hot + "|" + pressing + "|" + downPart + "|" + BeadLit(PMusicBead) + BeadLit(PTodayBead) + BeadLit(PToolsBead) + "|" + BeadCount;
             var band = new RectangleF(V3Glass.Bezel, V3Glass.Bezel, W - 2 * V3Glass.Bezel, BandH + 1);
             Cached(g, "band", S(band, k), 2, key, cg =>
             {
@@ -435,7 +435,6 @@ namespace PCManager
                     {
                         case PMusicBead: V3Glass.Bead(cg, r, k, true, isHot, down, lit); break;
                         case PFaceBead: V3Glass.Bead(cg, r, k, V3Glass.FaceBead, V3Glass.MiniGlyph, 0.5f, isHot, down, lit); break;
-                        case PCleanBead: V3Glass.Bead(cg, r, k, V3Glass.CleanBead, V3Glass.CleanGlyph, 0.52f, isHot, down, lit); break;
                         case PTodayBead: V3Glass.Bead(cg, r, k, V3Glass.TodayBead, V3Glass.TodayGlyph, 0.52f, isHot, down, lit); break;
                         case PToolsBead: V3Glass.Bead(cg, r, k, V3Glass.ToolsBead, V3Glass.ToolsGlyph, 0.52f, isHot, down, lit); break;
                         default: V3Glass.Bead(cg, r, k, false, isHot, down, lit); break;
@@ -1748,7 +1747,6 @@ namespace PCManager
             {
                 case PMusicBead: Render(); AnchorAt(V3Glass.Bezel); app.TogglePlayer(); break;
                 case PFaceBead: Render(); app.SetLayout(FaceLayout.Mini); break;
-                case PCleanBead: Render(); AnchorAt(V3Glass.Bezel); app.ToggleCleanup(); break;
                 case PTodayBead: Render(); AnchorAt(V3Glass.Bezel); app.ToggleToday(); break;
                 case PLibrary: Render(); AnchorAt(PanelOf(Box(Sec.Music)).Y); app.OpenPlayerLibrary(); break;
                 case PToolsBead: Render(); AnchorAt(V3Glass.Bezel); app.ToggleTools(); break;

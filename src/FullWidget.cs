@@ -875,7 +875,7 @@ namespace PCManager
                 path.CloseFigure();
                 using (var fill = Gfx.Vertical(r, Color.FromArgb(60, color), Color.FromArgb(8, color))) g.FillPath(fill, path);
             }
-            using (var pen = new Pen(Color.FromArgb(130, color), 1.2f * k) { LineJoin = LineJoin.Round }) g.DrawLines(pen, pts);
+            using (var pen = new Pen(Color.FromArgb(215, color), 2f * k) { LineJoin = LineJoin.Round }) g.DrawLines(pen, pts);
         }
 
         // ---- music (new): the track, the transport, a progress line and a small spectrum ------

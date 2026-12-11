@@ -149,6 +149,7 @@ namespace PCManager
         string volumeAppliedFor = "";
         readonly PlayerDrawer playerDrawer;
         readonly CleanupDrawer cleanDrawer;
+        readonly ToolsDrawer toolsDrawer;
         readonly TodayDrawer todayDrawer;
         readonly SpeakersDrawer spkDrawer;
         readonly DownloadsDrawer dlDrawer;
@@ -198,6 +199,7 @@ namespace PCManager
         public bool SystemOpen { get { return sysDrawer.IsOpen; } }
         public bool PlayerOpen { get { return playerDrawer.IsOpen; } }
         public bool CleanupOpen { get { return cleanDrawer.IsOpen; } }
+        public bool ToolsOpen { get { return toolsDrawer.IsOpen; } }
         public bool TodayOpen { get { return todayDrawer.IsOpen; } }
         public bool SpeakersOpen { get { return spkDrawer.IsOpen; } }
         public bool DownloadsOpen { get { return dlDrawer.IsOpen; } }
@@ -225,6 +227,7 @@ namespace PCManager
             sysDrawer = new SystemDrawer(this);
             playerDrawer = new PlayerDrawer(this, Player);
             cleanDrawer = new CleanupDrawer(this);
+            toolsDrawer = new ToolsDrawer(this);
             todayDrawer = new TodayDrawer(this);
             spkDrawer = new SpeakersDrawer(this);
             dlDrawer = new DownloadsDrawer(this);
@@ -965,6 +968,7 @@ namespace PCManager
         }
 
         public void ToggleCleanup() { Toggle(cleanDrawer); }
+        public void ToggleTools() { Toggle(toolsDrawer); }
         public void ToggleToday() { Toggle(todayDrawer); }
         public void ToggleSpeakers() { Toggle(spkDrawer); }
         public void ShowSpeakers() { ShowWidget(); if (!spkDrawer.IsOpen) Toggle(spkDrawer); }
@@ -1166,7 +1170,7 @@ namespace PCManager
             foreach (var d in Drawers) d.Follow(true);
         }
 
-        IEnumerable<Drawer> Drawers { get { return new Drawer[] { calDrawer, wxDrawer, netDrawer, sysDrawer, playerDrawer, cleanDrawer, todayDrawer, spkDrawer, dlDrawer }; } }
+        IEnumerable<Drawer> Drawers { get { return new Drawer[] { calDrawer, wxDrawer, netDrawer, sysDrawer, playerDrawer, cleanDrawer, todayDrawer, spkDrawer, dlDrawer, toolsDrawer }; } }
 
         // Where the widget dropped at `at` ends up: its edges stick to the screen's edges.
         public Point SnapPos(Point at, Size size)
@@ -1401,17 +1405,8 @@ namespace PCManager
             }
             // The windows and casting, then Settings and Exit.
             menu.Items.Add(new ToolStripSeparator());
-            var tools = new ToolStripMenuItem("PC tools");
-            tools.DropDownItems.Add("What's using my PC...", null, delegate { TopAppsWindow.ShowWindow(); });
-            tools.DropDownItems.Add("Startup apps...", null, delegate { StartupWindow.ShowWindow(); });
-            tools.DropDownItems.Add("Network tools...", null, delegate { NetToolsWindow.ShowWindow(); });
-            tools.DropDownItems.Add("Timers and Pomodoro...", null, delegate { TimersWindow.ShowWindow(); });
-            tools.DropDownItems.Add("Auto actions...", null, delegate { AutoActionsWindow.ShowWindow(); });
-            tools.DropDownItems.Add("Weekly report", null, delegate { try { MonitorApp.Open(WeeklyReport.MakeNow()); } catch (Exception ex) { Inform("Weekly report", ex.Message); } });
-            menu.Items.Add(tools);
-            menu.Items.Add(QuickToggles.Menu());
+            Add("PC tools", ToggleTools);
             AddManagerMenu();
-            AddSpeakersMenu();
             menu.Items.Add(new ToolStripSeparator());
             Add("Settings...", () => OpenSettings()).Font = new Font(menu.Font, FontStyle.Bold);
             Add("Exit", Exit);
@@ -1427,9 +1422,6 @@ namespace PCManager
         void AddManagerMenu()
         {
             Add("Downloads", () => OpenManager(ManagerTab.Downloads));
-            Add("Music library", () => OpenManager(ManagerTab.Library));
-            Add("Mini player", () => MiniPlayer.ShowPlayer(this));
-            // Speakers: AddSpeakersMenu's submenu (the speakers found, Stop, Scan).
         }
 
         // The widget's downloads row: shown while something downloads or waits.
@@ -1661,6 +1653,13 @@ namespace PCManager
                     Save(main.Snapshot(), "widget-small.png");
                     Settings.CompactCards = wasCompact;
                     Settings.TextSize = wasText;
+                    // Every card on the row (read-only: never saved).
+                    var wasShow = Settings.Cards.Select(cc => cc.Show).ToList();
+                    foreach (var cc in Settings.Cards) cc.Show = true;
+                    main.RefreshUpcoming();
+                    main.Render();
+                    Save(main.Snapshot(), "widget-all-cards.png");
+                    for (int ci = 0; ci < Settings.Cards.Count; ci++) Settings.Cards[ci].Show = wasShow[ci];
                     main.RefreshUpcoming();
                     main.Render();
                     SnapWidgetStates();
@@ -1680,6 +1679,11 @@ namespace PCManager
                     Save(cleanDrawer.DrawForSnapshot(PopupK), "cleanup.png");
                     cleanDrawer.Preview(true);
                     Save(cleanDrawer.DrawForSnapshot(PopupK), "cleanup-done.png");
+                    foreach (var tp in new[] { "", "net", "toggles", "timers" })
+                    {
+                        toolsDrawer.Preview(tp);
+                        Save(toolsDrawer.DrawForSnapshot(PopupK), "tools" + (tp.Length > 0 ? "-" + tp : "") + ".png");
+                    }
                     todayDrawer.Preview = SampleDay();
                     Save(todayDrawer.DrawForSnapshot(PopupK), "today.png");
                     todayDrawer.Preview = null;
@@ -1705,7 +1709,7 @@ namespace PCManager
                     using (var sf = new SettingsForm(this) { StartPosition = FormStartPosition.Manual, Location = new Point(-20000, -20000), ShowInTaskbar = false })
                     {
                         sf.Show();
-                        string[] tabNames = { "general", "weather-calendar", "downloads", "alerts", "tools", "about" };
+                        string[] tabNames = { "general", "mini", "weather-calendar", "downloads", "alerts", "tools", "about" };
                         for (int t = 0; t < tabNames.Length; t++)
                         {
                             sf.ShowTab(t);
@@ -2227,7 +2231,7 @@ namespace PCManager
                 Downloads.Shutdown();
             }
             Player.Dispose();
-            foreach (var w in new LayeredWindow[] { calDrawer, wxDrawer, netDrawer, sysDrawer, playerDrawer, cleanDrawer, todayDrawer, spkDrawer, dlDrawer, main, full })
+            foreach (var w in new LayeredWindow[] { calDrawer, wxDrawer, netDrawer, sysDrawer, playerDrawer, cleanDrawer, todayDrawer, spkDrawer, dlDrawer, toolsDrawer, main, full })
             {
                 w.AllowClose = true;
                 w.Close();

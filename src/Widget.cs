@@ -630,7 +630,25 @@ namespace PCManager
         public static readonly Color CpuCard = Color.FromArgb(0, 160, 136), DateCard = Color.FromArgb(132, 86, 226),
             WeatherCard = Color.FromArgb(34, 126, 230), NetCard = Color.FromArgb(222, 66, 142);
         public static readonly Color DateColor = DateCard;
-        public static Color OwnColor(CardKind k) { return k == CardKind.Cpu ? CpuCard : k == CardKind.Date ? DateCard : k == CardKind.Weather ? WeatherCard : NetCard; }
+        public static readonly Color ToolsCard = Color.FromArgb(72, 86, 160), MemoryCard = Color.FromArgb(176, 58, 96), DiskCard = Color.FromArgb(0, 128, 180),
+            BatteryCard = Color.FromArgb(60, 150, 70), UptimeCard = Color.FromArgb(92, 80, 220), PingCard = Color.FromArgb(20, 140, 160), TimerCard = Color.FromArgb(184, 124, 8);
+        public static Color OwnColor(CardKind k)
+        {
+            switch (k)
+            {
+                case CardKind.Cpu: return CpuCard;
+                case CardKind.Date: return DateCard;
+                case CardKind.Weather: return WeatherCard;
+                case CardKind.Net: return NetCard;
+                case CardKind.Tools: return ToolsCard;
+                case CardKind.Memory: return MemoryCard;
+                case CardKind.Disk: return DiskCard;
+                case CardKind.Battery: return BatteryCard;
+                case CardKind.Uptime: return UptimeCard;
+                case CardKind.Ping: return PingCard;
+                default: return TimerCard;
+            }
+        }
 
         enum Zone { None, Header, Title, Play, StripButton, Strip, Button, Card, CardWidth, RowHeight, Speaker, Volume, Grip, CastStop, DlOpen }
 
@@ -1209,7 +1227,8 @@ namespace PCManager
                 case CardKind.Cpu: DrawCpu(g, r, isHot || app.SystemOpen); break;
                 case CardKind.Date: DrawDate(g, r, isHot || app.CalendarOpen); break;
                 case CardKind.Weather: DrawWeather(g, r, isHot || app.WeatherOpen); break;
-                default: DrawNet(g, r, isHot || app.NetworkOpen); break;
+                case CardKind.Net: DrawNet(g, r, isHot || app.NetworkOpen); break;
+                default: DrawInfo(g, r, isHot || (c.Kind == CardKind.Tools && app.ToolsOpen), c.Kind); break;
             }
             V3Glass.CardRim(g, r, 12 * k, k);
             // While the mouse is on an edge that resizes, a bright bar marks it.
@@ -1379,6 +1398,66 @@ namespace PCManager
             using (var b = new SolidBrush(bc)) g.FillEllipse(b, badge);
             using (var pen = new Pen(Color.White, penWidth)) g.DrawEllipse(pen, badge);
             Gfx.Icon(g, alert ? "" : "" /* rain drops */, badge, Color.White, iconPx);
+        }
+
+        // The simple cards: a label, the reading large, a line under it and (where it fits) a thin bar.
+        void DrawInfo(Graphics g, RectangleF r, bool isHot, CardKind kind)
+        {
+            var d = app.Data;
+            string title = CardSetting.Title(kind).ToUpperInvariant(), big = "â€¦", sub = "";
+            double share = -1;
+            var color = Fill(kind, OwnColor(kind));
+            switch (kind)
+            {
+                case CardKind.Tools: big = "Tools"; sub = "tap to open"; break;
+                case CardKind.Memory:
+                    if (!double.IsNaN(d.RamNow)) { big = d.RamNow.ToString("0") + "%"; sub = Fmt.Bytes(d.MemUsed) + " of " + Fmt.Bytes(d.MemTotal); share = d.RamNow / 100; }
+                    if (d.RamNow >= 90) color = Color.FromArgb(222, 60, 60);
+                    break;
+                case CardKind.Disk:
+                    var drive = d.Drives.OrderByDescending(x => x.Total > 0 ? x.Used / (double)x.Total : 0).FirstOrDefault();
+                    if (drive != null && drive.Total > 0)
+                    {
+                        big = Fmt.Bytes(drive.Free); sub = "free on " + drive.Name; share = drive.Used / (double)drive.Total;
+                        if (share >= 0.9) color = Color.FromArgb(222, 60, 60);
+                    }
+                    break;
+                case CardKind.Battery:
+                    if (!d.HasBattery) { big = "AC"; sub = "no battery"; break; }
+                    big = Math.Round(d.Battery * 100) + "%"; share = d.Battery;
+                    sub = d.Charging ? "charging" : d.OnAc ? "plugged in" : d.BatteryLeft > 0 ? (d.BatteryLeft / 3600) + "h " + (d.BatteryLeft / 60 % 60) + "m left" : "on battery";
+                    if (!d.OnAc && d.Battery <= 0.2) color = Color.FromArgb(222, 60, 60);
+                    break;
+                case CardKind.Uptime:
+                    var up = d.Uptime;
+                    big = up.TotalDays >= 1 ? (int)up.TotalDays + "d " + up.Hours + "h" : up.Hours + "h " + up.Minutes + "m";
+                    sub = "since " + (DateTime.Now - up).ToString("ddd HH:mm", CultureInfo.CurrentCulture);
+                    break;
+                case CardKind.Ping:
+                    if (d.PingKnown) { big = d.PingMs >= 0 ? d.PingMs.ToString("0") + " ms" : "Offline"; sub = "to the internet"; if (d.PingMs < 0) color = Color.FromArgb(222, 60, 60); }
+                    break;
+                default:
+                    var next = TimerService.Items.OrderBy(t => t.End).FirstOrDefault();
+                    if (next == null) { big = "None"; sub = "tap to set one"; break; }
+                    var left = next.End - DateTime.Now;
+                    if (left < TimeSpan.Zero) left = TimeSpan.Zero;
+                    big = left.TotalHours >= 1 ? (int)left.TotalHours + ":" + left.Minutes.ToString("00") + ":" + left.Seconds.ToString("00") : (int)left.TotalMinutes + ":" + left.Seconds.ToString("00");
+                    sub = next.Label;
+                    break;
+            }
+            Gfx.SolidCard(g, r, 12 * K, K, color, isHot);
+            if (Compact) { CompactText(g, r, big); return; }
+            var f = cardFonts;
+            float c = CK, cx = r.X + r.Width / 2;
+            Gfx.Text(g, title, f.SmallBold, Soft, cx, r.Y + 6 * c, StringAlignment.Center);
+            Gfx.Glow(g, big, "Segoe UI", FontStyle.Bold, FitPx(g, big, r.Width - 10 * c, 26 * c), Color.White, Shadow, cx, r.Y + 20 * c, StringAlignment.Center, 1.2f);
+            if (sub.Length > 0) Gfx.TextFit(g, sub, f.Tiny, Soft, r.X + 7 * c, r.Bottom - 21 * c, r.Width - 14 * c);
+            if (share >= 0)
+            {
+                var track = new RectangleF(r.X + 7 * c, r.Bottom - 5 * c, r.Width - 14 * c, 3 * c);
+                Gfx.FillRounded(g, track, 1.5f * c, Color.FromArgb(70, 0, 0, 0));
+                Gfx.FillRounded(g, new RectangleF(track.X, track.Y, (float)Math.Max(track.Height, track.Width * Math.Min(1, Math.Max(0, share))), track.Height), 1.5f * c, Color.White);
+            }
         }
 
         void DrawNet(Graphics g, RectangleF r, bool isHot)
@@ -1645,8 +1724,10 @@ namespace PCManager
                     var kind = Cards[index].Kind;
                     if (kind == CardKind.Date) app.ToggleCalendar();
                     else if (kind == CardKind.Weather) app.ToggleWeather();
-                    else if (kind == CardKind.Cpu) app.ToggleSystem();
-                    else app.ToggleNetwork();
+                    else if (kind == CardKind.Cpu || kind == CardKind.Memory || kind == CardKind.Disk || kind == CardKind.Battery || kind == CardKind.Uptime) app.ToggleSystem();
+                    else if (kind == CardKind.Tools) app.ToggleTools();
+                    else if (kind == CardKind.Timer) TimersWindow.ShowWindow();
+                    else app.ToggleNetwork(); // Network and Ping
                     break;
                 case Zone.Title: app.TogglePlayer(); break; // the track opens the player
                 case Zone.Play: app.Player.Toggle(); break;

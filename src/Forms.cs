@@ -29,8 +29,8 @@ namespace PCManager
         Control target; // where the Add* helpers put new controls
         int pageHeight = 330;
 
-        const int Wide = 470, PageTop = 40, ContentX = 16, ContentW = 438;
-        public const int ToolsTab = 4, DownloadsTab = 2;
+        const int Wide = 520, PageTop = 40, ContentX = 16, ContentW = 488;
+        public const int ToolsTab = 5, DownloadsTab = 3;
 
         public SettingsForm(MonitorApp app)
         {
@@ -51,8 +51,8 @@ namespace PCManager
             TopMost = true; // stay above the always-on-top widget
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
 
-            string[] tabs = { "General", "Weather & Calendar", "Downloads", "Alerts", "Tools", "About" };
-            int[] widths = { 72, 136, 86, 60, 56, 60 };
+            string[] tabs = { "General", "Mini", "Weather & Calendar", "Downloads", "Alerts", "Tools", "About" };
+            int[] widths = { 70, 50, 136, 86, 60, 56, 60 };
             int tx = 8;
             for (int i = 0; i < tabs.Length; i++)
             {
@@ -80,12 +80,13 @@ namespace PCManager
                 Controls.Add(page);
             }
             BuildGeneral(pages[0]);
-            BuildWeather(pages[1]);
-            BuildCalendar(pages[1], 236);
-            BuildDownloads(pages[2]);
-            BuildAlerts(pages[3]);
-            BuildTools(pages[4]);
-            BuildAbout(pages[5]);
+            BuildMini(pages[1]);
+            BuildWeather(pages[2]);
+            BuildCalendar(pages[2], 236);
+            BuildDownloads(pages[3]);
+            BuildAlerts(pages[4]);
+            BuildTools(pages[5]);
+            BuildAbout(pages[6]);
             foreach (var page in pages) page.Height = pageHeight;
 
             int footY = PageTop + pageHeight + 8;
@@ -217,67 +218,6 @@ namespace PCManager
             page.Controls.Add(adapters);
 
             y = 290;
-            AddSection("CARDS", Theme.Amber, y);
-            // Which cards show: the Mini row's, and the Full monitor's (each can be turned off).
-            var cardChecks = new List<CheckBox>();
-            AddLabel("Mini", ContentX + 4, y + 30, Theme.Muted);
-            for (int i = 0; i < settings.Cards.Count; i++)
-            {
-                var kind = settings.Cards[i].Kind;
-                var c = AddCheck(CardSetting.Title(kind), settings.Cards[i].Show, ContentX + 44 + i * 98, y + 28, null);
-                c.CheckedChanged += delegate
-                {
-                    if (loading) return;
-                    settings.Cards.First(x => x.Kind == kind).Show = c.Checked;
-                    app.EndLayout();
-                };
-                cardChecks.Add(c);
-            }
-            AddLabel("Full", ContentX + 4, y + 56, Theme.Muted);
-            string[] fullCards = { "System", "Weather", "Network", "Music", "Volume", "Downloads", "Calendar" };
-            string[] fullTitles = { "System", "Weather", "Network", "Music", "Volume", "Downloads", "Calendar" };
-            for (int i = 0; i < fullCards.Length; i++)
-            {
-                string card = fullCards[i];
-                var c = AddCheck(fullTitles[i], settings.FullShows(card), ContentX + 44 + i % 4 * 98, y + 54 + i / 4 * 24, null);
-                c.CheckedChanged += delegate
-                {
-                    if (loading) return;
-                    settings.SetFullShows(card, c.Checked);
-                    app.ApplySettings();
-                };
-                cardChecks.Add(c);
-            }
-            AddLabel("Full: Music shows only while something plays.\nMini: drag a card to move it, its edges to size it; right-click it for its colour.", ContentX + 4, y + 104, Theme.Muted);
-            AddLabel("Text size", ContentX + 4, y + 146, Theme.Muted);
-            var textSize = new ComboBox
-            {
-                DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat,
-                BackColor = Theme.Track, ForeColor = Theme.Text, Location = new Point(ContentX + 64, y + 142), Width = 100,
-            };
-            foreach (var n in Settings.TextSizeNames) textSize.Items.Add(n);
-            textSize.SelectedIndex = settings.TextSize;
-            textSize.SelectedIndexChanged += delegate { if (!loading) app.SetTextSize(textSize.SelectedIndex); };
-            page.Controls.Add(textSize);
-            var compact = AddCheck("Compact (just the reading)", settings.CompactCards, ContentX + 176, y + 145, null);
-            compact.CheckedChanged += delegate { if (!loading) app.SetCompact(compact.Checked); };
-            AddCheck("Music strip above the Mini cards (song, play, previous / next, library)", settings.MusicStrip, ContentX + 4, y + 172, v => settings.MusicStrip = v);
-            var resetCards = DarkButton("Reset card layout", new Point(ContentX + ContentW - 130, y + 198), new Size(130, 28));
-            resetCards.Click += delegate
-            {
-                settings.Cards = CardSetting.Defaults();
-                settings.RowHeight = Settings.DefaultRowHeight;
-                settings.FullHidden = "";
-                loading = true;
-                foreach (var cc in cardChecks) cc.Checked = true;
-                loading = false;
-                app.EndLayout();
-                app.ApplySettings();
-                ShowTab(0);
-            };
-            page.Controls.Add(resetCards);
-
-            y = 530;
             var reset = DarkButton("Move the widget back to the top right", new Point(ContentX + 4, y), new Size(236, 28));
             reset.Click += delegate { app.ResetPosition(); };
             page.Controls.Add(reset);
@@ -304,6 +244,83 @@ namespace PCManager
             }
             MarkLayout();
             pageHeight = Math.Max(pageHeight, y + 40);
+        }
+
+        // ---- Mini monitor: what shows on the card row (and the Full monitor) ----------------
+        void BuildMini(Panel page)
+        {
+            target = page;
+            int y = 10;
+            var cardChecks = new List<CheckBox>();
+            AddSection("MINI MONITOR: PICK WHAT YOU SEE", Theme.Amber, y);
+            AddLabel("Each tick is a card on the Mini row.", ContentX + 4, y + 26, Theme.Muted);
+            string[] about = { "CPU load graph", "Today's date and next event", "Weather now", "Download and upload speed", "Opens the PC tools panel", "Memory in use", "Free space on the fullest drive", "Charge, plugged in or not", "How long since the last restart", "Delay to the internet", "Your next timer" };
+            for (int i = 0; i < settings.Cards.Count; i++)
+            {
+                var kind = settings.Cards[i].Kind;
+                var c = AddCheck(CardSetting.Title(kind), settings.Cards[i].Show, ContentX + 4 + i % 3 * 146, y + 50 + i / 3 * 26, null);
+                c.CheckedChanged += delegate
+                {
+                    if (loading) return;
+                    settings.Cards.First(x => x.Kind == kind).Show = c.Checked;
+                    app.EndLayout();
+                };
+                c.Tag = kind;
+                cardChecks.Add(c);
+            }
+            int rows = (settings.Cards.Count + 2) / 3;
+            int by = y + 50 + rows * 26 + 2;
+            AddLabel("Drag a card on the widget to move it, its edges to size it; right-click it for its colour.", ContentX + 4, by, Theme.Muted);
+
+            y = by + 32;
+            AddSection("MINI ROW OPTIONS", Theme.Cyan, y);
+            var compact = AddCheck("Compact cards (just the reading)", settings.CompactCards, ContentX + 4, y + 28, null);
+            compact.CheckedChanged += delegate { if (!loading) app.SetCompact(compact.Checked); };
+            AddCheck("Music strip above the cards (song, play, previous / next, library)", settings.MusicStrip, ContentX + 4, y + 54, v => settings.MusicStrip = v);
+            AddCheck("Power button (sleep, restart, shut down)", settings.PowerButton, ContentX + 4, y + 80, v => settings.PowerButton = v);
+            AddLabel("Text size", ContentX + 4, y + 112, Theme.Muted);
+            var textSize = new ComboBox
+            {
+                DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat,
+                BackColor = Theme.Track, ForeColor = Theme.Text, Location = new Point(ContentX + 64, y + 108), Width = 100,
+            };
+            foreach (var n in Settings.TextSizeNames) textSize.Items.Add(n);
+            textSize.SelectedIndex = settings.TextSize;
+            textSize.SelectedIndexChanged += delegate { if (!loading) app.SetTextSize(textSize.SelectedIndex); };
+            page.Controls.Add(textSize);
+
+            y += 148;
+            AddSection("FULL MONITOR", Theme.Magenta, y);
+            string[] fullCards = { "System", "Weather", "Network", "Music", "Volume", "Downloads", "Calendar" };
+            for (int i = 0; i < fullCards.Length; i++)
+            {
+                string card = fullCards[i];
+                var c = AddCheck(card, settings.FullShows(card), ContentX + 4 + i % 4 * 110, y + 28 + i / 4 * 26, null);
+                c.CheckedChanged += delegate
+                {
+                    if (loading) return;
+                    settings.SetFullShows(card, c.Checked);
+                    app.ApplySettings();
+                };
+                cardChecks.Add(c);
+            }
+            AddLabel("Music shows only while something plays.", ContentX + 4, y + 84, Theme.Muted);
+            var resetCards = DarkButton("Reset card layout", new Point(ContentX + ContentW - 130, y + 80), new Size(130, 28));
+            resetCards.Click += delegate
+            {
+                settings.Cards = CardSetting.Defaults();
+                settings.RowHeight = Settings.DefaultRowHeight;
+                settings.FullHidden = "";
+                loading = true;
+                foreach (var cc in cardChecks)
+                    cc.Checked = cc.Tag is CardKind ? settings.Cards.First(x => x.Kind == (CardKind)cc.Tag).Show : true;
+                loading = false;
+                app.EndLayout();
+                app.ApplySettings();
+                ShowTab(1);
+            };
+            page.Controls.Add(resetCards);
+            pageHeight = Math.Max(pageHeight, y + 120);
         }
 
         List<Button> layoutSeg;

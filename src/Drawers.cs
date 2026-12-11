@@ -149,7 +149,7 @@ namespace PCManager
                             path.CloseFigure();
                             using (var b = Gfx.Vertical(r, Color.FromArgb(150, c), Color.FromArgb(30, c))) g.FillPath(b, path);
                         }
-                    using (var pen = new Pen(c, (fill ? 1.4f : 1.8f) * k) { LineJoin = LineJoin.Round }) g.DrawLines(pen, pts);
+                    using (var pen = new Pen(c, 2.6f * k) { LineJoin = LineJoin.Round }) g.DrawLines(pen, pts);
                 }
                 run.Clear();
             }

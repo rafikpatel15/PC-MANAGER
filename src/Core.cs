@@ -20,9 +20,9 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyDescription("PC Manager")]
 [assembly: System.Reflection.AssemblyCompany("INNOVATION HUB")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (c) 2026 Rafik Patel. MIT License.")]
-[assembly: System.Reflection.AssemblyVersion("1.5.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.5.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.5.0")] // shown by the installer and About
+[assembly: System.Reflection.AssemblyVersion("1.5.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.5.1.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.5.1")] // shown by the installer and About
 
 namespace PCManager
 {
@@ -186,7 +186,7 @@ namespace PCManager
         }
     }
 
-    enum CardKind { Cpu, Date, Weather, Net }
+    enum CardKind { Cpu, Date, Weather, Net, Tools, Memory, Disk, Battery, Uptime, Ping, Timer }
 
     // A time the internet stopped answering: from the first unanswered ping to the next answer.
     class Outage
@@ -213,16 +213,33 @@ namespace PCManager
             return s != null && s.Length == 6 && int.TryParse(s, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out n) ? Color.FromArgb(255, Color.FromArgb(n)) : Color.Empty;
         }
 
-        public static float DefaultWidth(CardKind k) { return k == CardKind.Cpu ? 76 : k == CardKind.Date ? 66 : k == CardKind.Weather ? 100 : 84; }
-        public static float MinWidth(CardKind k) { return k == CardKind.Cpu ? 56 : k == CardKind.Date ? 52 : k == CardKind.Weather ? 84 : 72; }
+        public static float DefaultWidth(CardKind k) { return k == CardKind.Cpu ? 76 : k == CardKind.Date ? 66 : k == CardKind.Weather ? 100 : k == CardKind.Net ? 84 : 78; }
+        public static float MinWidth(CardKind k) { return k == CardKind.Cpu ? 56 : k == CardKind.Date ? 52 : k == CardKind.Weather ? 84 : k == CardKind.Net ? 72 : 60; }
         public const float MaxWidth = 240;
 
-        public static string Title(CardKind k) { return k == CardKind.Cpu ? "CPU" : k == CardKind.Date ? "Date" : k == CardKind.Weather ? "Weather" : "Network"; }
+        public static string Title(CardKind k)
+        {
+            switch (k)
+            {
+                case CardKind.Cpu: return "CPU";
+                case CardKind.Date: return "Date";
+                case CardKind.Weather: return "Weather";
+                case CardKind.Net: return "Network";
+                case CardKind.Tools: return "PC tools";
+                case CardKind.Memory: return "Memory";
+                case CardKind.Disk: return "Disk space";
+                case CardKind.Battery: return "Battery";
+                case CardKind.Uptime: return "Up time";
+                case CardKind.Ping: return "Ping";
+                default: return "Timer";
+            }
+        }
 
         public static List<CardSetting> Defaults()
         {
-            return new[] { CardKind.Cpu, CardKind.Date, CardKind.Weather, CardKind.Net }
-                .Select(k => new CardSetting { Kind = k, Width = DefaultWidth(k) }).ToList();
+            // The four monitor cards and PC tools show at first; the others are one tick away in Settings > Mini.
+            return Enum.GetValues(typeof(CardKind)).Cast<CardKind>()
+                .Select(k => new CardSetting { Kind = k, Width = DefaultWidth(k), Show = k <= CardKind.Net || k == CardKind.Tools }).ToList();
         }
     }
 

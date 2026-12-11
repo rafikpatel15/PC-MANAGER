@@ -35,7 +35,7 @@ function Compile($name, $sources, $extra) {
 }
 
 Compile 'PCManager.exe' @(Get-ChildItem "$root\src" -Filter *.cs -Recurse | ForEach-Object { $_.FullName }) `
-    @('/target:winexe', "/win32manifest:$root\app.manifest", "/win32icon:$root\icon.ico")
+    @('/target:winexe', "/win32manifest:$root\app.manifest", "/win32icon:$root\icon.ico", "/resource:$root\data\oui.gz,PCManager.oui.gz")
 if (Test-Path "$root\host\Program.cs") {
     Compile 'PCManagerHost.exe' @("$root\host\Program.cs", "$root\src\Engine\Paths.cs") @('/target:exe')
 }

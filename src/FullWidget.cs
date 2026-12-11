@@ -348,7 +348,6 @@ namespace PCManager
         {
             if (IsDisposed) return;
             DoLayout();
-            StartFrame();
             WholeFrames++;
             float k = K;
             if (fonts == null || Math.Abs(fonts.K - k) > 0.0001f)
@@ -375,16 +374,6 @@ namespace PCManager
                 DrawMeterLive(g, k);
                 DrawSpectrum(g, k);
             }
-            // Kept without the glint, so the glint's own frames only redraw the strip it crosses;
-            // then the glint and the gems' flare over it.
-            KeepClean(surface);
-            using (var g = Graphics.FromImage(surface))
-            {
-                Gfx.Prepare(g);
-                DrawShimmer(g, k);
-                DrawFlares(g, k);
-            }
-            shimmerDirty = ShimmerArea(k);
             if (resized && Visible)
             {
                 // Grown (a drive added, a longer month): kept on screen.
@@ -394,7 +383,6 @@ namespace PCManager
             }
             else if (resized) Push(size, Location);
             else Push(size);
-            ScheduleFrames();
         }
 
         void Draw(Graphics g, float k)
@@ -478,7 +466,7 @@ namespace PCManager
         // A section's coloured glass panel: its hue at the top left running into its partner hue at
         // the bottom right, light enough for dark text, with a gloss over its top half, a soft shadow
         // under it and a bevel. Lit (under the mouse or its pop-out open), a glow of its colour round
-        // it (fading in and out) and a white rim.
+        // it and a white rim.
         readonly float[] glowLevel = new float[7];
         float PanelPad { get { return 2 + 6 * K; } } // the room kept round a panel for its glow and shadow
 
@@ -543,175 +531,7 @@ namespace PCManager
                 g.DrawLine(pen, r.X + radius, r.Bottom + 1, r.Right - radius, r.Bottom + 1);
         }
 
-        // ---- motion: values glide, a glint now and then, glows fade ------------------------------
-        // Each whole redraw moves every gliding value part of the way to where it's headed; while
-        // any is still on its way (or the glint is crossing), a timer redraws ~30 times a second,
-        // and stops as soon as all is still, so a quiet face costs nothing.
-        sealed class Glide { public double V; public int Frame; }
-        readonly Dictionary<string, Glide> glides = new Dictionary<string, Glide>();
-        static readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
-        double lastFrameAt = -1, frameDt;
-        int frame;
-        bool gliding;
-        System.Windows.Forms.Timer animTimer;
-
-        // The value to show for key this frame: target, reached smoothly (within eps it snaps). A
-        // change smaller than jump isn't worth the motion (nor the redraws): it lands at once.
-        double G(string key, double target, double eps, double jump = 0)
-        {
-            Glide gl;
-            if (!glides.TryGetValue(key, out gl)) { glides[key] = new Glide { V = target, Frame = frame }; return target; }
-            if (gl.Frame == frame) { if (gl.V != target) gliding = true; return gl.V; }
-            gl.Frame = frame;
-            if (frameDt <= 0 || double.IsNaN(target) || double.IsNaN(gl.V) || previewTime >= 0 || Math.Abs(target - gl.V) < jump) gl.V = target;
-            else
-            {
-                gl.V += (target - gl.V) * (1 - Math.Exp(-13 * frameDt));
-                if (Math.Abs(target - gl.V) <= eps) gl.V = target; else gliding = true;
-            }
-            return gl.V;
-        }
-
-        // The glint: every ShimmerEvery seconds a soft band of light crosses each panel in turn,
-        // top to bottom, and the separators' gems flare as it passes. Its frames redraw only the
-        // strip it crosses (from a copy of the face kept without it); it leaves out the weather card
-        // and the live meter and spectrum, which redraw on their own.
-        const double ShimmerEvery = 10, ShimmerSweep = 0.85, ShimmerStagger = 0.12;
-        double shimmerAt = -100, nextShimmer = 4;
-        Bitmap clean;
-        Rectangle shimmerDirty;
-
-        double ShimmerPhase
-        {
-            get
-            {
-                var force = Environment.GetEnvironmentVariable("PCM_SHIMMER");
-                double p;
-                if (force != null && double.TryParse(force, NumberStyles.Float, CultureInfo.InvariantCulture, out p)) return p;
-                return previewTime >= 0 ? double.MaxValue : clock.Elapsed.TotalSeconds - shimmerAt;
-            }
-        }
-        double ShimmerLength { get { return ShimmerSweep + ShimmerStagger * Math.Max(0, items.Count - 1) + 0.4; } }
-
-        void StartFrame()
-        {
-            double now = clock.Elapsed.TotalSeconds;
-            frameDt = lastFrameAt < 0 ? 0 : Math.Min(0.04, now - lastFrameAt);
-            lastFrameAt = now;
-            frame++;
-            gliding = false;
-            if (now >= nextShimmer && Visible && previewTime < 0) { shimmerAt = now; nextShimmer = now + ShimmerEvery; }
-        }
-
-        bool Shimmering { get { return ShimmerPhase < ShimmerLength || !shimmerDirty.IsEmpty; } }
-
-        void ScheduleFrames()
-        {
-            bool want = (gliding || Shimmering) && Visible && !IsDisposed;
-            if (want)
-            {
-                if (animTimer == null)
-                {
-                    animTimer = new System.Windows.Forms.Timer { Interval = 40 };
-                    animTimer.Tick += delegate
-                    {
-                        if (IsDisposed || !Visible) { animTimer.Stop(); return; }
-                        if (resizing) return;
-                        if (gliding) Render(); else RenderShimmer();
-                    };
-                }
-                if (!animTimer.Enabled) animTimer.Start();
-            }
-            else if (animTimer != null && animTimer.Enabled) animTimer.Stop();
-        }
-
-        void KeepClean(Bitmap surface)
-        {
-            if (clean == null || clean.Size != surface.Size)
-            {
-                if (clean != null) clean.Dispose();
-                clean = new Bitmap(surface.Width, surface.Height, PixelFormat.Format32bppPArgb);
-            }
-            using (var g = Graphics.FromImage(clean))
-            {
-                CopyMode(g);
-                g.DrawImage(surface, 0, 0);
-            }
-        }
-
-        // A glint frame: the strip it crossed last frame and crosses now put back from the clean
-        // copy, the glint drawn over it, and only that strip handed to Windows.
-        void RenderShimmer()
-        {
-            float k = K;
-            if (clean == null || clean.Size != pixelSize || Math.Abs(k - underK) > 0.0001f) { Render(); return; }
-            var now = ShimmerArea(k);
-            var dirty = Union(now, shimmerDirty);
-            shimmerDirty = now;
-            dirty.Intersect(new Rectangle(Point.Empty, pixelSize));
-            if (!dirty.IsEmpty)
-            {
-                var surface = Surface(pixelSize);
-                using (var g = Graphics.FromImage(surface))
-                {
-                    g.SetClip(dirty);
-                    ExcludeLive(g);
-                    CopyMode(g);
-                    g.DrawImage(clean, dirty, dirty, GraphicsUnit.Pixel);
-                    g.CompositingMode = CompositingMode.SourceOver;
-                    Gfx.Prepare(g);
-                    DrawShimmer(g, k);
-                    DrawFlares(g, k);
-                }
-                PushArea(pixelSize, dirty);
-            }
-            ScheduleFrames();
-        }
-
-        static Rectangle Union(Rectangle a, Rectangle b)
-        {
-            if (a.IsEmpty) return b;
-            if (b.IsEmpty) return a;
-            return Rectangle.Union(a, b);
-        }
-
-        // Keeps the glint off what redraws on its own (the sky, the meter, the spectrum).
-        void ExcludeLive(Graphics g)
-        {
-            if (liveSky && !skyArea.IsEmpty) g.SetClip(skyArea, CombineMode.Exclude);
-            if (!meterArea.IsEmpty) g.SetClip(meterArea, CombineMode.Exclude);
-            if (!specArea.IsEmpty && !Box(Sec.Music).IsEmpty) g.SetClip(specArea, CombineMode.Exclude);
-        }
-
-        // The pixels the glint and the flaring gems cover at this moment (empty: none).
-        Rectangle ShimmerArea(float k)
-        {
-            var area = Rectangle.Empty;
-            double phase = ShimmerPhase;
-            if (phase < 0 || phase >= ShimmerLength) return area;
-            for (int i = 0; i < items.Count; i++)
-            {
-                if (items[i].Kind == Sec.Weather) continue;
-                double t = (phase - i * ShimmerStagger) / ShimmerSweep;
-                if (t > 0 && t < 1) area = Union(area, Rectangle.Inflate(Rectangle.Round(S(PanelOf(items[i].Box), k)), 1, 1));
-            }
-            for (int i = 1; i < items.Count; i++)
-            {
-                if (Flare(i) <= 0) continue;
-                float y = SeparatorY(i, k), cx = W / 2 * k, r = 14 * k;
-                area = Union(area, Rectangle.FromLTRB((int)Math.Floor(cx - r), (int)Math.Floor(y - r), (int)Math.Ceiling(cx + r), (int)Math.Ceiling(y + r)));
-            }
-            return area;
-        }
-
-        // How brightly separator i's gem flares (0..1): as the glint goes from the card above it to
-        // the card below.
-        float Flare(int i)
-        {
-            double at = (i - 0.5) * ShimmerStagger + ShimmerSweep * 0.5, d = Math.Abs(ShimmerPhase - at);
-            return d >= 0.35 ? 0 : (float)(1 - d / 0.35);
-        }
-
+        // ---- separators ---------------------------------------------------------------------
         float SeparatorY(int i, float k)
         {
             var above = PanelOf(items[i - 1].Box);
@@ -739,71 +559,27 @@ namespace PCManager
                     g.FillRectangle(b, x1, y - 1.2f * k, x2 - x1, 2.4f * k);
                 using (var b = Gfx.Horizontal(span, Gfx.A(0, hi), Gfx.A(230, hi), Color.FromArgb(255, 255, 255, 255), Gfx.A(230, hi), Gfx.A(0, hi)))
                     g.FillRectangle(b, x1, y - 0.6f * Math.Max(1, k), x2 - x1, 1.2f * Math.Max(1, k));
-                Gem(g, k, cx, y, c, 0);
+                Gem(g, k, cx, y, c);
             }
         }
 
-        // The gem: a soft halo and a small diamond, white at its heart; flaring, bigger and brighter.
-        static void Gem(Graphics g, float k, float cx, float y, Color c, float flare)
+        // The gem: a soft halo and a small diamond, white at its heart.
+        static void Gem(Graphics g, float k, float cx, float y, Color c)
         {
             var hi = Gfx.Lighten(c, 0.6f);
-            float gr = (8 + 5 * flare) * k;
+            float gr = 8 * k;
             using (var halo = new GraphicsPath())
             {
                 halo.AddEllipse(cx - gr, y - gr, 2 * gr, 2 * gr);
-                using (var pb = new PathGradientBrush(halo) { CenterColor = Gfx.A((int)(flare > 0 ? 200 * flare : 170), flare > 0 ? Color.White : hi), SurroundColors = new[] { Gfx.A(0, c) } })
+                using (var pb = new PathGradientBrush(halo) { CenterColor = Gfx.A(170, hi), SurroundColors = new[] { Gfx.A(0, c) } })
                     g.FillPath(pb, halo);
             }
-            float d = (3.6f + 1.2f * flare) * k;
+            float d = 3.6f * k;
             var gem = new[] { new PointF(cx, y - d), new PointF(cx + d, y), new PointF(cx, y + d), new PointF(cx - d, y) };
-            using (var gb = new LinearGradientBrush(new RectangleF(cx - d, y - d, 2 * d, 2 * d), Color.White, Gfx.Lighten(c, 0.2f + 0.5f * flare), LinearGradientMode.ForwardDiagonal))
+            using (var gb = new LinearGradientBrush(new RectangleF(cx - d, y - d, 2 * d, 2 * d), Color.White, Gfx.Lighten(c, 0.2f), LinearGradientMode.ForwardDiagonal))
                 g.FillPolygon(gb, gem);
             using (var pen = new Pen(Gfx.A(170, V3Glass.Darken(c, 0.35f)), Math.Max(0.8f, 0.7f * k))) g.DrawPolygon(pen, gem);
             using (var b = new SolidBrush(Color.White)) g.FillEllipse(b, cx - 0.8f * k, y - 0.8f * k, 1.6f * k, 1.6f * k);
-        }
-
-        // The gems the glint is passing, flaring (over the face kept without them).
-        void DrawFlares(Graphics g, float k)
-        {
-            for (int i = 1; i < items.Count; i++)
-            {
-                float flare = Flare(i);
-                if (flare > 0) Gem(g, k, W / 2 * k, SeparatorY(i, k), SeparatorColor(i), flare);
-            }
-        }
-
-        // The glint over the cards: a soft slanted band of light crossing each in turn.
-        void DrawShimmer(Graphics g, float k)
-        {
-            double phase = ShimmerPhase;
-            if (phase < 0 || phase >= ShimmerLength) return;
-            for (int i = 0; i < items.Count; i++)
-            {
-                if (items[i].Kind == Sec.Weather) continue; // the sky has its own motion
-                double t = (phase - i * ShimmerStagger) / ShimmerSweep;
-                if (t <= 0 || t >= 1) continue;
-                t = t * t * (3 - 2 * t); // eased
-                var p = S(PanelOf(items[i].Box), k);
-                float hx = 20 * k, lean = 0.5f;
-                float c = (float)(p.X - hx - p.Height * lean + t * (p.Width + 2 * hx + p.Height * lean));
-                var state = g.Save();
-                using (var path = Gfx.Rounded(p, 6 * k)) g.SetClip(path, CombineMode.Intersect);
-                ExcludeLive(g);
-                // The band leans right going down; its light falls off across it.
-                var u = new PointF(1 / 1.118f, -lean / 1.118f);
-                float hw = hx / 1.118f;
-                var mid = new PointF(c, p.Y);
-                using (var b = new LinearGradientBrush(new PointF(mid.X - u.X * hw, mid.Y - u.Y * hw), new PointF(mid.X + u.X * hw, mid.Y + u.Y * hw), Color.Transparent, Color.Transparent))
-                {
-                    b.InterpolationColors = new ColorBlend
-                    {
-                        Colors = new[] { Color.FromArgb(0, 255, 255, 255), Color.FromArgb(100, 255, 255, 255), Color.FromArgb(0, 255, 255, 255) },
-                        Positions = new[] { 0f, 0.5f, 1f },
-                    };
-                    g.FillPolygon(b, new[] { new PointF(c - hx, p.Y), new PointF(c + hx, p.Y), new PointF(c + hx + p.Height * lean, p.Bottom), new PointF(c - hx + p.Height * lean, p.Bottom) });
-                }
-                g.Restore(state);
-            }
         }
 
         void DrawSection(Graphics g, float k, Item it)
@@ -811,7 +587,7 @@ namespace PCManager
             var box = S(it.Box, k);
             var panel = S(PanelOf(it.Box), k);
             bool lit = Lit(it.Kind);
-            float glow = (float)G("glow" + (int)it.Kind, lit ? 1 : 0, 0.02);
+            float glow = lit ? 1 : 0;
             glowLevel[(int)it.Kind] = glow;
             string gk = "|g" + Math.Round(glow * 24);
             var d = app.Data;
@@ -823,13 +599,7 @@ namespace PCManager
                 case Sec.System:
                     {
                         // The panel and the dials change rarely (kept); the CPU graph moves each second.
-                        var dials = Dials().Select(x =>
-                        {
-                            double share = G("bar" + x.Label, x.Share, 0.002, 0.03);
-                            if (share != x.Share && x.Value != "\u2026") x.Value = Fmt.Percent(share);
-                            x.Share = share;
-                            return x;
-                        }).ToList();
+                        var dials = Dials();
                         string key = lit + "|" + string.Join(";", dials.Select(x => x.Label + x.Value + x.Sub + Math.Round(x.Share * 200) + (float.IsNaN(x.Activity) ? "" : "a" + Math.Round(x.Activity / 4))));
                         Cached(g, "system", panel, PanelPad, key + gk, cg =>
                         {
@@ -1064,7 +834,7 @@ namespace PCManager
             const float LabelPx = 11.5f, ValuePx = 22f;
             GlowCached(g, k, "CPU", r.X + pad, r.Y + 13 * k, LabelPx * k, Cyan);
             float valueX = r.X + pad + Gfx.Measure(g, "CPU", fonts.Bold) + 5 * k;
-            GlowCached(g, k, d.Ready ? G("cpu", d.CpuNow, 0.5, 4).ToString("0") + "%" : "…", valueX, r.Y + 1 * k, ValuePx * k, Cyan);
+            GlowCached(g, k, d.Ready ? d.CpuNow.ToString("0") + "%" : "…", valueX, r.Y + 1 * k, ValuePx * k, Cyan);
             Overlay(g, "Up " + (d.Ready ? Fmt.Uptime(d.Uptime) : "…"), fonts.Uptime, UptimeColor, r.Right - pad, r.Bottom - 11.5f * 1.39f * k, true, Halo, k);
             // The clock speed now, bottom left (the System pop-out's "at 3.42 GHz").
             if (d.Ready && d.Ghz > 0)
@@ -1200,9 +970,8 @@ namespace PCManager
             IconButton(g, k, reset, "\uE72C", C(185, 205, 230), rHot, rHot && pressing && downPart == PNetReset);
         }
 
-        // The speeds shown, gliding to each new reading.
-        double NetDown { get { double v = app.Data.Net.Down; return G("down", v, Math.Max(60, Math.Abs(v) * 0.015), Math.Max(16384, Math.Abs(v) * 0.35)); } }
-        double NetUp { get { double v = app.Data.Net.Up; return G("up", v, Math.Max(60, Math.Abs(v) * 0.015), Math.Max(16384, Math.Abs(v) * 0.35)); } }
+        double NetDown { get { return app.Data.Net.Down; } }
+        double NetUp { get { return app.Data.Net.Up; } }
 
         // "Today      ↓ 1.2 GB     ↑ 80 MB": the label, then the two amounts in fixed columns.
         void DataRow(Graphics g, float k, string label, long down, long up, float left, float right, float y)
@@ -1445,12 +1214,8 @@ namespace PCManager
             }
         }
 
-        // How far a download is, gliding as it moves.
-        double DlShare(DownloadItem it)
-        {
-            double part = it.Size > 0 ? Math.Min(1, it.Done / (double)it.Size) : 0;
-            return G("dl" + it.FileName, part, 0.002, 0.01);
-        }
+        // How far a download is (0..1).
+        static double DlShare(DownloadItem it) { return it.Size > 0 ? Math.Min(1, it.Done / (double)it.Size) : 0; }
 
         // ---- calendar: v3's macOS Big Sur month card ----------------------------------------
         // The month's name in red, single-letter weekdays, weekends in grey, today in a red disc and
@@ -2059,8 +1824,6 @@ namespace PCManager
             {
                 if (fonts != null) fonts.Dispose();
                 foreach (var b in new[] { frameCache, meterUnder, specUnder, skyUnder, skyText }) if (b != null) b.Dispose();
-                if (animTimer != null) animTimer.Dispose();
-                if (clean != null) clean.Dispose();
                 foreach (var p in parts.Values) if (p.Bmp != null) p.Bmp.Dispose();
                 FreeGlows();
                 meter.Dispose();

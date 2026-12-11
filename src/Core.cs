@@ -250,7 +250,7 @@ namespace PCManager
         public float RowHeight = DefaultRowHeight;
 
         public const int MaxButtons = 6;
-        public const float MinSize = 0.6f, MaxSize = 2.2f;
+        public const float MinSize = 0.35f, MaxSize = 2.2f;
         public static readonly float[] SizeSteps = { 0.8f, 1f, 1.25f, 1.5f };
         public static readonly string[] SizeNames = { "Small", "Normal", "Large", "Extra large" };
 

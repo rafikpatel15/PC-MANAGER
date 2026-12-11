@@ -2098,6 +2098,7 @@ namespace PCManager
                 var cpu0 = proc.TotalProcessorTime;
                 var t0 = clock2.Elapsed;
                 meterFrames = skyFrames = 0;
+                int whole0 = FullWidget.WholeFrames;
                 var wait = new System.Windows.Forms.Timer { Interval = seconds * 1000 };
                 wait.Tick += delegate
                 {
@@ -2108,7 +2109,8 @@ namespace PCManager
                     report.AppendLine(label + ": " + (100 * cpu / wall).ToString("0.00", CultureInfo.InvariantCulture) + "% of one core over " +
                                       (wall / 1000).ToString("0.0", CultureInfo.InvariantCulture) + " s, meter ticks " + meterFrames +
                                       " (" + (meterFrames * 1000 / wall).ToString("0.0", CultureInfo.InvariantCulture) + "/s), sky frames " + skyFrames +
-                                      " (" + (skyFrames * 1000 / wall).ToString("0.0", CultureInfo.InvariantCulture) + "/s)");
+                                      " (" + (skyFrames * 1000 / wall).ToString("0.0", CultureInfo.InvariantCulture) + "/s), whole frames " +
+                                      ((FullWidget.WholeFrames - whole0) * 1000 / wall).ToString("0.0", CultureInfo.InvariantCulture) + "/s");
                     next();
                 };
                 wait.Start();

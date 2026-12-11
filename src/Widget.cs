@@ -718,9 +718,9 @@ namespace PCManager
 
         // Wide enough for the cards, and for the track and the buttons.
         float HeaderNeed { get { return 2 * X0 + 190 + ButtonCount * (ButtonD + ButtonGap); } }
-        // The row as if every card were on: turning a card off keeps the widget this wide, and the
+        // The row of the shown cards: the widget is only as wide as they need (hidden cards add nothing), and the
         // cards still on share out the room it leaves.
-        float FullRowW { get { var c = app.Settings.Cards; return c.Sum(x => WidthOf(x)) + Gap * Math.Max(0, c.Count - 1); } }
+        float FullRowW { get { var c = Cards; return c.Sum(x => WidthOf(x)) + Gap * Math.Max(0, c.Count - 1); } }
         // How much wider than its own width each shown card is drawn, to fill the row.
         float Stretch { get { int n = Cards.Count; return n == 0 ? 0 : Math.Max(0, (X1 - X0 - RowW) / n); } }
         public float BaseW { get { return Math.Max(Math.Max(HeaderNeed, 2 * X0 + FullRowW), 220); } }

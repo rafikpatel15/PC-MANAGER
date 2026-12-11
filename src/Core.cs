@@ -20,9 +20,9 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyDescription("PC Manager")]
 [assembly: System.Reflection.AssemblyCompany("INNOVATION HUB")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (c) 2026 Rafik Patel. MIT License.")]
-[assembly: System.Reflection.AssemblyVersion("1.6.1.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.6.1.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.6.1")] // shown by the installer and About
+[assembly: System.Reflection.AssemblyVersion("2.0.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("2.0.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("2.0.0")] // shown by the installer and About
 
 namespace PCManager
 {
@@ -316,7 +316,6 @@ namespace PCManager
         public static readonly string[] TextSizeNames = { "Small", "Normal", "Large", "Extra large" };
         public float TextScale { get { return TextSize == 0 ? 0.88f : TextSize == 2 ? 1.14f : TextSize == 3 ? 1.28f : 1f; } }
         // One-click cleanup: what it cleans.
-        public bool CleanTemp = true, CleanRecycle = true, CleanBrowsers = true, CleanWindows;
         // Today: screen time per app and the daily report.
         public bool ScreenTime = true, DailyReport = true;
         // The player: the tone (Tone.Save), shuffle, and repeat (0 off, 1 all, 2 one). It has no
@@ -537,10 +536,6 @@ namespace PCManager
                         case "CalendarFull": if (bool.TryParse(v, out b)) s.CalendarFull = b; break;
                         case "TextSize": if (int.TryParse(v, out n)) s.TextSize = Math.Max(0, Math.Min(3, n)); break;
                         case "CompactCards": if (bool.TryParse(v, out b)) s.CompactCards = b; break;
-                        case "CleanTemp": if (bool.TryParse(v, out b)) s.CleanTemp = b; break;
-                        case "CleanRecycle": if (bool.TryParse(v, out b)) s.CleanRecycle = b; break;
-                        case "CleanBrowsers": if (bool.TryParse(v, out b)) s.CleanBrowsers = b; break;
-                        case "CleanWindows": if (bool.TryParse(v, out b)) s.CleanWindows = b; break;
                         case "ScreenTime": if (bool.TryParse(v, out b)) s.ScreenTime = b; break;
                         case "DailyReport": if (bool.TryParse(v, out b)) s.DailyReport = b; break;
                         // An unknown value (a newer or hand-edited file) keeps Mini.
@@ -632,10 +627,6 @@ namespace PCManager
             lines.Add("CalendarFull=" + CalendarFull);
             lines.Add("TextSize=" + TextSize);
             lines.Add("CompactCards=" + CompactCards);
-            lines.Add("CleanTemp=" + CleanTemp);
-            lines.Add("CleanRecycle=" + CleanRecycle);
-            lines.Add("CleanBrowsers=" + CleanBrowsers);
-            lines.Add("CleanWindows=" + CleanWindows);
             lines.Add("ScreenTime=" + ScreenTime);
             lines.Add("DailyReport=" + DailyReport);
             lines.Add("Layout=" + Layout);
@@ -814,10 +805,6 @@ namespace PCManager
                 Application.Run(new MonitorApp(false, snap));
                 return;
             }
-
-            // "PCManager.exe --clean-windows=<file>": the cleanup's admin part (started by the app).
-            string clean = args.Where(a => a.StartsWith("--clean-windows=", StringComparison.OrdinalIgnoreCase)).Select(a => a.Substring(16).Trim('"')).FirstOrDefault();
-            if (clean != null) { Cleaner.RunElevated(clean); return; }
 
             string test = args.Where(a => a.StartsWith("--audiotest=", StringComparison.OrdinalIgnoreCase)).Select(a => a.Substring(12).Trim('"')).FirstOrDefault();
             if (test != null) { AudioTest.Run(test); return; }

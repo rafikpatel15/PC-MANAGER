@@ -716,20 +716,11 @@ namespace PCManager
             AddLabel(unit, ContentX + 360, y + 3, Theme.Muted);
         }
 
-        // ---- Tools: cleanup, and Today --------------------------------------
+        // ---- Tools: Today ----------------------------------------------------
         void BuildTools(Panel page)
         {
             target = page;
             int y = 10;
-            AddSection("ONE-CLICK CLEANUP", Theme.Green, y);
-            AddLabel("The cleanup button measures these first and shows how much each frees;\nnothing is deleted until you click Clean. Files in use are skipped.", ContentX + 4, y + 26, Theme.Muted);
-            AddCheck("Your temp folder", settings.CleanTemp, ContentX + 4, y + 64, v => settings.CleanTemp = v);
-            AddCheck("Recycle Bin (emptied for good)", settings.CleanRecycle, ContentX + 200, y + 64, v => settings.CleanRecycle = v);
-            AddCheck("Browser caches (Chrome, Edge, Firefox, Brave, Opera)", settings.CleanBrowsers, ContentX + 4, y + 88, v => settings.CleanBrowsers = v);
-            AddLabel("Only the cache: logins, history and cookies stay; an open browser is skipped.", ContentX + 22, y + 109, Theme.Muted);
-            AddCheck("Windows temp and update leftovers (asks for admin each time)", settings.CleanWindows, ContentX + 4, y + 132, v => settings.CleanWindows = v);
-
-            y = 180;
             AddSection("TODAY", Theme.Amber, y);
             AddCheck("Screen time: which apps you use, and for how long", settings.ScreenTime, ContentX + 4, y + 28, v => settings.ScreenTime = v);
             AddLabel("Counted only while you use the PC (not idle for 2 minutes, not locked).", ContentX + 22, y + 49, Theme.Muted);

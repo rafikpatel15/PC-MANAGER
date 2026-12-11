@@ -452,11 +452,17 @@ namespace PCManager
     class CalendarDrawer : Drawer
     {
         const float MX = 18, MW = 294, PaperTop = 48, GridTop = 84, CellH = 36;
-        const float W = MX + MW + 18, H = GridTop + 6 * CellH + 84;
+        const float W = MX + MW + 18, H = GridTop + 6 * CellH + 6 + 71 + 20 + 24 + 16;
         DateTime month = First(DateTime.Today), selected = DateTime.Today;
 
         // Parts: 0..41 the day cells, then these.
-        const int PrevPart = 100, NextPart = 101, TodayPart = 102, AddPart = 103;
+        const int PrevPart = 100, NextPart = 101, TodayPart = 102, AddPart = 103, TimerPart = 110; // TimerPart + 0..5
+
+        // The timers row under the next reminder: quick timers, Pomodoro, and the Timers window.
+        static readonly string[] TimerNames = { "5m", "10m", "25m", "45m", "Pomodoro", "All…" };
+        static readonly int[] TimerMinutes = { 5, 10, 25, 45 };
+        static readonly float[] TimerWidths = { 38, 38, 38, 38, 68, 44 };
+        static readonly Color TimerGold = Color.FromArgb(240, 184, 60);
 
         static readonly Color Coral = MainWidget.DateColor, Pink = MainWidget.EdgeC, Violet = MainWidget.EdgeB;
         // The month is on a faint glass card: light dates, Sundays red, Saturdays blue. Past days
@@ -491,6 +497,13 @@ namespace PCManager
         static readonly RectangleF Paper = new RectangleF(MX - 8, PaperTop, MW + 16, GridTop + 6 * CellH + 6 - PaperTop);
         static readonly RectangleF TodayRect = new RectangleF(MX, Paper.Bottom + 12, 64, 24);
         static readonly RectangleF AddRect = new RectangleF(MX + 72, Paper.Bottom + 12, 70, 24);
+        static readonly float TimerTop = Paper.Bottom + 71;
+        static RectangleF TimerRect(int i)
+        {
+            float x = MX;
+            for (int j = 0; j < i; j++) x += TimerWidths[j] + 5;
+            return new RectangleF(x, TimerTop + 20, TimerWidths[i], 24);
+        }
 
         protected override int PartAt(PointF u)
         {
@@ -498,6 +511,7 @@ namespace PCManager
             if (NextRect.Contains(u)) return NextPart;
             if (TodayRect.Contains(u)) return TodayPart;
             if (AddRect.Contains(u)) return AddPart;
+            for (int i = 0; i < TimerNames.Length; i++) if (TimerRect(i).Contains(u)) return TimerPart + i;
             for (int i = 0; i < 42; i++) if (Cell(i).Contains(u)) return i;
             return -1;
         }
@@ -507,6 +521,13 @@ namespace PCManager
             if (part == PrevPart || part == NextPart) month = month.AddMonths(part == PrevPart ? -1 : 1);
             else if (part == TodayPart) ShowDay(DateTime.Today);
             else if (part == AddPart) { app.OpenCalendar(selected, null, true); return; }
+            else if (part >= TimerPart && part < TimerPart + TimerNames.Length)
+            {
+                int i = part - TimerPart;
+                if (i < TimerMinutes.Length) TimerService.AddMinutes(TimerMinutes[i] + " minute timer", TimerMinutes[i]);
+                else if (TimerNames[i] == "Pomodoro") TimerService.StartPomodoro();
+                else { app.CloseDrawers(); TimersWindow.ShowWindow(); return; }
+            }
             else if (part >= 0 && part < 42)
             {
                 selected = GridStart.AddDays(part);
@@ -615,6 +636,14 @@ namespace PCManager
                 float lw = Gfx.Text(g, "Next  ", f.SmallBold, CalendarStore.ColorOf(next), nx, ny);
                 Gfx.TextFit(g, when + " · " + OneLine(next.Text), f.Small, Gfx.InkSoft, nx + lw, ny, room - lw);
             }
+
+            // Timers: how many are running, then a pill for each quick timer.
+            float tx2 = MX * k, ty2 = TimerTop * k;
+            float tl = Gfx.Text(g, "Timers  ", f.SmallBold, TimerGold, tx2, ty2);
+            int running = TimerService.Items.Count;
+            Gfx.Text(g, running == 0 ? "none running" : running + " running", f.Small, Gfx.InkSoft, tx2 + tl, ty2);
+            for (int i = 0; i < TimerNames.Length; i++)
+                Pill(g, k, TimerRect(i), TimerNames[i], i == 4 ? Red : TimerGold, hotPart == TimerPart + i, false);
         }
 
         static string OneLine(string s) { return s.Replace("\r\n", " / ").Replace("\n", " / ").Trim(); }
@@ -1015,8 +1044,12 @@ namespace PCManager
     // over when clicked and back when clicked again. It's redrawn once a second while open.
     class NetworkDrawer : Drawer
     {
-        const float W = 300, Pad = 14, Gap = 8, Row1 = 44, SpeedH = 78, IpH = 72, UsedH = 124;
-        const int ResetPart = 1, AddrPart = 2, UsedPart = 3, LinkPart = 4;
+        const float W = 300, Pad = 14, Gap = 8, Row1 = 44, SpeedH = 78, IpH = 72, UsedH = 124, ToolH = 40;
+        const int ResetPart = 1, AddrPart = 2, UsedPart = 3, LinkPart = 4, ToolPart = 10; // ToolPart + 0..3
+
+        // The network tools, a row of buttons under Data used; each opens its page of the Network tools window.
+        static readonly string[] ToolNames = { "Ping", "Devices", "Wi-Fi", "Speed" };
+        static readonly Color[] ToolColors = { TTeal, TBlue, TViolet, TOrange };
         const double FlipSeconds = 0.4;
 
         static readonly Color UpLine = Color.FromArgb(255, 228, 110);
@@ -1038,7 +1071,9 @@ namespace PCManager
         static RectangleF AddrRect { get { return new RectangleF(Pad, Row2, Half, IpH); } }
         static RectangleF LinkRect { get { return new RectangleF(Pad + Half + Gap, Row2, Half, IpH); } }
         static RectangleF UsedRect { get { return new RectangleF(Pad, Row3, W - 2 * Pad, UsedH); } }
-        static float FootY { get { return Row3 + UsedH + 10; } }
+        static float Row4 { get { return Row3 + UsedH + Gap; } }
+        static RectangleF ToolRect(int i) { float w = (W - 2 * Pad - 3 * Gap) / 4; return new RectangleF(Pad + i * (w + Gap), Row4, w, ToolH); }
+        static float FootY { get { return Row4 + ToolH + 10; } }
         static float H { get { return FootY + 26 + Pad; } }
         static RectangleF ResetRect { get { return new RectangleF(W - Pad - 76, FootY, 76, 26); } }
 
@@ -1057,6 +1092,7 @@ namespace PCManager
         protected override int PartAt(PointF u)
         {
             if (ResetRect.Contains(u)) return ResetPart;
+            for (int i = 0; i < ToolNames.Length; i++) if (ToolRect(i).Contains(u)) return ToolPart + i;
             if (showHistory && flipUsed == null)
             {
                 int range = RangeAt(HistoryRangeArea, u);
@@ -1077,6 +1113,7 @@ namespace PCManager
         protected override void ClickPart(int part, PointF u)
         {
             if (part == ResetPart) app.ConfirmResetNetworkUsage();
+            else if (part >= ToolPart && part < ToolPart + ToolNames.Length) { int page = part - ToolPart; app.CloseDrawers(); NetToolsWindow.ShowWindow(page); }
             else if (part >= RangePart && part < RangePart + 3) app.SetHistoryRange(part - RangePart);
             else if (part == AddrPart) { showPublic = !showPublic; flipAddr = Stopwatch.StartNew(); StartLive(); }
             else if (part == LinkPart) { showDrops = !showDrops; flipLink = Stopwatch.StartNew(); StartLive(); }
@@ -1106,6 +1143,15 @@ namespace PCManager
 
             // Data used (or, flipped, the history), then Reset.
             Flip(g, k, UsedRect, ref flipUsed, showHistory, hotPart == UsedPart, DrawUsed, DrawHistory);
+
+            // The network tools.
+            for (int i = 0; i < ToolNames.Length; i++)
+            {
+                var u = ToolRect(i);
+                Tile(g, k, u, ToolColors[i], hotPart == ToolPart + i);
+                var r = S(u, k);
+                Gfx.TextFit(g, ToolNames[i], f.SmallBold, Color.White, r.X + 4 * k, r.Y + (r.Height - f.SmallBold.GetHeight(g)) / 2, r.Width - 8 * k, StringAlignment.Center);
+            }
             Gfx.Text(g, "Counted while PC Manager runs.", f.Tiny, Gfx.InkSoft, (Pad + 2) * k, (FootY + 6) * k);
             PillButton(g, k, ResetRect, "Reset", TRed, hotPart == ResetPart);
         }

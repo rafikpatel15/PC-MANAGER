@@ -171,11 +171,12 @@ namespace PCManager
         // The other beads of the band: the face switch cyan into blue, cleanup mint into green,
         // Today amber into orange.
         public static readonly Color[] FaceBead = { C(110, 230, 255), C(30, 170, 240), C(30, 90, 220) };
+        public static readonly Color[] ToolsBead = { C(255, 200, 120), C(240, 150, 50), C(190, 100, 20) };
         public static readonly Color[] CleanBead = { C(140, 245, 190), C(40, 200, 130), C(10, 140, 110) };
         public static readonly Color[] TodayBead = { C(255, 225, 120), C(255, 175, 40), C(235, 110, 20) };
         // Every bead at rest: steel blue, a little lighter than the band.
         public static readonly Color[] PlainBead = { C(150, 190, 235), C(78, 128, 196), C(40, 74, 140) };
-        public const string FullGlyph = "\uE740", MiniGlyph = "\uE73F", CleanGlyph = "\uE74D", TodayGlyph = "\uE9D2";
+        public const string FullGlyph = "\uE740", MiniGlyph = "\uE73F", CleanGlyph = "\uE74D", TodayGlyph = "\uE9D2", ToolsGlyph = "\uE713";
         public const string MusicGlyph = "", PowerGlyph = "";
 
         // A bead in r: hot (under the mouse) brightens it, down (pressed) deepens it, lit (its

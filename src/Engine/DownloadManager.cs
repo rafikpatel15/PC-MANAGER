@@ -29,6 +29,20 @@ namespace PCManager.Downloads
         public event Action<DownloadItem> Completed;
         public event Action<DownloadItem> Failed;
         public event Action Ticked;
+        // Every download has finished (and at least one completed since the last time): the app may sleep or shut down.
+        public event Action AllDone;
+        public static bool ScheduleHolding;
+        bool wasBusy, completedSince;
+
+        // Whether the schedule lets the queue start downloads now (always true when it is off).
+        public bool InWindow()
+        {
+            if (!Settings.ScheduleOn) return true;
+            TimeSpan from, to;
+            if (!TimeSpan.TryParse(Settings.ScheduleFrom, out from) || !TimeSpan.TryParse(Settings.ScheduleTo, out to) || from == to) return true;
+            var now = DateTime.Now.TimeOfDay;
+            return from < to ? now >= from && now < to : now >= from || now < to;
+        }
 
         readonly SynchronizationContext ui;
         readonly Dictionary<DownloadItem, Runner> running = new Dictionary<DownloadItem, Runner>();
@@ -172,6 +186,7 @@ namespace PCManager.Downloads
 
         public void Start(DownloadItem item)
         {
+            item.Forced = true;
             if (item.Status == Status.Paused || item.Status == Status.Failed)
             {
                 item.Status = Status.Queued;
@@ -301,7 +316,8 @@ namespace PCManager.Downloads
             while (true)
             {
                 lock (running) if (running.Count >= Math.Max(1, Settings.MaxActive)) return;
-                var next = Items.Where(i => i.Status == Status.Queued).OrderBy(i => i.AddedUtc).FirstOrDefault();
+                bool open = InWindow();
+                var next = Items.Where(i => i.Status == Status.Queued && (open || i.Forced)).OrderBy(i => i.AddedUtc).FirstOrDefault();
                 if (next == null) return;
                 Run(next);
             }
@@ -336,12 +352,14 @@ namespace PCManager.Downloads
             {
                 item.Done = item.Size;
                 item.Status = Status.Completed;
+                completedSince = true;
                 item.FinishedUtc = DateTime.UtcNow;
                 Completed?.Invoke(item);
             }
             else if (job.IsCanceled || ex is OperationCanceledException)
             {
-                if (item.Status == Status.Downloading) item.Status = Status.Paused;
+                if (item.Status == Status.Downloading) item.Status = item.Requeue ? Status.Queued : Status.Paused;
+                item.Requeue = false;
             }
             else if (!item.IsMedia && ex is HttpStatusError h && RefusalCodes.Contains(h.Status) && !item.SingleConnection && item.Resumable)
             {
@@ -385,6 +403,16 @@ namespace PCManager.Downloads
                 total += item.Speed;
             }
             TotalSpeed = total;
+            // The schedule: when its window closes, running downloads go back to the queue; when it opens, the queue starts.
+            bool open = InWindow();
+            ScheduleHolding = !open;
+            if (!open)
+                foreach (var kv in list)
+                    if (!kv.Key.Forced && kv.Key.Status == Status.Downloading) { kv.Key.Requeue = true; kv.Value.Cancel.Cancel(); }
+            if (Settings.ScheduleOn) Pump();
+            bool busy = Items.Any(i => i.Status == Status.Queued || i.Status == Status.Downloading);
+            if (wasBusy && !busy && completedSince) { completedSince = false; AllDone?.Invoke(); }
+            wasBusy = busy;
             if (save && list.Count > 0) Save();
             if (ticks % 1200 == 0) CheckYtDlp(); // every 10 minutes
             Ticked?.Invoke();

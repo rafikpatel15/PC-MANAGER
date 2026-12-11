@@ -1,0 +1,23 @@
+# Builds the installer and publishes it as a GitHub release (tag vX.Y.Z) of this repo, which is
+# what Settings > About > Update now reads. Run from the repo folder:  .\publish-release.ps1 [-Notes "text"] [-DryRun]
+param([string]$Notes = "", [switch]$DryRun)
+$ErrorActionPreference = 'Stop'
+Set-Location $PSScriptRoot
+
+
+
+if ((git status --porcelain) -and -not $DryRun) { throw "Commit your changes first: the release should match what is in git." }
+
+& .\build.ps1
+$version = (Get-Item .\build\PCManager.exe).VersionInfo.ProductVersion
+$tag = "v$version"
+$setup = Join-Path $PSScriptRoot "dist\PCManager-Setup-$version.exe"
+& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" /Q .\installer.iss
+if (-not (Test-Path $setup)) { throw "Installer not found: $setup" }
+$hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
+Write-Host "Built $setup  sha256 $hash"
+
+if ($DryRun) { Write-Host "Dry run: nothing published."; return }
+if (-not $Notes) { $Notes = "PC Manager $version" }
+gh release create $tag $setup --repo rafikpatel15/PC-MANAGER --title "PC Manager $version" --notes $Notes
+Write-Host "Published $tag"

@@ -573,7 +573,43 @@ namespace PCManager
             forget.SelectedIndexChanged += delegate { if (!loading) { s.ForgetFinishedDays = days[forget.SelectedIndex]; changed(); } };
             page.Controls.Add(forget);
             AddLabel("Files stay on disk.", ContentX + 4, y + 130, Theme.Muted);
-            page.Controls.Add(new Panel { Location = new Point(0, y + 148), Size = new Size(1, 12) }); // room under the last row when scrolled down
+
+            // Schedule, the clipboard offer, and what to do once everything has finished.
+            y += 160;
+            AddSection("SCHEDULE AND LINKS", Theme.Cyan, y);
+            var sched = AddCheck("Only start downloads between", s.ScheduleOn, ContentX + 4, y + 28, v => { s.ScheduleOn = v; changed(); }, false);
+            Func<string, int, DateTimePicker> timeBox = (value, x) =>
+            {
+                TimeSpan ts;
+                if (!TimeSpan.TryParse(value, out ts)) ts = TimeSpan.Zero;
+                var pick = new DateTimePicker
+                {
+                    Format = DateTimePickerFormat.Custom, CustomFormat = "HH:mm", ShowUpDown = true, Width = 62,
+                    Location = new Point(x, y + 26), Value = DateTime.Today + ts,
+                };
+                page.Controls.Add(pick);
+                return pick;
+            };
+            var from = timeBox(s.ScheduleFrom, ContentX + 190);
+            AddLabel("and", ContentX + 258, y + 30, Theme.Muted);
+            var to = timeBox(s.ScheduleTo, ContentX + 286);
+            from.ValueChanged += delegate { if (!loading) { s.ScheduleFrom = from.Value.ToString("HH:mm"); changed(); } };
+            to.ValueChanged += delegate { if (!loading) { s.ScheduleTo = to.Value.ToString("HH:mm"); changed(); } };
+            AddLabel("Outside those hours downloads wait in the queue; one you start by hand still runs.", ContentX + 22, y + 54, Theme.Muted);
+            AddCheck("Offer to download file links I copy", s.WatchClipboard, ContentX + 4, y + 78, v => { s.WatchClipboard = v; changed(); }, false);
+            AddLabel("When every download has finished", ContentX + 4, y + 110, Theme.Muted);
+            var after = new ComboBox
+            {
+                DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Track, ForeColor = Theme.Text,
+                Location = new Point(ContentX + 236, y + 106), Width = 130,
+            };
+            string[] keys = { "none", "sleep", "hibernate", "shutdown" };
+            after.Items.AddRange(new object[] { "Do nothing", "Sleep", "Hibernate", "Shut down" });
+            after.SelectedIndex = Math.Max(0, Array.IndexOf(keys, s.AfterAll));
+            after.SelectedIndexChanged += delegate { if (!loading) { s.AfterAll = keys[after.SelectedIndex]; changed(); } };
+            page.Controls.Add(after);
+            AddLabel("One time only. A 60-second countdown lets you cancel.", ContentX + 4, y + 134, Theme.Muted);
+            page.Controls.Add(new Panel { Location = new Point(0, y + 158), Size = new Size(1, 12) }); // room under the last row when scrolled down
         }
 
         NumericUpDown AddNumber(int x, int y, int value, int min, int max, Action<int> onChange, int width = 52)
@@ -637,7 +673,11 @@ namespace PCManager
             AlertRow(y + 34, "Memory in use for a minute, at or above", settings.AlertMemory, v => settings.AlertMemory = v, settings.AlertMemoryPercent, 50, 99, v => settings.AlertMemoryPercent = v, "%");
             AlertRow(y + 68, "A drive is full to, or above", settings.AlertDisk, v => settings.AlertDisk = v, settings.AlertDiskPercent, 50, 99, v => settings.AlertDiskPercent = v, "%");
             AddCheck("Internet connection lost (no answer for 30 seconds), and back", settings.AlertInternet, ContentX + 4, y + 104, v => settings.AlertInternet = v);
-            pageHeight = Math.Max(pageHeight, y + 150);
+            AlertRow(y + 136, "Battery low (not charging), at or below", settings.AlertBattery, v => settings.AlertBattery = v, settings.AlertBatteryPercent, 5, 60, v => settings.AlertBatteryPercent = v, "%");
+            AddCheck("Battery fully charged (you can unplug)", settings.AlertBatteryFull, ContentX + 4, y + 172, v => settings.AlertBatteryFull = v);
+            AlertRow(y + 202, "The PC has been on for", settings.AlertUptime, v => settings.AlertUptime = v, settings.AlertUptimeDays, 1, 60, v => settings.AlertUptimeDays = v, "days");
+            AddCheck("Casting to a speaker stopped by itself", settings.AlertCast, ContentX + 4, y + 238, v => settings.AlertCast = v);
+            pageHeight = Math.Max(pageHeight, y + 284);
         }
 
         // A check box with its threshold beside it.
@@ -706,6 +746,38 @@ namespace PCManager
             page.Controls.Add(check);
             page.Controls.Add(install);
             page.Controls.Add(notes);
+            AddCheck("Look for updates in the background and tell me", settings.UpdateCheck, ContentX + 4, y + 146, v => settings.UpdateCheck = v);
+            AddLabel("YOUR SETTINGS", ContentX + 4, y + 182, Theme.Muted);
+            var export = DarkButton("Export settings...", new Point(ContentX + 4, y + 204), new Size(150, 28));
+            var import = DarkButton("Import settings...", new Point(ContentX + 164, y + 204), new Size(150, 28));
+            page.Controls.Add(export);
+            page.Controls.Add(import);
+            AddLabel("One .zip with settings, calendar, queue, playlists and downloads.", ContentX + 4, y + 238, Theme.Muted);
+            export.Click += delegate
+            {
+                using (var dlg = new SaveFileDialog { Filter = "PC Manager backup (*.zip)|*.zip", FileName = "PCManager-settings-" + DateTime.Now.ToString("yyyyMMdd") + ".zip" })
+                {
+                    if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                    try { int n = SettingsBackup.Export(dlg.FileName); MessageBox.Show(this, n + " files saved to " + dlg.FileName, AppInfo.Name); }
+                    catch (Exception ex) { MessageBox.Show(this, ex.Message, AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+                }
+            };
+            import.Click += delegate
+            {
+                using (var dlg = new OpenFileDialog { Filter = "PC Manager backup (*.zip)|*.zip" })
+                {
+                    if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                    if (MessageBox.Show(this, "Replace this PC's settings with the ones in that file? PC Manager restarts afterwards.", AppInfo.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                    try
+                    {
+                        SettingsBackup.Import(dlg.FileName);
+                        var psi = new System.Diagnostics.ProcessStartInfo("cmd.exe", "/c ping -n 3 127.0.0.1 >nul & start \"\" \"" + Application.ExecutablePath + "\"") { CreateNoWindow = true, UseShellExecute = false };
+                        System.Diagnostics.Process.Start(psi);
+                        Environment.Exit(0);
+                    }
+                    catch (Exception ex) { MessageBox.Show(this, ex.Message, AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+                }
+            };
             Updater.Release found = null;
 
             check.Click += delegate
@@ -788,7 +860,7 @@ namespace PCManager
             AddLabel("Settings and calendar: " + Settings.Folder, ContentX + 4, y + 146, Theme.Muted);
             if (Migration.Report.Length > 0) AddLabel("From Colors of Life: " + Migration.Report, ContentX + 4, y + 168, Theme.Muted);
             AddUpdates(page, y + 196);
-            pageHeight = Math.Max(pageHeight, y + 196 + 144);
+            pageHeight = Math.Max(pageHeight, y + 196 + 270);
         }
 
         protected override void OnHandleCreated(EventArgs e)

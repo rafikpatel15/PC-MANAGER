@@ -82,6 +82,8 @@ namespace PCManager.Downloads
         public MediaSpec Media { get; set; }       // set for video/audio found on a page
         string stage, stageText;
         [ScriptIgnore] public bool IsMedia => Media != null;
+        [ScriptIgnore] public bool Forced;   // started by hand: the schedule does not hold it
+        [ScriptIgnore] public bool Requeue;  // being stopped because the schedule window closed: goes back to the queue
         [ScriptIgnore] public Dictionary<string, string> ExtraHeaders; // for one run only (media streams)
         // Media steps: info, download, convert, save; and what is happening, for the list and the page card.
         [ScriptIgnore] public string Stage { get => stage; set => Set(ref stage, value); }
@@ -142,7 +144,7 @@ namespace PCManager.Downloads
                     case Status.Downloading:
                         if (IsMedia && Stage != "download") return StageText ?? "Starting";
                         return Size > 0 ? $"{(IsMedia ? StageText ?? "Downloading" : "Downloading")} {Progress:0}%" : "Downloading";
-                    case Status.Queued: return "Queued";
+                    case Status.Queued: return DownloadManager.ScheduleHolding && !Forced ? "Waiting for schedule" : "Queued";
                     case Status.Paused:
                         return Done > 0 && Size > 0 ? $"Paused {Progress:0}%" : "Not started";
                     case Status.Completed: return Missing ? "File missing" : "Completed";

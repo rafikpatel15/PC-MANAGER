@@ -20,9 +20,9 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyDescription("PC Manager")]
 [assembly: System.Reflection.AssemblyCompany("INNOVATION HUB")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (c) 2026 Rafik Patel. MIT License.")]
-[assembly: System.Reflection.AssemblyVersion("1.4.5.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.4.5.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.4.5")] // shown by the installer and About
+[assembly: System.Reflection.AssemblyVersion("1.5.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.5.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.5.0")] // shown by the installer and About
 
 namespace PCManager
 {
@@ -257,6 +257,11 @@ namespace PCManager
         // Tray alerts, each with its threshold (percent).
         public bool AlertCpu = true, AlertMemory = true, AlertDisk = true, AlertInternet = true;
         public int AlertCpuPercent = 95, AlertMemoryPercent = 90, AlertDiskPercent = 90;
+        // More alerts: battery low (percent), battery charged, the PC has been on for days, casting lost.
+        public bool AlertBattery = true, AlertBatteryFull, AlertUptime, AlertCast = true;
+        public int AlertBatteryPercent = 20, AlertUptimeDays = 7;
+        public bool UpdateCheck = true;
+        public string UpdateSeen = "";
         public bool Holidays = true;
         public string HolidayCountry = "", HolidayRegion = "";
         public List<string> LinkedUrls = new List<string>();
@@ -440,6 +445,14 @@ namespace PCManager
                         case "AlertMemory": if (bool.TryParse(v, out b)) s.AlertMemory = b; break;
                         case "AlertDisk": if (bool.TryParse(v, out b)) s.AlertDisk = b; break;
                         case "AlertInternet": if (bool.TryParse(v, out b)) s.AlertInternet = b; break;
+                        case "AlertBattery": if (bool.TryParse(v, out b)) s.AlertBattery = b; break;
+                        case "AlertBatteryFull": if (bool.TryParse(v, out b)) s.AlertBatteryFull = b; break;
+                        case "AlertUptime": if (bool.TryParse(v, out b)) s.AlertUptime = b; break;
+                        case "AlertCast": if (bool.TryParse(v, out b)) s.AlertCast = b; break;
+                        case "UpdateCheck": if (bool.TryParse(v, out b)) s.UpdateCheck = b; break;
+                        case "UpdateSeen": s.UpdateSeen = v; break;
+                        case "AlertBatteryPercent": if (int.TryParse(v, out n)) s.AlertBatteryPercent = Math.Max(5, Math.Min(60, n)); break;
+                        case "AlertUptimeDays": if (int.TryParse(v, out n)) s.AlertUptimeDays = Math.Max(1, Math.Min(60, n)); break;
                         case "AlertCpuPercent": if (int.TryParse(v, out n)) s.AlertCpuPercent = Math.Max(50, Math.Min(100, n)); break;
                         case "AlertMemoryPercent": if (int.TryParse(v, out n)) s.AlertMemoryPercent = Math.Max(50, Math.Min(99, n)); break;
                         case "AlertDiskPercent": if (int.TryParse(v, out n)) s.AlertDiskPercent = Math.Max(50, Math.Min(99, n)); break;
@@ -560,6 +573,14 @@ namespace PCManager
             lines.Add("AlertDisk=" + AlertDisk);
             lines.Add("AlertDiskPercent=" + AlertDiskPercent);
             lines.Add("AlertInternet=" + AlertInternet);
+            lines.Add("AlertBattery=" + AlertBattery);
+            lines.Add("AlertBatteryPercent=" + AlertBatteryPercent);
+            lines.Add("AlertBatteryFull=" + AlertBatteryFull);
+            lines.Add("AlertUptime=" + AlertUptime);
+            lines.Add("AlertUptimeDays=" + AlertUptimeDays);
+            lines.Add("AlertCast=" + AlertCast);
+            lines.Add("UpdateCheck=" + UpdateCheck);
+            lines.Add("UpdateSeen=" + UpdateSeen);
             lines.Add("Holidays=" + Holidays);
             lines.Add("HolidayCountry=" + HolidayCountry);
             lines.Add("HolidayRegion=" + HolidayRegion);

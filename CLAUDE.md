@@ -8,7 +8,7 @@ PC Manager: one Windows app combining PC Monitor (widget + built-in player), Med
 - Widget + main window are one process. `PCManagerHost.exe` is the tiny browser relay (native messaging <-> named pipe).
 
 ## Layout
-- `src\*.cs`: WinForms app. Widget/FullWidget/Drawers (faces), App (MonitorApp), Media/PlayerUI (player), SpeakerAudio/SpeakerCast/Caster (casting), DownloadsWindow (IDM-style Downloads window, Refresh link, Library window), ManagerForm (routes the old tabs; Ui helpers, Library page, New download, Browser setup), DownloadsLink (Bridge pipe, browser registration, extension message handler).
+- `src\*.cs`: WinForms app. Widget/FullWidget/Drawers (faces), App (MonitorApp), Media/PlayerUI (player), SpeakerAudio/SpeakerCast/Caster (casting), DownloadsWindow (IDM-style Downloads window, Refresh link, Library window), ManagerForm (routes the old tabs; Ui helpers, Library page, New download, Browser setup), DownloadsLink (Bridge pipe, browser registration, extension message handler), ClipboardWatch (offer to download copied file links), PowerAction (sleep/shut down after downloads), TopApps (What's using my PC: CPU, memory, connections per app), MiniPlayer (playlists, album art, mini player), SettingsBackup (export/import all settings as one zip), QuickToggles (tray: Do not disturb, mic mute, switch speakers), StartupManager (startup apps on/off via StartupApproved), Timers (timers, Pomodoro, power at time), NetTools (ping graph, devices, Wi-Fi passwords, speed test), AutoActions (when/do rules in rules.json), WeeklyReport (weekly HTML report). Tray menu: "PC tools" submenu.
 - `src\Engine\`: download engine from Media Manager (namespace `PCManager.Downloads`).
 - `host\Program.cs`: PCManagerHost.exe. `extension\`: browser extension (ID `enmohcogeadpakeaccbjkeamjcckobkg`, host `com.innovationhub.pcmanager`).
 - `docs\`: PLAN.md (build order and status).
@@ -19,7 +19,7 @@ PC Manager: one Windows app combining PC Monitor (widget + built-in player), Med
 - `PCManager.exe --casttest[=speaker]`: speaker engine check; log in %TEMP%\PCManager-cast.log.
 - `PCManager.exe --profile=<dir>`: separate downloads data folder, mutex and pipe (tests). `--register` / `--unregister`: browser link.
 - `build-installer.cmd`: Inno Setup installer in dist\.
-- Updates (Settings > About) read the private repo's GitHub Releases with this PC's GitHub sign-in (gh, else Git Credential Manager). Release: tag `vX.Y.Z` with `dist\PCManager-Setup-X.Y.Z.exe` attached (`gh release create`).
+- Updates (Settings > About) read the private repo's GitHub Releases with this PC's GitHub sign-in (gh, else Git Credential Manager). Release: `.\publish-release.ps1` (builds, makes the installer, `gh release create vX.Y.Z`; `-DryRun` builds only). The app also checks quietly every 6 hours (Settings > About switch).
 
 ## Rules
 - Ask the user before starting any subagent.

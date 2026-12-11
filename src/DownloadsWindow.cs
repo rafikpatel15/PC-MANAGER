@@ -422,7 +422,7 @@ namespace PCManager
             var pause = add("Pause", () => pauseBtn.PerformClick());
             var refresh = add("Refresh link…", () => refreshBtn.PerformClick());
             m.Items.Add(new ToolStripSeparator());
-            var copy = add("Copy link", () => { var d = Picked().FirstOrDefault(); if (d != null) try { Clipboard.SetText(d.Url); } catch (Exception) { } });
+            var copy = add("Copy link", () => { var d = Picked().FirstOrDefault(); if (d != null) try { ClipboardWatch.Ignore(d.Url); Clipboard.SetText(d.Url); } catch (Exception) { } });
             var delete = add("Delete", () => deleteBtn.PerformClick());
             m.Opening += (s, e) =>
             {

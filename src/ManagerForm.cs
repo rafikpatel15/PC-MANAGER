@@ -134,9 +134,9 @@ namespace PCManager
             this.app = app;
             BackColor = Theme.Panel;
             var bar = Ui.Bar();
-            var play = Ui.Btn("Play", 70); var files = Ui.Btn("Add files", 84); var folder = Ui.Btn("Add folder", 90); var clear = Ui.Btn("Clear all", 84);
+            var play = Ui.Btn("Play", 70); var files = Ui.Btn("Add files", 84); var folder = Ui.Btn("Add folder", 90); var clear = Ui.Btn("Clear all", 84); var lists = Ui.Btn("Playlists", 84); var mini = Ui.Btn("Mini player", 92);
             search.Margin = new Padding(8, 3, 0, 0);
-            bar.Controls.AddRange(new Control[] { play, files, folder, clear, search });
+            bar.Controls.AddRange(new Control[] { play, files, folder, clear, lists, mini, search });
             var foot = new Panel { Dock = DockStyle.Bottom, Height = 26, BackColor = Theme.Panel };
             footer.Location = new Point(14, 5);
             foot.Controls.Add(footer);
@@ -154,12 +154,65 @@ namespace PCManager
                 if (app.Player.Queue.Count > 0 && MessageBox.Show(this, "Remove all songs from the library list? The files stay on disk.", "Clear", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                     app.Player.Clear();
             };
+            mini.Click += delegate { MiniPlayer.ShowPlayer(app); };
+            lists.Click += delegate { PlaylistMenu(lists); };
             search.TextChanged += delegate { Fill(); };
             app.Player.Changed += delegate { if (Visible) Fill(); };
             VisibleChanged += delegate { if (Visible) Fill(); };
         }
 
         public void Shown() { Fill(); }
+
+        // Save the queue as a named playlist, or load / delete one.
+        void PlaylistMenu(Control anchor)
+        {
+            var menu = new ContextMenuStrip();
+            menu.Items.Add("Save the list as a playlist...", null, delegate
+            {
+                if (app.Player.Queue.Count == 0) { MessageBox.Show(this, "The list is empty.", AppInfo.Name); return; }
+                string name = Prompt("Name for the playlist:");
+                if (string.IsNullOrWhiteSpace(name)) return;
+                try { Playlists.Save(name, app.Player.Queue); }
+                catch (Exception ex) { MessageBox.Show(this, ex.Message, AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            });
+            var names = Playlists.Names();
+            if (names.Length > 0) menu.Items.Add(new ToolStripSeparator());
+            foreach (var n in names)
+            {
+                string name = n;
+                var item = new ToolStripMenuItem(name);
+                item.DropDownItems.Add("Play (replaces the list)", null, delegate
+                {
+                    try { var songs = Playlists.Load(name); app.Player.Clear(); app.Player.Add(songs); }
+                    catch (Exception ex) { MessageBox.Show(this, ex.Message, AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+                });
+                item.DropDownItems.Add("Add to the end of the list", null, delegate
+                {
+                    try { app.Player.Add(Playlists.Load(name), false); }
+                    catch (Exception ex) { MessageBox.Show(this, ex.Message, AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+                });
+                item.DropDownItems.Add("Delete", null, delegate
+                {
+                    if (MessageBox.Show(this, "Delete the playlist " + name + "? The songs stay on disk.", AppInfo.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) Playlists.Delete(name);
+                });
+                menu.Items.Add(item);
+            }
+            menu.Show(anchor, new Point(0, anchor.Height));
+        }
+
+        string Prompt(string text)
+        {
+            using (var f = new Form { Text = AppInfo.Name, FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(320, 96), MaximizeBox = false, MinimizeBox = false, ShowInTaskbar = false, BackColor = Theme.Panel, ForeColor = Theme.Text })
+            {
+                var lbl = new Label { Text = text, Location = new Point(12, 10), AutoSize = true };
+                var box = new TextBox { Location = new Point(12, 32), Width = 296, BackColor = Theme.Card, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle };
+                var ok = Ui.Btn("Save", 80); ok.Location = new Point(148, 62); ok.DialogResult = DialogResult.OK;
+                var cancel = Ui.Btn("Cancel", 80); cancel.Location = new Point(232, 62); cancel.DialogResult = DialogResult.Cancel;
+                f.Controls.AddRange(new Control[] { lbl, box, ok, cancel });
+                f.AcceptButton = ok; f.CancelButton = cancel;
+                return f.ShowDialog(this) == DialogResult.OK ? box.Text.Trim() : null;
+            }
+        }
 
         void PlaySelected()
         {

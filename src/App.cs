@@ -142,6 +142,9 @@ namespace PCManager
         bool castWasActive;
         // Downloads: the engine (on the UI thread) and the browser link.
         public PCManager.Downloads.DownloadManager Downloads;
+        ClipboardWatch clipWatch;
+        System.Windows.Forms.Timer updateTimer;
+        Action balloonClick;
         public Bridge Bridge;
         string volumeAppliedFor = "";
         readonly PlayerDrawer playerDrawer;
@@ -293,7 +296,7 @@ namespace PCManager
             tray = new NotifyIcon { Icon = trayIcon ?? SystemIcons.Application, Text = TrayPrefix, ContextMenuStrip = menu, Visible = true };
             tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ToggleHidden(); };
             tray.MouseDoubleClick += (s, e) => { if (e.Button == MouseButtons.Left) OpenManager(ManagerTab.Downloads); };
-            tray.BalloonTipClicked += delegate { if (Data.Weather != null) { ShowWidget(); if (!WeatherOpen) { full.AnchorWeather(); ToggleWeather(); } } };
+            tray.BalloonTipClicked += delegate { if (balloonClick != null) { var go = balloonClick; balloonClick = null; go(); return; } if (Data.Weather != null) { ShowWidget(); if (!WeatherOpen) { full.AnchorWeather(); ToggleWeather(); } } };
             menu.Opening += (s, e) => { BuildMenu(); e.Cancel = false; };
             menu.Closed += delegate { menuCard = null; };
 
@@ -492,6 +495,38 @@ namespace PCManager
             }
         }
 
+        // The extra alerts: battery low / charged, the PC on for days, casting lost.
+        bool batteryAlerted, batteryFullAlerted, uptimeAlerted, castWasUp;
+        void CheckMoreAlerts()
+        {
+            var s = Settings;
+            var d = Data;
+            if (d.HasBattery)
+            {
+                int pct = (int)Math.Round(d.Battery * 100);
+                if (!d.OnAc && pct <= s.AlertBatteryPercent)
+                {
+                    if (s.AlertBattery && !batteryAlerted) { batteryAlerted = true; Alert("Battery low", pct + "% left. Plug in the charger."); }
+                }
+                else if (d.OnAc || pct > s.AlertBatteryPercent + 5) batteryAlerted = false;
+                if (d.OnAc && pct >= 100)
+                {
+                    if (s.AlertBatteryFull && !batteryFullAlerted) { batteryFullAlerted = true; Alert("Battery charged", "It is full: you can unplug the charger."); }
+                }
+                else if (!d.OnAc || pct < 95) batteryFullAlerted = false;
+            }
+            if (d.Uptime.TotalDays >= s.AlertUptimeDays)
+            {
+                if (s.AlertUptime && !uptimeAlerted) { uptimeAlerted = true; Alert("This PC has been on for " + (int)d.Uptime.TotalDays + " days", "A restart now and then keeps it quick."); }
+            }
+            else uptimeAlerted = false;
+            // Casting that stopped by itself (not by the user): the speaker was lost.
+            bool up = Caster.State == CastState.Casting;
+            if (castWasUp && !Caster.Active && s.AlertCast && s.CastWas && Caster.Target != null)
+                Alert("Casting stopped", "Lost " + Caster.Target.Name + ". Open the Speakers menu to cast again.");
+            castWasUp = up;
+        }
+
         void Alert(string title, string text)
         {
             if (tray != null) tray.ShowBalloonTip(8000, title, text, ToolTipIcon.Warning);
@@ -519,11 +554,13 @@ namespace PCManager
             d.SampleSystem();
             d.RefreshDrives(false, Settings.Layout == FaceLayout.Full && !hidden || sysDrawer.IsOpen ? 15 : 60);
             if (pingTick++ % 10 == 0) PingNow();
+            AutoActions.Tick(this);
             d.Audio.CheckDevice(); // follows the default output device, e.g. headphones plugged in
             d.DownSeries.Add(d.Net.Down);
             d.UpSeries.Add(d.Net.Up);
             d.PingSeries.Add(d.PingKnown && d.PingMs >= 0 ? d.PingMs : double.NaN);
             CheckAlerts();
+            CheckMoreAlerts();
             // Data used: today (from midnight) and in total since the last reset; saved once a minute.
             if (Settings.NetToday != DateTime.Today) { Settings.NetToday = DateTime.Today; Settings.NetTodayDown = Settings.NetTodayUp = 0; }
             Settings.NetTodayDown += d.Net.DeltaDown;
@@ -600,6 +637,40 @@ namespace PCManager
         {
             if (!hidden) Face.Render();
             if (spkDrawer.IsOpen) spkDrawer.Render();
+        }
+
+        // Looks for a newer release a little after start and every few hours, and says so once per version.
+        // Quiet about everything else: no sign-in, offline or no release means no note.
+        void QuietUpdateCheck()
+        {
+            if (!Settings.UpdateCheck || Settings.Portable) return;
+            System.Threading.Tasks.Task.Run(delegate
+            {
+                try
+                {
+                    var r = Updater.Latest();
+                    if (r == null || !Updater.IsNewer(r) || Settings.UpdateSeen == r.Version) return;
+                    Settings.UpdateSeen = r.Version;
+                    Settings.Save();
+                    if (tray != null && !Face.IsDisposed)
+                        Face.BeginInvoke(new Action(delegate
+                        {
+                            balloonClick = delegate { OpenSettings(); };
+                            tray.ShowBalloonTip(10000, AppInfo.Name + " " + r.Version + " is available", "Click here, then Settings > About > Update now.", ToolTipIcon.Info);
+                        }));
+                }
+                catch (Exception) { }
+            });
+        }
+
+        // Once a week, the report for the week that just ended.
+        void WeeklyDue()
+        {
+            string file;
+            try { file = WeeklyReport.MakeLastWeekIfDue(); } catch (Exception) { return; }
+            if (file == null || tray == null) return;
+            balloonClick = delegate { Open(file); };
+            tray.ShowBalloonTip(8000, "Your week on the PC", "The weekly report is ready. Click to open it.", ToolTipIcon.Info);
         }
 
         // A quiet note from the tray (not a warning).
@@ -1330,6 +1401,15 @@ namespace PCManager
             }
             // The windows and casting, then Settings and Exit.
             menu.Items.Add(new ToolStripSeparator());
+            var tools = new ToolStripMenuItem("PC tools");
+            tools.DropDownItems.Add("What's using my PC...", null, delegate { TopAppsWindow.ShowWindow(); });
+            tools.DropDownItems.Add("Startup apps...", null, delegate { StartupWindow.ShowWindow(); });
+            tools.DropDownItems.Add("Network tools...", null, delegate { NetToolsWindow.ShowWindow(); });
+            tools.DropDownItems.Add("Timers and Pomodoro...", null, delegate { TimersWindow.ShowWindow(); });
+            tools.DropDownItems.Add("Auto actions...", null, delegate { AutoActionsWindow.ShowWindow(); });
+            tools.DropDownItems.Add("Weekly report", null, delegate { try { MonitorApp.Open(WeeklyReport.MakeNow()); } catch (Exception ex) { Inform("Weekly report", ex.Message); } });
+            menu.Items.Add(tools);
+            menu.Items.Add(QuickToggles.Menu());
             AddManagerMenu();
             AddSpeakersMenu();
             menu.Items.Add(new ToolStripSeparator());
@@ -1348,6 +1428,7 @@ namespace PCManager
         {
             Add("Downloads", () => OpenManager(ManagerTab.Downloads));
             Add("Music library", () => OpenManager(ManagerTab.Library));
+            Add("Mini player", () => MiniPlayer.ShowPlayer(this));
             // Speakers: AddSpeakersMenu's submenu (the speakers found, Stop, Scan).
         }
 
@@ -1405,6 +1486,7 @@ namespace PCManager
             Downloads.Completed += OnDownloadDone;
             Downloads.Failed += OnDownloadFailed;
             Downloads.Ticked += OnDownloadsTick;
+            Downloads.AllDone += OnAllDownloadsDone;
             Bridge = new Bridge(Post);
             Bridge.Message += (c, m) =>
             {
@@ -1417,9 +1499,29 @@ namespace PCManager
                 }
             };
             Bridge.Start();
+            clipWatch = new ClipboardWatch(this);
+            updateTimer = new System.Windows.Forms.Timer { Interval = 6 * 3600 * 1000 };
+            updateTimer.Tick += delegate { QuietUpdateCheck(); };
+            updateTimer.Start();
+            TimerService.Init(this);
+            AutoActions.Load();
+            var first = new System.Windows.Forms.Timer { Interval = 45000 };
+            first.Tick += delegate { first.Stop(); first.Dispose(); QuietUpdateCheck(); WeeklyDue(); };
+            first.Start();
             BrowserRegistration.Register();
             PCManager.Downloads.SpeedLimit.BytesPerSecond = Math.Max(0, engine.SpeedLimitKB) * 1024L;
             BrowserLink.Refreshed += d => Inform("Link refreshed", d.FileName + " carries on with its new link.");
+        }
+
+        // "When all downloads finish": sleep / hibernate / shut down, after a countdown that can be cancelled. One time only.
+        void OnAllDownloadsDone()
+        {
+            var s = Downloads.Settings;
+            string action = s.AfterAll;
+            if (action == null || action == "none" || PowerAction.Describe(action).Length == 0) return;
+            s.AfterAll = "none";
+            s.Save();
+            PowerAction.Countdown(action, 60, delegate { });
         }
 
         void OnDownloadDone(PCManager.Downloads.DownloadItem d)
@@ -2118,6 +2220,7 @@ namespace PCManager
             if (reminderPopup != null && !reminderPopup.IsDisposed) reminderPopup.Close();
             if (CastExtras != null) CastExtras.Dispose(); // gives the PC its sound back first
             Caster.Dispose();
+            if (clipWatch != null) clipWatch.Dispose();
             if (Downloads != null)
             {
                 try { Directory.CreateDirectory(PCManager.Downloads.AppPaths.Data); File.WriteAllText(PCManager.Downloads.AppPaths.ExitedFlag, ""); } catch (Exception) { }

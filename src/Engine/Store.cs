@@ -63,6 +63,12 @@ namespace PCManager.Downloads
         // Settings > Downloads (PC Manager's own): saving, the browser takeover and the button on sites.
         public bool SortByCategory { get; set; } = true;  // Video, Audio, Documents... folders inside Root; otherwise all in Root
         public bool AskFirst { get; set; } = true;        // browser downloads open the New download window (else they start at once)
+        // Schedule: the queue only starts downloads between these times (24-hour "HH:mm"; a window past midnight is fine).
+        public bool ScheduleOn { get; set; }
+        public string ScheduleFrom { get; set; } = "01:00";
+        public string ScheduleTo { get; set; } = "07:00";
+        // Once every download has finished: "none", "sleep", "hibernate" or "shutdown". One time only.
+        public string AfterAll { get; set; } = "none";
         public int SpeedLimitKB { get; set; }            // all downloads together, KB/s (0: no limit)
         public bool CaptureBrowser { get; set; } = true;  // take over the browser's downloads
         public int CaptureMinKB { get; set; }            // ...only files at least this big (0: any size)

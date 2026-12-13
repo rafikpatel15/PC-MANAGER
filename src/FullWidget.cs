@@ -447,13 +447,12 @@ namespace PCManager
         bool Lit(Sec s)
         {
             // The Network card has nothing to open on Full (all it knows is on it), so it never lights.
-            if (s == Sec.Network) return false;
             if (hot == SectionPart + (int)s) return true;
             switch (s)
             {
                 case Sec.Weather: return app.WeatherOpen;
                 case Sec.System: return false;    // opens Task Manager, no pop-out
-                case Sec.Network: return false;
+                case Sec.Network: return app.NetworkOpen;
                 case Sec.Volume: return app.SpeakersOpen;
                 case Sec.Downloads: return false; // opens the Downloads window
                 case Sec.Music: return app.PlayerOpen || previewLit;
@@ -1771,7 +1770,7 @@ namespace PCManager
                     switch (s)
                     {
                         case Sec.Weather: app.ToggleWeather(); break;
-                        case Sec.Network: break; // everything it knows is on the card
+                        case Sec.Network: app.ToggleNetwork(); break;
                         case Sec.Music: app.TogglePlayer(); break;
                         case Sec.Calendar: app.ToggleCalendar(); break;
                         case Sec.Volume: app.ToggleSpeakers(); break;

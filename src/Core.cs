@@ -20,9 +20,9 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyDescription("PC Manager")]
 [assembly: System.Reflection.AssemblyCompany("INNOVATION HUB")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (c) 2026 Rafik Patel. MIT License.")]
-[assembly: System.Reflection.AssemblyVersion("2.0.1.0")]
-[assembly: System.Reflection.AssemblyFileVersion("2.0.1.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("2.0.1")] // shown by the installer and About
+[assembly: System.Reflection.AssemblyVersion("2.1.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("2.1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("2.1.0")] // shown by the installer and About
 
 namespace PCManager
 {
@@ -817,7 +817,11 @@ namespace PCManager
             string prof = args.Where(a => a.StartsWith("--profile=", StringComparison.OrdinalIgnoreCase)).Select(a => a.Substring(10).Trim('"')).FirstOrDefault();
             if (prof != null) { try { PCManager.Downloads.AppPaths.Data = Path.GetFullPath(prof); } catch (Exception) { } }
             if (args.Contains("--register", StringComparer.OrdinalIgnoreCase)) { BrowserRegistration.Register(); return; }
-            if (args.Contains("--unregister", StringComparer.OrdinalIgnoreCase)) { BrowserRegistration.Unregister(); return; }
+            if (args.Contains("--unregister", StringComparer.OrdinalIgnoreCase)) { BrowserRegistration.Unregister(); ContextMenus.RemoveAllExtras(); return; }
+            // Right-click extras (PC tools > Context menu > Extras) run these and exit.
+            if (args.Contains("--toggle-hidden", StringComparer.OrdinalIgnoreCase)) { RegTools.ToggleExplorerSetting("hidden"); return; }
+            if (args.Contains("--toggle-extensions", StringComparer.OrdinalIgnoreCase)) { RegTools.ToggleExplorerSetting("ext"); return; }
+            if (args.Contains("--restart-explorer", StringComparer.OrdinalIgnoreCase)) { RegTools.RestartExplorer(); return; }
 
             bool first;
             using (var mutex = new Mutex(true, MutexName, out first))

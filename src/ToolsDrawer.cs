@@ -1,5 +1,5 @@
 // PC Manager - the PC tools widget: a pop-out from the Tools card with a button for each tool;
-// each opens a window. (Network tools are in the Network pop-out, timers in the Calendar pop-out.)
+// each opens a window (Auto actions, Weekly report, Context menu, Registry cleaner). (Network tools are in the Network pop-out, timers in the Calendar pop-out.)
 
 using System;
 using System.Collections.Generic;
@@ -38,6 +38,8 @@ namespace PCManager
             var list = new List<Btn>();
             list.Add(new Btn { Label = "Auto actions", Sub = AutoActions.Rules.Count + " rules", Color = TOrange, Do = Win(AutoActionsWindow.ShowWindow) });
             list.Add(new Btn { Label = "Weekly report", Sub = "last 7 days", Color = TGreen, Do = Win(delegate { try { MonitorApp.Open(WeeklyReport.MakeNow()); } catch (Exception ex) { app.Inform("Weekly report", ex.Message); } }) });
+            list.Add(new Btn { Label = "Context menu", Sub = "right-click items, style", Color = TViolet, Do = Win(ContextMenuWindow.ShowWindow) });
+            list.Add(new Btn { Label = "Registry cleaner", Sub = "leftovers, with undo", Color = TGold, Do = Win(RegistryCleanerWindow.ShowWindow) });
             btns = list;
             rects = new List<RectangleF>();
             float y = Top, colW = (W - 2 * Pad - Gap) / 2;

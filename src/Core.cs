@@ -20,9 +20,9 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyDescription("PC Manager")]
 [assembly: System.Reflection.AssemblyCompany("INNOVATION HUB")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (c) 2026 Rafik Patel. MIT License.")]
-[assembly: System.Reflection.AssemblyVersion("2.2.8.0")]
-[assembly: System.Reflection.AssemblyFileVersion("2.2.8.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("2.2.8")] // shown by the installer and About
+[assembly: System.Reflection.AssemblyVersion("2.2.9.0")]
+[assembly: System.Reflection.AssemblyFileVersion("2.2.9.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("2.2.9")] // shown by the installer and About
 
 namespace PCManager
 {

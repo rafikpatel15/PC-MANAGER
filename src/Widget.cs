@@ -291,14 +291,14 @@ namespace PCManager
         {
             K = k;
             // Sized to read at a glance.
-            Tiny = F("Segoe UI Semibold", 11f, FontStyle.Regular);
-            Small = F("Segoe UI", 12f, FontStyle.Regular);
-            SmallBold = F("Segoe UI Semibold", 12.5f, FontStyle.Regular);
-            Body = F("Segoe UI", 13.5f, FontStyle.Regular);
-            Bold = F("Segoe UI Semibold", 14f, FontStyle.Regular);
-            Title = F("Segoe UI Semibold", 16f, FontStyle.Regular);
-            Big = F("Segoe UI Light", 24f, FontStyle.Regular);
-            Huge = F("Segoe UI Light", 36f, FontStyle.Regular);
+            Tiny = F("Segoe UI", 11.5f, FontStyle.Bold);
+            Small = F("Segoe UI", 12f, FontStyle.Bold);
+            SmallBold = F("Segoe UI", 12.5f, FontStyle.Bold);
+            Body = F("Segoe UI", 13.5f, FontStyle.Bold);
+            Bold = F("Segoe UI", 14f, FontStyle.Bold);
+            Title = F("Segoe UI", 16f, FontStyle.Bold);
+            Big = F("Segoe UI Semibold", 24f, FontStyle.Regular);
+            Huge = F("Segoe UI Semibold", 36f, FontStyle.Regular);
             Mdl = F("Segoe MDL2 Assets", 13f, FontStyle.Regular);
         }
 
@@ -627,11 +627,11 @@ namespace PCManager
 
         // The cards' own solid colours, each clearly its own: teal, violet, blue, pink. (The CPU card
         // turns amber and red when busy, so no card is red or orange.)
-        public static readonly Color CpuCard = Color.FromArgb(0, 160, 136), DateCard = Color.FromArgb(132, 86, 226),
-            WeatherCard = Color.FromArgb(34, 126, 230), NetCard = Color.FromArgb(222, 66, 142);
+        public static readonly Color CpuCard = Color.FromArgb(0, 138, 118), DateCard = Color.FromArgb(116, 70, 210),
+            WeatherCard = Color.FromArgb(28, 108, 214), NetCard = Color.FromArgb(204, 50, 126);
         public static readonly Color DateColor = DateCard;
-        public static readonly Color ToolsCard = Color.FromArgb(72, 86, 160), MemoryCard = Color.FromArgb(176, 58, 96), DiskCard = Color.FromArgb(0, 128, 180),
-            BatteryCard = Color.FromArgb(60, 150, 70), UptimeCard = Color.FromArgb(92, 80, 220), PingCard = Color.FromArgb(20, 140, 160), TimerCard = Color.FromArgb(184, 124, 8);
+        public static readonly Color ToolsCard = Color.FromArgb(62, 74, 150), MemoryCard = Color.FromArgb(160, 46, 84), DiskCard = Color.FromArgb(0, 112, 164),
+            BatteryCard = Color.FromArgb(48, 134, 60), UptimeCard = Color.FromArgb(80, 66, 206), PingCard = Color.FromArgb(12, 124, 144), TimerCard = Color.FromArgb(170, 112, 4);
         public static Color OwnColor(CardKind k)
         {
             switch (k)
@@ -1256,8 +1256,8 @@ namespace PCManager
 
         // The cards' own scale: their text and spacing follow the row's height.
         float CK { get { return cardFonts.K; } }
-        static readonly Color Soft = Color.FromArgb(225, 255, 255, 255);
-        static readonly Color Shadow = Color.FromArgb(150, 0, 0, 0);
+        static readonly Color Soft = Color.FromArgb(245, 255, 255, 255);
+        static readonly Color Shadow = Color.FromArgb(200, 0, 0, 0);
 
         void DrawCpu(Graphics g, RectangleF r, bool isHot)
         {

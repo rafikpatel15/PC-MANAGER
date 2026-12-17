@@ -807,8 +807,8 @@ namespace PCManager
 
         // ---- system: the System pop-out's CPU and Up time tiles --------------------------------
         // Solid colours deep enough for white text: teal, turning amber when busy and red when flat out.
-        static readonly Color TTeal = C(0, 140, 122), TOrange = C(214, 104, 26), TRed = C(206, 58, 64), TViolet = C(124, 72, 214), TGreen = C(36, 146, 82),
-                              TBlue = C(38, 104, 226), TGold = C(204, 142, 10);
+        static readonly Color TTeal = C(0, 124, 108), TOrange = C(200, 90, 16), TRed = C(192, 46, 56), TViolet = C(110, 60, 200), TGreen = C(28, 130, 70),
+                              TBlue = C(30, 90, 208), TGold = C(186, 124, 4);
 
         // Semibold text made once per pixel size.
         readonly Dictionary<int, Font> sized = new Dictionary<int, Font>();
@@ -816,7 +816,7 @@ namespace PCManager
         {
             int key = Math.Max(4, (int)Math.Round(px * 4));
             Font f;
-            if (!sized.TryGetValue(key, out f)) sized[key] = f = new Font("Segoe UI Semibold", key / 4f, FontStyle.Regular, GraphicsUnit.Pixel);
+            if (!sized.TryGetValue(key, out f)) sized[key] = f = new Font("Segoe UI", key / 4f, FontStyle.Bold, GraphicsUnit.Pixel);
             return f;
         }
 
@@ -826,7 +826,7 @@ namespace PCManager
             var f = Sized(px);
             float w = Gfx.Measure(g, s, f);
             if (w > width && px > minPx) { f = Sized(Math.Max(minPx, px * width / w)); w = Gfx.Measure(g, s, f); }
-            Gfx.Text(g, s, f, Color.FromArgb(c.A / 3, 0, 0, 0), x, y + Math.Max(1, f.Size / 16), align);
+            Gfx.Text(g, s, f, Color.FromArgb(c.A * 3 / 5, 0, 0, 0), x, y + Math.Max(1, f.Size / 14), align);
             Gfx.Text(g, s, f, c, x, y, align);
             return w;
         }
@@ -964,7 +964,7 @@ namespace PCManager
             var upBox = new RectangleF(up.X, up.Y + half + gap, up.Width, half);
 
             Gfx.SolidCard(g, ipBox, 8 * k, k, C(200, 52, 140), false);
-            Gfx.TextFit(g, "IP ADDRESS", fonts.Tiny, soft, ipBox.X + 7 * k, ipBox.Y + 3 * k, ipBox.Width - 14 * k);
+            Gfx.TextFit(g, "MY IP", fonts.Tiny, soft, ipBox.X + 7 * k, ipBox.Y + 3 * k, ipBox.Width - 14 * k);
             string ip = !n.Connected && d.Ready ? "Offline" : string.IsNullOrEmpty(n.Ip) ? "-" : n.Ip;
             BigText(g, ip, 11.5f * k, 7.5f * k, Color.White, ipBox.X + 7 * k, ipBox.Y + 14 * k, ipBox.Width - 13 * k);
 
@@ -1803,18 +1803,18 @@ namespace PCManager
             public FullFonts(float k)
             {
                 K = k;
-                Body = F("Segoe UI", 11.5f, FontStyle.Regular);
+                Body = F("Segoe UI", 11.5f, FontStyle.Bold);
                 Bold = F("Segoe UI", 11.5f, FontStyle.Bold);
                 Heading = F("Segoe UI", 13f, FontStyle.Bold);
-                Small = F("Segoe UI", 10.5f, FontStyle.Regular);
+                Small = F("Segoe UI", 10.5f, FontStyle.Bold);
                 Symbol = F("Segoe UI Symbol", 18f, FontStyle.Regular);
                 SymbolSmall = F("Segoe UI Symbol", 13f, FontStyle.Regular);
-                Thin = F("Segoe UI Light", 36f, FontStyle.Regular);
+                Thin = F("Segoe UI Semibold", 36f, FontStyle.Regular);
                 Uptime = F("Segoe UI", 11.5f, FontStyle.Bold);
-                BandNone = F("Segoe UI", 12.5f, FontStyle.Regular);
-                BandTitle = F("Segoe UI Semibold", 13f, FontStyle.Regular);
+                BandNone = F("Segoe UI", 12.5f, FontStyle.Bold);
+                BandTitle = F("Segoe UI", 13f, FontStyle.Bold);
                 BandDot = F("Segoe UI", 11f, FontStyle.Regular);
-                BandArtist = F("Segoe UI Semibold", 11.5f, FontStyle.Regular);
+                BandArtist = F("Segoe UI", 11.5f, FontStyle.Bold);
                 CalHead = F(CalFamily, 11.5f, FontStyle.Bold);
                 CalWeek = F(CalFamily, 8.5f, FontStyle.Bold);
                 CalDay = F(CalFamily, 10.5f, FontStyle.Regular);
@@ -1828,7 +1828,7 @@ namespace PCManager
                 AgendaText = F(CalFamily, 9f, FontStyle.Regular);
                 AgendaBold = F(CalFamily, 9f, FontStyle.Bold);
                 NetBig = F("Segoe UI", 18f, FontStyle.Bold);
-                Tiny = F("Segoe UI", 9f, FontStyle.Regular);
+                Tiny = F("Segoe UI", 10f, FontStyle.Bold);
             }
 
             Font F(string family, float px, FontStyle style) { return new Font(family, px * K, style, GraphicsUnit.Pixel); }

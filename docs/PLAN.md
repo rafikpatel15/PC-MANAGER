@@ -8,4 +8,4 @@
 
 Decisions: name PC Manager; PCM/WAV audio (no MP3/Lame); Google Cast only; all PC audio; downloads open in built-in player; old apps stay untouched until this works; MEDIA-DOWNLOADER and YT-DOWNLOADER out of scope.
 
-Updates: Update.cs reads this repo's public GitHub Releases (checksum-verified). Current version: see Core.cs (2.2.3).
+Updates: Update.cs reads this repo's public GitHub Releases (checksum-verified). Current version: see Core.cs (2.2.4).

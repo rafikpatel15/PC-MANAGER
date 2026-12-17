@@ -83,7 +83,10 @@ function setBrowserUi(show) {
   uiShown = show;
   try { chrome.downloads.setUiOptions({ enabled: show }).catch(() => { uiShown = null; }); } catch { uiShown = null; }
 }
-// Hidden whenever the app is (or was last time) there to take downloads, even while it is still starting,\n// so the browser's bubble and PC Manager's window never show together.\nfunction syncBrowserUi() { setBrowserUi(!(capture && !userExited && (wasLinked || (port && everConnected)))); }\nfunction setLinked(v) { if (wasLinked !== v) { wasLinked = v; chrome.storage.local.set({ linked: v }); } syncBrowserUi(); }
+// Hidden whenever the app is (or was last time) there to take downloads, even while it is still starting,
+// so the browser's bubble and PC Manager's window never show together.
+function syncBrowserUi() { setBrowserUi(!(capture && !userExited && (wasLinked || (port && everConnected)))); }
+function setLinked(v) { if (wasLinked !== v) { wasLinked = v; chrome.storage.local.set({ linked: v }); } syncBrowserUi(); }
 let uiTimer = null;
 function showBrowserUiFor(ms) {
   clearTimeout(uiTimer);

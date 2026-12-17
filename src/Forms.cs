@@ -291,7 +291,7 @@ namespace PCManager
 
             y += 148;
             AddSection("FULL MONITOR", Theme.Magenta, y);
-            string[] fullCards = { "System", "Battery", "Weather", "Network", "Music", "Volume", "Downloads", "Calendar" };
+            string[] fullCards = { "System", "Battery", "Weather", "Network", "Music", "Volume", "Downloads" };
             for (int i = 0; i < fullCards.Length; i++)
             {
                 string card = fullCards[i];
@@ -439,19 +439,8 @@ namespace PCManager
             target = page;
             page.Controls.Add(new Panel { BackColor = Theme.MenuHover, Location = new Point(0, top), Size = new Size(Wide, 2) });
             int y = top + 12;
-            AddSection("CALENDAR CARD ON THE MONITOR", Color.FromArgb(255, 132, 102), y);
-            var today = new RadioButton { Text = "Today's date and what's on", AutoSize = true, Location = new Point(ContentX + 4, y + 26), ForeColor = Theme.Text, Checked = !settings.CalendarFull };
-            var month = new RadioButton { Text = "The whole month", AutoSize = true, Location = new Point(ContentX + 196, y + 26), ForeColor = Theme.Text, Checked = settings.CalendarFull };
-            EventHandler pick = delegate
-            {
-                if (loading || settings.CalendarFull == month.Checked) return;
-                settings.CalendarFull = month.Checked;
-                app.ApplySettings();
-            };
-            today.CheckedChanged += pick;
-            month.CheckedChanged += pick;
-            page.Controls.Add(today);
-            page.Controls.Add(month);
+            AddSection("CALENDAR", Color.FromArgb(255, 132, 102), y);
+            AddLabel("Full monitor: a red dot on the date means something is on.", ContentX + 4, y + 28, Theme.Muted);
             var open = DarkButton("Open calendar", new Point(ContentX + ContentW - 110, y + 22), new Size(110, 26));
             open.Click += delegate { app.OpenCalendar(DateTime.Today, null, false); };
             page.Controls.Add(open);

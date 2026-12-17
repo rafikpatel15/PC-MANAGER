@@ -1702,6 +1702,9 @@ namespace PCManager
                     Save(toolsDrawer.DrawForSnapshot(PopupK), "tools.png");
                     todayDrawer.Preview = SampleDay();
                     Save(todayDrawer.DrawForSnapshot(PopupK), "today.png");
+                    todayDrawer.ShowTab(2);
+                    Save(todayDrawer.DrawForSnapshot(PopupK), "today-week.png");
+                    todayDrawer.ShowTab(0);
                     todayDrawer.Preview = null;
                     // The Speakers pop-out: casting to a made-up speaker, then idle.
                     spkDrawer.Preview = new List<CastDevice>

@@ -465,16 +465,21 @@ namespace PCManager
     }
 
     // --------------------------------------------------------- today drawer --
-    // From the Today bead: today (or yesterday) at a glance: screen time, the CPU's peak (when,
-    // and the app behind it), memory's average, the data used and the CPU's average, then the apps
-    // used most with a bar each, and a button that opens the day's report. Redrawn each second.
+    // From the Today bead: today, yesterday or the last 7 days at a glance: screen time, the CPU's
+    // peak (when, and the app behind it), memory's average, the data used and the CPU's average,
+    // then the apps used most with a bar each, and a button that opens the day's report (on Week,
+    // the weekly report). Redrawn each second.
     class TodayDrawer : Drawer
     {
         const float W = 340, Pad = 14, Gap = 8, Row1 = 44, TopH = 78, MidH = 62, AppRowH = 22;
-        const int ReportPart = 1, TodayTab = 2, YesterdayTab = 3, AppRows = 6;
+        const int ReportPart = 1, TodayTab = 2, YesterdayTab = 3, WeekTab = 4, AppRows = 6;
+        static readonly string[] TabNames = { "Today", "Yesterday", "Week" };
 
-        bool yesterday;
-        DayStats shownYesterday;
+        int view;                 // 0 today, 1 yesterday, 2 the last 7 days
+        bool yesterday { get { return view == 1; } }
+        bool week { get { return view == 2; } }
+        DayStats shownYesterday, shownWeek;
+        int weekDays;             // days of the 7 with anything recorded
         public DayStats Preview; // for --snapshot: shown instead of the real day
 
         public TodayDrawer(MonitorApp app) : base(app) { }
@@ -487,36 +492,63 @@ namespace PCManager
         static float FootY { get { return AppsTop + AppsH + 10; } }
         static float H { get { return FootY + 28 + Pad; } }
         static RectangleF ReportRect { get { return new RectangleF(W - Pad - 130, FootY, 130, 28); } }
-        static RectangleF TabRect(int i) { return new RectangleF(W - 44 - (2 - i) * 74, 12, 70, 20); }
+        static RectangleF TabRect(int i) { return new RectangleF(W - 44 - (3 - i) * 62, 12, 58, 20); }
 
         protected override SizeF BaseSize { get { return new SizeF(W, H); } }
 
-        protected override void Opening() { yesterday = false; shownYesterday = null; }
+        protected override void Opening() { view = 0; shownYesterday = shownWeek = null; }
+
+        // For --snapshot: a tab with the made-up day.
+        public void ShowTab(int tab) { view = tab; shownWeek = null; }
 
         DayStats Day
         {
             get
             {
+                if (week) return shownWeek ?? (shownWeek = Week());
                 if (Preview != null) return Preview;
                 if (!yesterday) return app.DayLog.Today;
                 return shownYesterday ?? (shownYesterday = DayLog.LoadDay(DateTime.Today.AddDays(-1)) ?? new DayStats { Day = DateTime.Today.AddDays(-1) });
             }
         }
 
+        // The last 7 days (today as it stands) added up: time, data and app times summed, CPU and
+        // memory averaged over the days that have any, the busiest moment of the week as its peak.
+        DayStats Week()
+        {
+            var days = new List<DayStats>();
+            for (int i = 6; i >= 0; i--)
+            {
+                var day = DateTime.Today.AddDays(-i);
+                var s = Preview != null ? (i == 0 ? Preview : null) : i == 0 ? app.DayLog.Today : DayLog.LoadDay(day);
+                if (s != null && !s.Empty) days.Add(s);
+            }
+            weekDays = days.Count;
+            var w = new DayStats { Day = DateTime.Today };
+            foreach (var s in days)
+            {
+                w.Active += s.Active; w.Down += s.Down; w.Up += s.Up;
+                w.CpuSum += s.CpuSum; w.CpuN += s.CpuN; w.RamSum += s.RamSum; w.RamN += s.RamN;
+                w.RamPeak = Math.Max(w.RamPeak, s.RamPeak);
+                if (s.CpuPeak > w.CpuPeak) { w.CpuPeak = s.CpuPeak; w.CpuPeakAt = s.CpuPeakAt; w.CpuPeakApp = s.CpuPeakApp; }
+                foreach (var a in s.Apps) { long v; w.Apps.TryGetValue(a.Key, out v); w.Apps[a.Key] = v + a.Value; }
+            }
+            return w;
+        }
+
         protected override int PartAt(PointF u)
         {
             if (ReportRect.Contains(u)) return ReportPart;
-            if (TabRect(0).Contains(u)) return TodayTab;
-            if (TabRect(1).Contains(u)) return YesterdayTab;
+            for (int i = 0; i < 3; i++) if (TabRect(i).Contains(u)) return TodayTab + i;
             return -1;
         }
 
         protected override void ClickPart(int part, PointF u)
         {
-            if (part == TodayTab || part == YesterdayTab)
+            if (part >= TodayTab && part <= WeekTab)
             {
-                yesterday = part == YesterdayTab;
-                shownYesterday = null;
+                view = part - TodayTab;
+                shownYesterday = shownWeek = null;
                 Render();
                 return;
             }
@@ -524,8 +556,7 @@ namespace PCManager
             try
             {
                 if (!yesterday) app.DayLog.Save();
-                var s = Day;
-                string file = DayLog.WriteReport(s);
+                string file = week ? WeeklyReport.MakeNow() : DayLog.WriteReport(Day);
                 app.CloseDrawers();
                 MonitorApp.Open(file);
             }
@@ -541,13 +572,13 @@ namespace PCManager
             var s = Day;
             Gfx.GlassPanel(g, new RectangleF(0.5f * k, 0.5f * k, W * k - k, H * k - k), 18 * k, k, TOrange, MainWidget.EdgeB, MainWidget.EdgeC, Color.Empty);
             DrawClose(g, k);
-            Gfx.Text(g, yesterday ? "Yesterday" : "Today", f.Title, Gfx.Ink, (Pad + 4) * k, (Pad - 3) * k);
-            for (int i = 0; i < 2; i++)
+            Gfx.TextFit(g, week ? "7 days" : TabNames[view], f.Title, Gfx.Ink, (Pad + 4) * k, (Pad - 3) * k, (TabRect(0).X - Pad - 8) * k);
+            for (int i = 0; i < 3; i++)
             {
                 var r = S(TabRect(i), k);
-                bool on = yesterday == (i == 1), hot = hotPart == TodayTab + i;
+                bool on = view == i, hot = hotPart == TodayTab + i;
                 Gfx.FillRounded(g, r, r.Height / 2, on ? TOrange : Color.FromArgb(hot ? 60 : 30, 255, 255, 255));
-                Gfx.Text(g, i == 0 ? "Today" : "Yesterday", f.Tiny, on || hot ? Color.White : Gfx.InkSoft, r.X + r.Width / 2, r.Y + (r.Height - f.Tiny.GetHeight(g)) / 2, StringAlignment.Center);
+                Gfx.Text(g, TabNames[i], f.Tiny, on || hot ? Color.White : Gfx.InkSoft, r.X + r.Width / 2, r.Y + (r.Height - f.Tiny.GetHeight(g)) / 2, StringAlignment.Center);
             }
 
             // Screen time, peak CPU, average memory.
@@ -557,12 +588,12 @@ namespace PCManager
             Tile(g, k, a, TViolet);
             TileLabel(g, k, a, "Screen time");
             Big(g, Short(s.Active), 22 * k, 12 * k, Color.White, (a.X + 10) * k, (a.Y + 24) * k, (a.Width - 20) * k);
-            Sub(g, k, a, app.Settings.ScreenTime ? "in active use" : "app times off");
+            Sub(g, k, a, week ? (weekDays > 0 ? Short(s.Active / weekDays) + " a day" : "nothing yet") : app.Settings.ScreenTime ? "in active use" : "app times off");
             bool any = s.CpuN > 0;
             Tile(g, k, b, !any ? TBlue : s.CpuPeak >= 85 ? TRed : TOrange);
             TileLabel(g, k, b, "Peak CPU");
             Big(g, any ? s.CpuPeak.ToString("0") + "%" : "—", 22 * k, 12 * k, Color.White, (b.X + 10) * k, (b.Y + 24) * k, (b.Width - 20) * k);
-            Sub(g, k, b, any ? "at " + Fmt.Time(s.CpuPeakAt) : "");
+            Sub(g, k, b, !any ? "" : week ? s.CpuPeakAt.ToString("ddd", CultureInfo.CurrentCulture) + " " + Fmt.Time(s.CpuPeakAt) : "at " + Fmt.Time(s.CpuPeakAt));
             Tile(g, k, c, TBlue);
             TileLabel(g, k, c, "Average RAM");
             Big(g, s.RamN > 0 ? s.RamAvg.ToString("0") + "%" : "—", 22 * k, 12 * k, Color.White, (c.X + 10) * k, (c.Y + 24) * k, (c.Width - 20) * k);
@@ -602,7 +633,7 @@ namespace PCManager
             }
 
             Gfx.Text(g, "Kept " + DayLog.KeepDays + " days, on this PC only", f.Tiny, Gfx.InkSoft, (Pad + 2) * k, (FootY + 7) * k);
-            PillButton(g, k, ReportRect, "Open report", TOrange, hotPart == ReportPart);
+            PillButton(g, k, ReportRect, week ? "Week report" : "Open report", TOrange, hotPart == ReportPart);
         }
 
         static string Short(long seconds)

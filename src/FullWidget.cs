@@ -42,9 +42,9 @@ namespace PCManager
         enum Sec { System, Battery, Weather, Network, Music, Volume, Downloads, Calendar }
 
         // What the mouse can be over: a few fixed parts, or a section's body (SectionPart + Sec).
-        const int PNone = -1, PHeader = 0, PTitle = 1, PMusicBead = 2, PPowerBead = 3, PRestart = 4, PShutDown = 5,
+        const int PNone = -1, PHeader = 0, PTitle = 1, PPowerBead = 3,
                   PPrev = 6, PPlay = 7, PNext = 8, PSpeaker = 9, PVolume = 10, PGrip = 11, PFaceBead = 13,
-                  PTodayBead = 15, PLibrary = 16, PAddLink = 17, PNetReset = 18, PToolsBead = 19, SectionPart = 100;
+                  PTodayBead = 15, PLibrary = 16, PAddLink = 17, PNetReset = 18, PToolsBead = 19, PDate = 20, SectionPart = 100;
 
         // Each section's colours: its own hue (Tint) running diagonally into a partner hue (Tint2)
         // across its glass panel.
@@ -192,6 +192,7 @@ namespace PCManager
             bool music = MusicShows;
             foreach (Sec s in Enum.GetValues(typeof(Sec)))
             {
+                if (s == Sec.Calendar) continue; // the date sits beside the CPU tile now; the agenda opens from it
                 if (s == Sec.Music && !music) continue;
                 if (s == Sec.Battery && !app.Data.HasBattery) continue; // a battery section only on laptops
                 if (!app.Settings.FullShows(s.ToString())) continue; // turned off in Settings > General
@@ -215,10 +216,10 @@ namespace PCManager
 
         float BandCy { get { return V3Glass.Bezel + 0.5f + BandH / 2; } }
         const float BandLeft = 12; // where the band's first bead sits
-        // The band's beads, as Mini's: the player, the other face, Today and PC tools from the left,
-        // and Power (when on in Settings) at the right end.
-        static readonly int[] BeadParts = { PMusicBead, PFaceBead, PTodayBead, PToolsBead, PPowerBead };
-        int BeadCount { get { return 4 + (app.Settings.PowerButton ? 1 : 0); } }
+        // The band's beads: the other face, Today and PC tools from the left, and Power (when on in
+        // Settings) at the right end. No player bead: the Volume card's Speakers pop-out opens the library.
+        static readonly int[] BeadParts = { PFaceBead, PTodayBead, PToolsBead, PPowerBead };
+        int BeadCount { get { return 3 + (app.Settings.PowerButton ? 1 : 0); } }
         RectangleF BeadRect(int i)
         {
             float x = BeadParts[i] == PPowerBead ? W - 12 - BeadD : BandLeft + i * (BeadD + BeadGap);
@@ -226,22 +227,15 @@ namespace PCManager
         }
         bool BeadLit(int part)
         {
-            return part == PMusicBead ? app.PlayerOpen || previewLit : part == PTodayBead ? app.TodayOpen : part == PToolsBead && app.ToolsOpen;
+            return part == PTodayBead ? app.TodayOpen : part == PToolsBead && app.ToolsOpen;
         }
         RectangleF GripRect { get { return new RectangleF(W - 13, baseH - 13, 12, 12); } }
 
-        // The system section: the CPU tile and the up time tile side by side, as in the System pop-out.
+        // The system section: the CPU tile (with the up time in small text) and today's date side by
+        // side. The date tile opens the calendar; a dot on it says something is planned.
         const float TileGap = 5;
         RectangleF CpuTile { get { var b = Box(Sec.System); return new RectangleF(b.X, b.Y, (b.Width - TileGap) / 2, SysH); } }
-        RectangleF UpTile { get { var b = Box(Sec.System); float w = (b.Width - TileGap) / 2; return new RectangleF(b.X + w + TileGap, b.Y, w, SysH); } }
-
-        // Restart and Shut down icons, at the CPU tile's top right.
-        RectangleF PowerIcon(int i)
-        {
-            var b = CpuTile;
-            float size = 16, gap = 2, right = b.Right - 4, top = b.Y + 4;
-            return i == 0 ? new RectangleF(right - 2 * size - gap, top, size, size) : new RectangleF(right - size, top, size, size);
-        }
+        RectangleF DateTile { get { var b = Box(Sec.System); float w = (b.Width - TileGap) / 2; return new RectangleF(b.X + w + TileGap, b.Y, w, SysH); } }
         // The music section's parts.
         RectangleF MusicButton(int i) // 0 previous, 1 play/pause, 2 next, 3 the library
         {
@@ -281,8 +275,7 @@ namespace PCManager
                 switch (it.Kind)
                 {
                     case Sec.System:
-                        if (app.Settings.PowerButton)
-                            for (int i = 0; i < 2; i++) if (PowerIcon(i).Contains(u)) return i == 0 ? PRestart : PShutDown;
+                        if (u.X >= DateTile.X - TileGap / 2) return PDate;
                         break;
                     case Sec.Downloads:
                         if (RectangleF.Inflate(AddLinkRect, 2, 2).Contains(u)) return PAddLink;
@@ -413,7 +406,7 @@ namespace PCManager
         // The title band: the beads.
         void DrawBand(Graphics g, float k)
         {
-            string key = hot + "|" + pressing + "|" + downPart + "|" + BeadLit(PMusicBead) + BeadLit(PTodayBead) + BeadLit(PToolsBead) + "|" + BeadCount;
+            string key = hot + "|" + pressing + "|" + downPart + "|" + BeadLit(PTodayBead) + BeadLit(PToolsBead) + "|" + BeadCount;
             var band = new RectangleF(V3Glass.Bezel, V3Glass.Bezel, W - 2 * V3Glass.Bezel, BandH + 1);
             Cached(g, "band", S(band, k), 2, key, cg =>
             {
@@ -424,7 +417,6 @@ namespace PCManager
                     var r = S(BeadRect(i), k);
                     switch (part)
                     {
-                        case PMusicBead: V3Glass.Bead(cg, r, k, true, isHot, down, lit); break;
                         case PFaceBead: V3Glass.Bead(cg, r, k, V3Glass.FaceBead, V3Glass.MiniGlyph, 0.5f, isHot, down, lit); break;
                         case PTodayBead: V3Glass.Bead(cg, r, k, V3Glass.TodayBead, V3Glass.TodayGlyph, 0.52f, isHot, down, lit); break;
                         case PToolsBead: V3Glass.Bead(cg, r, k, V3Glass.ToolsBead, V3Glass.ToolsGlyph, 0.52f, isHot, down, lit); break;
@@ -589,7 +581,7 @@ namespace PCManager
                     {
                         // The two tiles change a little each second; drawn again only when what they show changes.
                         string key = lit + "|" + (d.Ready ? Math.Round(d.CpuNow).ToString() : "-") + "|" + d.Ghz.ToString("0.00", CultureInfo.InvariantCulture) + "|" +
-                                     (int)d.Uptime.TotalMinutes + "|" + hot + "|" + pressing + downPart + "|" + app.Settings.PowerButton;
+                                     (int)d.Uptime.TotalMinutes + "|" + hot + "|" + DateTime.Today.Ticks + "|" + calendarVersion + "|" + OnToday() + LaterThisWeek();
                         Cached(g, "system", panel, PanelPad, key + gk, cg =>
                         {
                             Panel(cg, panel, k, it.Kind, lit);
@@ -851,26 +843,56 @@ namespace PCManager
         void DrawSystem(Graphics g, float k)
         {
             var d = app.Data;
+            var soft = Color.FromArgb(230, 255, 255, 255);
             var cpu = S(CpuTile, k);
-            var up = S(UpTile, k);
             Gfx.SolidCard(g, cpu, 10 * k, k, d.CpuNow >= 85 ? TRed : d.CpuNow >= 60 ? TOrange : TTeal, false);
             TileLabel(g, k, cpu, "CPU", 30 * k);
-            BigText(g, d.Ready ? Math.Round(d.CpuNow) + "%" : "\u2026", 25 * k, 14 * k, Color.White, cpu.X + 8 * k, cpu.Y + 15 * k, cpu.Width - 16 * k);
             if (d.Ready && d.Ghz > 0)
-                Gfx.TextFit(g, "at " + d.Ghz.ToString("0.00", CultureInfo.InvariantCulture) + " GHz", fonts.Tiny, Color.FromArgb(230, 255, 255, 255), cpu.X + 8 * k, cpu.Bottom - 15 * k, cpu.Width - 16 * k);
-
-            Gfx.SolidCard(g, up, 10 * k, k, TViolet, false);
-            TileLabel(g, k, up, "Up time", up.Width - 16 * k);
-            BigText(g, d.Ready ? UpText(d.Uptime) : "\u2026", 17 * k, 9 * k, Color.White, up.X + 8 * k, up.Y + 19 * k, up.Width - 16 * k);
+                Gfx.Text(g, d.Ghz.ToString("0.00", CultureInfo.InvariantCulture) + " GHz", fonts.Tiny, soft, cpu.Right - 7 * k, cpu.Y + 5 * k, StringAlignment.Far);
+            BigText(g, d.Ready ? Math.Round(d.CpuNow) + "%" : "…", 25 * k, 14 * k, Color.White, cpu.X + 8 * k, cpu.Y + 15 * k, cpu.Width - 16 * k);
             if (d.Ready)
-                Gfx.TextFit(g, (DateTime.Now - d.Uptime).ToString("ddd h:mm tt", CultureInfo.CurrentCulture), fonts.Tiny, Color.FromArgb(230, 255, 255, 255), up.X + 8 * k, up.Bottom - 15 * k, up.Width - 16 * k);
-            if (app.Settings.PowerButton)
-                for (int i = 0; i < 2; i++)
-                {
-                    int part = i == 0 ? PRestart : PShutDown;
-                    bool isHot = hot == part;
-                    IconButton(g, k, S(PowerIcon(i), k), i == 0 ? "" : "", i == 0 ? C(200, 230, 255) : C(255, 190, 180), isHot, isHot && pressing && downPart == part);
-                }
+                Gfx.TextFit(g, "Up " + UpText(d.Uptime), fonts.Tiny, soft, cpu.X + 8 * k, cpu.Bottom - 15 * k, cpu.Width - 16 * k);
+
+            // Today's date: the weekday, the day and month large, the year; a red dot with how many
+            // things are on today, or a small white dot when something comes later this week.
+            var day = S(DateTile, k);
+            var today = DateTime.Today;
+            bool dateHot = hot == PDate;
+            Gfx.SolidCard(g, day, 10 * k, k, dateHot ? C(146, 96, 232) : TViolet, false);
+            TileLabel(g, k, day, today.ToString("dddd", CultureInfo.CurrentCulture), day.Width - 30 * k);
+            BigText(g, today.ToString("MMM d", CultureInfo.CurrentCulture), 21 * k, 12 * k, Color.White, day.X + 8 * k, day.Y + 17 * k, day.Width - 14 * k);
+            Gfx.TextFit(g, today.ToString("yyyy", CultureInfo.CurrentCulture), fonts.Tiny, soft, day.X + 8 * k, day.Bottom - 15 * k, day.Width - 16 * k);
+            int on = OnToday();
+            if (on > 0)
+            {
+                float r = 7 * k, cx = day.Right - 9 * k, cy = day.Y + 9 * k;
+                using (var b = new SolidBrush(Color.FromArgb(70, 0, 0, 0))) g.FillEllipse(b, cx - r - 1 * k, cy - r + 0.5f * k, 2 * r + 2 * k, 2 * r + 2 * k);
+                using (var b = new SolidBrush(C(255, 59, 48))) g.FillEllipse(b, cx - r, cy - r, 2 * r, 2 * r);
+                using (var pen = new Pen(Color.White, 1.4f * k)) g.DrawEllipse(pen, cx - r, cy - r, 2 * r, 2 * r);
+                Gfx.Text(g, on > 9 ? "9+" : on.ToString(CultureInfo.InvariantCulture), fonts.Tiny, Color.White, cx, cy - fonts.Tiny.GetHeight(g) / 2, StringAlignment.Center);
+            }
+            else if (LaterThisWeek())
+            {
+                float r = 3.5f * k, cx = day.Right - 10 * k, cy = day.Y + 10 * k;
+                using (var b = new SolidBrush(Color.White)) g.FillEllipse(b, cx - r, cy - r, 2 * r, 2 * r);
+            }
+        }
+
+        // Things on today still to come (holidays, notes, reminders not yet past).
+        int OnToday()
+        {
+            var now = DateTime.Now;
+            return app.Calendar.On(DateTime.Today).Count(i => !(i.HasTime && (i.Done || i.When < now.AddMinutes(-30))));
+        }
+
+        // Anything on the days left in this week (after today).
+        bool LaterThisWeek()
+        {
+            var today = DateTime.Today;
+            int left = 6 - ((int)today.DayOfWeek - FirstDay + 7) % 7;
+            for (int i = 1; i <= left; i++)
+                if (app.Calendar.On(today.AddDays(i)).Count > 0) return true;
+            return false;
         }
 
         // ---- battery (laptops): its own section ----------------------------------------------------
@@ -908,8 +930,8 @@ namespace PCManager
             using (var pen = new Pen(Gfx.Lighten(color, 0.4f), 2f * k) { LineJoin = LineJoin.Round }) g.DrawLines(pen, pts);
         }
 
-        // ---- network: tiles as in the Network pop-out: download blue and large, upload yellow and smaller,
-        // with this PC's address on top of the upload.
+        // ---- network: download blue and large; beside it two small boxes, this PC's address (pink)
+        // over the upload speed (orange).
         void DrawNetwork(Graphics g, float k, RectangleF box)
         {
             var d = app.Data;
@@ -932,16 +954,24 @@ namespace PCManager
             float nw = BigText(g, dn, 30 * k, 16 * k, Color.White, down.X + 8 * k, down.Y + 15 * k, down.Width - 16 * k - uw - 4 * k);
             Gfx.Text(g, du, fonts.Tiny, Color.FromArgb(235, 255, 255, 255), down.X + 8 * k + nw + 4 * k, down.Y + 36 * k);
 
-            // Upload: the address across its top, the speed under it.
-            Gfx.SolidCard(g, up, 10 * k, k, TGold, false);
+            // Beside it, two small boxes: this PC's address on top (pink), the upload speed under it (orange).
+            var soft = Color.FromArgb(225, 255, 255, 255);
+            float half = (up.Height - gap) / 2;
+            var ipBox = new RectangleF(up.X, up.Y, up.Width, half);
+            var upBox = new RectangleF(up.X, up.Y + half + gap, up.Width, half);
+
+            Gfx.SolidCard(g, ipBox, 8 * k, k, C(200, 52, 140), false);
+            Gfx.TextFit(g, "IP ADDRESS", fonts.Tiny, soft, ipBox.X + 7 * k, ipBox.Y + 3 * k, ipBox.Width - 14 * k);
             string ip = !n.Connected && d.Ready ? "Offline" : string.IsNullOrEmpty(n.Ip) ? "-" : n.Ip;
-            Gfx.TextFit(g, ip, fonts.Tiny, Color.White, up.X + 7 * k, up.Y + 5 * k, up.Width - 14 * k);
+            BigText(g, ip, 11.5f * k, 7.5f * k, Color.White, ipBox.X + 7 * k, ipBox.Y + 14 * k, ipBox.Width - 13 * k);
+
+            Gfx.SolidCard(g, upBox, 8 * k, k, C(226, 112, 20), false);
+            Gfx.TextFit(g, Fmt.Up + " UPLOAD", fonts.Tiny, soft, upBox.X + 7 * k, upBox.Y + 3 * k, upBox.Width - 14 * k);
             string un, uu;
             Fmt.RateParts(NetUp, out un, out uu);
             float uuw = Gfx.Measure(g, uu, fonts.Tiny);
-            float unw = BigText(g, un, 19 * k, 11 * k, Color.White, up.X + 7 * k, up.Y + 19 * k, up.Width - 14 * k - uuw - 3 * k);
-            Gfx.Text(g, uu, fonts.Tiny, Color.FromArgb(235, 255, 255, 255), up.X + 7 * k + unw + 3 * k, up.Y + 28 * k);
-            Gfx.TextFit(g, Fmt.Up + "  Upload", fonts.Tiny, Color.FromArgb(230, 255, 255, 255), up.X + 7 * k, up.Bottom - 15 * k, up.Width - 14 * k);
+            float unw = BigText(g, un, 12.5f * k, 8 * k, Color.White, upBox.X + 7 * k, upBox.Y + 13.5f * k, upBox.Width - 14 * k - uuw - 3 * k);
+            Gfx.Text(g, uu, fonts.Tiny, soft, upBox.X + 7 * k + unw + 3 * k, upBox.Y + 16 * k);
         }
         double NetDown { get { return app.Data.Net.Down; } }
         double NetUp { get { return app.Data.Net.Up; } }
@@ -1693,14 +1723,12 @@ namespace PCManager
             var p = app.Player;
             switch (part)
             {
-                case PMusicBead: Render(); AnchorAt(V3Glass.Bezel); app.TogglePlayer(); break;
                 case PFaceBead: Render(); app.SetLayout(FaceLayout.Mini); break;
                 case PTodayBead: Render(); AnchorAt(V3Glass.Bezel); app.ToggleToday(); break;
                 case PLibrary: Render(); AnchorAt(PanelOf(Box(Sec.Music)).Y); app.OpenPlayerLibrary(); break;
                 case PToolsBead: Render(); AnchorAt(V3Glass.Bezel); app.ToggleTools(); break;
                 case PPowerBead: Render(); app.ShowPowerMenu(ScreenRect(BeadRect(BeadCount - 1))); break;
-                case PRestart: Render(); app.ShowPowerMenu(ScreenRect(PowerIcon(0)), 1); break;
-                case PShutDown: Render(); app.ShowPowerMenu(ScreenRect(PowerIcon(1)), 2); break;
+                case PDate: Render(); AnchorAt(PanelOf(Box(Sec.System)).Y); app.ToggleCalendar(); break;
                 case PPrev: Render(); p.Prev(); break;
                 case PNext: Render(); p.Next(); break;
                 case PPlay:

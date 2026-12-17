@@ -39,3 +39,10 @@ Compile 'PCManager.exe' @(Get-ChildItem "$root\src" -Filter *.cs -Recurse | ForE
 if (Test-Path "$root\host\Program.cs") {
     Compile 'PCManagerHost.exe' @("$root\host\Program.cs", "$root\src\Engine\Paths.cs") @('/target:exe')
 }
+
+# The browser extension always carries the app's version (reloadIfUpdated in the extension reloads it when this changes).
+$appVersion = (Get-Item "$Out\PCManager.exe").VersionInfo.ProductVersion
+$manifestPath = Join-Path $root 'extension\manifest.json'
+$manifest = [IO.File]::ReadAllText($manifestPath)
+$stamped = [regex]::Replace($manifest, '("version"\s*:\s*")[^"]*(")', "`${1}$appVersion`${2}", 1)
+if ($stamped -ne $manifest) { [IO.File]::WriteAllText($manifestPath, $stamped, (New-Object Text.UTF8Encoding($false))); Write-Host "Extension version set to $appVersion" }

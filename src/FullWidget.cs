@@ -31,15 +31,16 @@ namespace PCManager
         // glass; Top before the first section, Gap between sections, Bottom after the last.
         const float W = 200, BandH = 38, X0 = 10, TopGap = 7, Gap = 14, BottomGap = 8;
         const float BeadD = 32, BeadGap = 4;
-        const float WeatherH = 60, SysH = 58, BatteryH = 40, NetworkH = 64, MusicH = 66, VolumeH = 37, DownloadsH = 37;
+        const float WeatherH = 60, SysH = 58, BatteryH = 40, NetworkH = 64, MusicH = 31, VolumeH = 37, DownloadsH = 37;
         const float CalHead = 27, CalWeek = 15, CalRow = 18, CalFoot = 29, CalPad = 7;
-        // The music card stays this long after the music stops, then the column closes up.
-        static readonly TimeSpan MusicLinger = TimeSpan.FromMinutes(5);
+        // The music card goes this soon after the music pauses or stops (long enough not to blink
+        // between two songs), and the column closes up.
+        static readonly TimeSpan MusicLinger = TimeSpan.FromSeconds(3);
         static float CW { get { return W - 2 * X0; } }
 
         // System: the CPU graph with a usage bar under it for RAM, each drive and the battery.
         // Downloads: one slim line (how many, how far, how fast; or today's tally), "+" to add a link.
-        enum Sec { System, Battery, Weather, Network, Music, Volume, Downloads, Calendar }
+        enum Sec { System, Battery, Weather, Network, Volume, Music, Downloads, Calendar }
 
         // What the mouse can be over: a few fixed parts, or a section's body (SectionPart + Sec).
         const int PNone = -1, PHeader = 0, PTitle = 1, PPowerBead = 3,
@@ -171,8 +172,8 @@ namespace PCManager
         // The calendar card's tidy form: a date tile with what's on beside it.
         const float CalTodayH = 68, CalTile = 56;
 
-        // The music card shows while music plays and for MusicLinger after it stops or pauses
-        // (so it can be resumed with one click); otherwise it's left out and the column is shorter.
+        // The music card (a slim row under Volume) shows only while music plays; otherwise it's left
+        // out and the column is shorter.
         DateTime musicLastPlaying = DateTime.MinValue;
         bool MusicShows
         {
@@ -237,17 +238,20 @@ namespace PCManager
         RectangleF CpuTile { get { var b = Box(Sec.System); return new RectangleF(b.X, b.Y, (b.Width - TileGap) / 2, SysH); } }
         RectangleF DateTile { get { var b = Box(Sec.System); float w = (b.Width - TileGap) / 2; return new RectangleF(b.X + w + TileGap, b.Y, w, SysH); } }
         // The music section's parts.
-        RectangleF MusicButton(int i) // 0 previous, 1 play/pause, 2 next, 3 the library
+        // One slim row: the song and artist at the left, a small spectrum, then previous / play-pause /
+        // next at the right; the progress line along the bottom.
+        RectangleF MusicButton(int i) // 0 previous, 1 play/pause, 2 next
         {
             var b = Box(Sec.Music);
-            float x = b.X + 6, y = b.Y + 36;
-            if (i == 0) return new RectangleF(x, y + 1, 20, 20);
-            if (i == 1) return new RectangleF(x + 24, y - 1, 24, 24);
-            if (i == 2) return new RectangleF(x + 52, y + 1, 20, 20);
-            return new RectangleF(x + 76, y + 1, 20, 20);
+            float right = b.Right - 3, y = b.Y + 3;
+            var next = new RectangleF(right - 18, y + 2, 18, 18);
+            var play = new RectangleF(next.X - 2 - 22, y, 22, 22);
+            if (i == 2) return next;
+            if (i == 1) return play;
+            return new RectangleF(play.X - 2 - 18, y + 2, 18, 18);
         }
-        RectangleF SpectrumRect { get { var b = Box(Sec.Music); return new RectangleF(b.X + 104, b.Y + 35, b.Width - 110, 22); } }
-        RectangleF ProgressRect { get { var b = Box(Sec.Music); return new RectangleF(b.X + 6, b.Y + 60, b.Width - 12, 3); } }
+        RectangleF SpectrumRect { get { var b = Box(Sec.Music); var prev = MusicButton(0); return new RectangleF(prev.X - 5 - 28, b.Y + 6, 28, 16); } }
+        RectangleF ProgressRect { get { var b = Box(Sec.Music); return new RectangleF(b.X + 5, b.Bottom - 3, b.Width - 10, 2); } }
 
         // The volume section's parts (v3's): the track, the speaker and the LED bar.
         RectangleF VolTrack { get { var b = Box(Sec.Volume); return new RectangleF(b.X, b.Y + 19, b.Width, 18); } }
@@ -281,8 +285,7 @@ namespace PCManager
                         if (RectangleF.Inflate(AddLinkRect, 2, 2).Contains(u)) return PAddLink;
                         break;
                     case Sec.Music:
-                        for (int i = 0; i < 3; i++) if (RectangleF.Inflate(MusicButton(i), 1.5f, 1.5f).Contains(u)) return PPrev + i;
-                        if (RectangleF.Inflate(MusicButton(3), 1.5f, 1.5f).Contains(u)) return PLibrary;
+                        for (int i = 0; i < 3; i++) if (RectangleF.Inflate(MusicButton(i), 1f, 1.5f).Contains(u)) return PPrev + i;
                         break;
                     case Sec.Volume:
                         // The speaker and the bar answer while there's something to set (the PC output, or the
@@ -999,7 +1002,7 @@ namespace PCManager
         // paused, dimmer; nothing loaded, a quiet line saying so. Clicking it (not a button) opens
         // the player.
         static readonly Color[] SpecColors = { C(0, 210, 255), C(150, 100, 255), C(255, 70, 190) };
-        readonly float[] rawBars = new float[32], bars = new float[16];
+        readonly float[] rawBars = new float[32], bars = new float[8];
 
         void DrawMusic(Graphics g, float k, RectangleF box)
         {
@@ -1008,23 +1011,11 @@ namespace PCManager
             var info = p.NowInfo;
             bool playing = p.NowState == PlayState.Playing;
             Track(g, box, k, Sec.Music);
-            float pad = 6 * k, x = box.X + pad, w = box.Width - 2 * pad;
-            if (info == null)
-            {
-                Gfx.TextFit(g, "No music playing", f.Bold, TrackSoft, x, box.Y + 4 * k, w);
-                Gfx.TextFit(g, "Click to open the player", f.Body, Gfx.A(170, TrackSoft), x, box.Y + 19 * k, w);
-            }
-            else
-            {
-                string title = string.IsNullOrEmpty(info.Title) ? "Unknown title" : info.Title;
-                V3Glass.ShadowTextFit(g, title, f.Bold, playing ? Color.White : C(205, 216, 230), x, box.Y + 4 * k, w, k);
-                // The artist stops short of the time (drawn each second by DrawMusicTime); room is
-                // kept for the longest it gets, so the artist doesn't shift as the seconds tick.
-                double dur = p.Duration;
-                float tw = dur > 0 ? Gfx.Measure(g, Fmt.Clock(dur) + " / " + Fmt.Clock(dur), f.Small) : 0;
-                if (!string.IsNullOrEmpty(info.Artist))
-                    Gfx.TextFit(g, info.Artist, f.Body, playing ? Cyan : Gfx.A(185, Cyan), x, box.Y + 19 * k, w - tw - 6 * k);
-            }
+            float x = box.X + 6 * k, w = S(SpectrumRect, k).X - 5 * k - x;
+            string title = info == null ? "Music" : string.IsNullOrEmpty(info.Title) ? "Unknown title" : info.Title;
+            V3Glass.ShadowTextFit(g, title, f.Bold, playing ? Color.White : C(205, 216, 230), x, box.Y + 2.5f * k, w, k);
+            if (info != null && !string.IsNullOrEmpty(info.Artist))
+                Gfx.TextFit(g, info.Artist, f.Small, playing ? Cyan : Gfx.A(185, Cyan), x, box.Y + 15.5f * k, w);
 
             // Previous, play / pause, next: v3's round icon buttons.
             bool any = p.Queue.Count > 0 || info != null;
@@ -1036,10 +1027,6 @@ namespace PCManager
                 var c = i == 1 ? Cyan : any ? C(185, 205, 230) : C(110, 125, 150);
                 IconButton(g, k, S(MusicButton(i), k), glyphs[i], c, isHot, isHot && pressing && downPart == part);
             }
-            {
-                bool isHot = hot == PLibrary;
-                IconButton(g, k, S(MusicButton(3), k), "\uE8F1", C(185, 205, 230), isHot, isHot && pressing && downPart == PLibrary);
-            }
 
             // The progress line's track (its fill is drawn each second by DrawMusicTime).
             var pr = S(ProgressRect, k);
@@ -1047,20 +1034,18 @@ namespace PCManager
 
             // The spectrum's floor: a row of faint dots (its bars are drawn live over it).
             var sp = S(SpectrumRect, k);
-            float gap = 1.6f * k, bw = (sp.Width - gap * (bars.Length - 1)) / bars.Length;
+            float gap = 1.2f * k, bw = (sp.Width - gap * (bars.Length - 1)) / bars.Length;
             using (var b = new SolidBrush(Color.FromArgb(26, 255, 255, 255)))
                 for (int i = 0; i < bars.Length; i++) g.FillRectangle(b, sp.X + i * (bw + gap), sp.Bottom - 1.5f * k, bw, 1.5f * k);
         }
 
-        // What moves each second: the time and the progress line.
+        // What moves each second: the progress line.
         void DrawMusicTime(Graphics g, float k, RectangleF box)
         {
             var p = app.Player;
             if (p.NowInfo == null) return;
             double dur = p.Duration, pos = p.Position;
             if (dur <= 0) return;
-            float pad = 6 * k;
-            Gfx.Text(g, Fmt.Clock(pos) + " / " + Fmt.Clock(dur), fonts.Small, TrackSoft, box.Right - pad, box.Y + 20 * k, StringAlignment.Far);
             var pr = S(ProgressRect, k);
             float share = (float)Math.Max(0, Math.Min(1, pos / dur));
             if (share <= 0) return;
@@ -1078,13 +1063,13 @@ namespace PCManager
             bool anyBar = false;
             for (int i = 0; i < bars.Length; i++)
             {
-                float v = live ? Math.Max(rawBars[2 * i], rawBars[2 * i + 1]) : 0;
+                float v = live ? Math.Max(Math.Max(rawBars[4 * i], rawBars[4 * i + 1]), Math.Max(rawBars[4 * i + 2], rawBars[4 * i + 3])) : 0;
                 bars[i] = v > bars[i] ? v : bars[i] * (live ? 0.86f : 0f);
                 if (bars[i] > 0.01f) anyBar = true;
             }
             if (!anyBar) return;
             var sp = S(SpectrumRect, k);
-            float gap = 1.6f * k, bw = (sp.Width - gap * (bars.Length - 1)) / bars.Length;
+            float gap = 1.2f * k, bw = (sp.Width - gap * (bars.Length - 1)) / bars.Length;
             for (int i = 0; i < bars.Length; i++)
             {
                 float h = Math.Max(1.5f * k, bars[i] * sp.Height);

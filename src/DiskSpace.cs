@@ -160,7 +160,7 @@ namespace PCManager
             foot.Controls.Add(footer);
             list.MultiSelect = false;
             list.HeaderStyle = ColumnHeaderStyle.Nonclickable;
-            Controls.Add(list); Controls.Add(foot); Controls.Add(crumbBar); Controls.Add(bar);
+            Controls.Add(Ui.Box(list, Ui.HRed)); Controls.Add(foot); Controls.Add(crumbBar); Controls.Add(bar);
             Ui.Fit(list, 280, 90, 120, 80, 200);
 
             // the Share column is a bar, drawn over the default text

@@ -62,7 +62,7 @@ namespace PCManager
             BackColor = Theme.Card, ForeColor = Theme.Text, Dock = DockStyle.Fill, Font = new Font("Segoe UI", 9.5F),
             HeaderStyle = ColumnHeaderStyle.Clickable, OwnerDraw = true,
         };
-        readonly TextBox search = new TextBox { Width = 180, BackColor = Theme.Card, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(12, 4, 0, 0) };
+        readonly TextBox search = new TextBox { Width = 180, BackColor = Theme.Card, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(12, 5, 0, 0) };
         readonly Label detailName = new Label { AutoSize = false, AutoEllipsis = true, Font = new Font("Segoe UI Semibold", 10F), ForeColor = Theme.Text, UseMnemonic = false };
         readonly Label detailText = new Label { AutoSize = false, AutoEllipsis = true, ForeColor = Theme.Muted, UseMnemonic = false };
         readonly Label status = new Label { AutoSize = false, AutoEllipsis = true, ForeColor = Theme.Muted, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false };
@@ -94,8 +94,8 @@ namespace PCManager
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
 
             // ---- the toolbar ----
-            var bar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 46, Padding = new Padding(10, 9, 8, 4), BackColor = Theme.Panel, WrapContents = false };
-            var add = Tool("+  Add URL", 92); add.BackColor = Theme.Selected;
+            var bar = new UiBar { Dock = DockStyle.Top, Height = 52, Padding = new Padding(10, 11, 8, 6), BackColor = Theme.Panel, WrapContents = false };
+            var add = Tool("+  Add URL", 92); add.BackColor = Theme.Selected; ((UiButton)add).Accent = Ui.HTeal;
             resumeBtn = Tool("▶  Resume", 84);
             pauseBtn = Tool("❚❚  Pause", 80);
             var pauseAll = Tool("Pause all", 76);
@@ -125,6 +125,7 @@ namespace PCManager
             // The file name takes whatever room the other columns leave.
             list.Resize += delegate { FitNameColumn(); };
             typeof(Control).GetProperty("DoubleBuffered", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(list, true, null);
+            list.SmallImageList = new ImageList { ImageSize = new Size(1, list.Font.Height + 12) };
             list.DrawColumnHeader += DrawHeader;
             list.DrawItem += (s, e) => { };
             list.DrawSubItem += DrawCell;
@@ -140,22 +141,24 @@ namespace PCManager
             list.ContextMenuStrip = RowMenu();
 
             // ---- the details of the picked download, and the status line ----
-            var details = new Panel { Dock = DockStyle.Bottom, Height = 100, BackColor = Theme.Panel, Padding = new Padding(14, 8, 14, 4) };
-            detailName.SetBounds(14, 8, 900, 22);
-            detailText.SetBounds(14, 32, 900, 64);
+            var details = new Panel { Dock = DockStyle.Bottom, Height = 112, BackColor = Theme.Panel };
+            typeof(Control).GetProperty("DoubleBuffered", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(details, true, null);
+            detailName.SetBounds(30, 14, 900, 22);
+            detailText.SetBounds(30, 38, 900, 62);
+            detailName.BackColor = detailText.BackColor = Color.Transparent;
+            details.Paint += DrawDetails;
             detailName.Anchor = detailText.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top;
             details.Controls.Add(detailName);
             details.Controls.Add(detailText);
-            details.Resize += delegate { detailName.Width = detailText.Width = details.ClientSize.Width - 28; };
+            details.Resize += delegate { detailName.Width = detailText.Width = details.ClientSize.Width - detailName.Left * 2; details.Invalidate(); };
             var foot = new Panel { Dock = DockStyle.Bottom, Height = 26, BackColor = Theme.Track, Padding = new Padding(12, 0, 12, 0) };
             foot.Controls.Add(status);
-            var line = new Panel { Dock = DockStyle.Bottom, Height = 1, BackColor = Theme.Track };
-            var split = new Panel { Dock = DockStyle.Left, Width = 1, BackColor = Theme.Track };
+            var side = new Panel { Dock = DockStyle.Left, Width = 180, BackColor = Theme.Panel, Padding = new Padding(10, 12, 0, 10) };
+            filters.Dock = DockStyle.Fill;
+            side.Controls.Add(filters);
 
-            Controls.Add(list);
-            Controls.Add(split);
-            Controls.Add(filters);
-            Controls.Add(line);
+            Controls.Add(Ui.Box(list, Ui.HBlue));
+            Controls.Add(side);
             Controls.Add(details);
             Controls.Add(foot);
             Controls.Add(bar);
@@ -204,7 +207,7 @@ namespace PCManager
             FormClosed += delegate { M.Ticked -= OnTick; BrowserLink.Refreshed -= OnRefreshed; };
             // Laid out in 96-dpi pixels; scaled once for the screen (fonts already follow it).
             if (Math.Abs(app.Scale - 1f) > 0.01f) Scale(new SizeF(app.Scale, app.Scale));
-            filters.ItemHeight = (int)(26 * app.Scale);
+            filters.ItemHeight = (int)(30 * app.Scale);
             Sync();
             FitNameColumn();
         }
@@ -241,8 +244,9 @@ namespace PCManager
         {
             var b = Ui.Btn(text, w);
             b.Margin = new Padding(0, 0, 6, 0);
-            b.AutoSize = true; // wide enough for its label at any text scaling
-            b.Padding = new Padding(4, 0, 4, 0);
+            b.MinimumSize = new Size(w, 28);
+            b.Height = 28;
+            b.Padding = new Padding(6, 0, 6, 0);
             return b;
         }
 
@@ -443,59 +447,128 @@ namespace PCManager
             if (e.Index < 0) return;
             var f = (Filter)filters.Items[e.Index];
             bool on = (e.State & DrawItemState.Selected) != 0 && !f.Heading;
-            using (var b = new SolidBrush(on ? Theme.Selected : Theme.Panel)) e.Graphics.FillRectangle(b, e.Bounds);
-            var r = Rectangle.Inflate(e.Bounds, -12, 0);
+            var g = e.Graphics;
+            using (var b = new SolidBrush(Theme.Panel)) g.FillRectangle(b, e.Bounds);
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            int u = Math.Max(1, e.Bounds.Height / 13); // about 2 px a step
+            var r = new Rectangle(e.Bounds.X, e.Bounds.Y + u, e.Bounds.Width - 4 * u, e.Bounds.Height - 2 * u);
             if (f.Heading)
             {
                 using (var font = new Font("Segoe UI Semibold", 8F))
-                    TextRenderer.DrawText(e.Graphics, f.Name, font, new Rectangle(r.X, r.Y + 6, r.Width, r.Height - 6), Theme.Muted, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+                    TextRenderer.DrawText(g, f.Name, font, new Rectangle(r.X + 6 * u, r.Y + 3 * u, r.Width, r.Height - 3 * u), Theme.Muted, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+                using (var br = new SolidBrush(Theme.Track)) g.FillRectangle(br, r.X + 6 * u + TextRenderer.MeasureText(f.Name, filters.Font).Width, r.Y + r.Height / 2 + 2 * u, r.Width - 6 * u - TextRenderer.MeasureText(f.Name, filters.Font).Width - 4 * u, 1);
                 return;
             }
+            var hue = FilterColor(f.Name);
+            if (on)
+                using (var p = Ui.Round(r, 4 * u))
+                {
+                    using (var br = new SolidBrush(Ui.Mix(hue, Theme.Panel, 0.36))) g.FillPath(br, p);
+                    using (var pen = new Pen(Ui.Mix(hue, Theme.Panel, 0.7))) g.DrawPath(pen, p);
+                }
+            int d = 4 * u;
+            using (var br = new SolidBrush(hue)) g.FillEllipse(br, r.X + 6 * u, r.Y + (r.Height - d) / 2, d, d);
+            var tr = new Rectangle(r.X + 6 * u + d + 5 * u, r.Y, r.Width - 6 * u - d - 5 * u, r.Height);
             bool top = f.Name == "All downloads" || f.Name == "Unfinished" || f.Name == "Finished" || f.Name == "Failed";
             int count = M.Items.Count(f.Has);
-            TextRenderer.DrawText(e.Graphics, (top ? "" : "   ") + f.Name, filters.Font, r, on ? Color.White : Theme.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
-            if (count > 0) TextRenderer.DrawText(e.Graphics, count.ToString(), filters.Font, r, on ? Color.White : Theme.Muted, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+            using (var font = on || top ? new Font("Segoe UI Semibold", filters.Font.SizeInPoints) : null)
+                TextRenderer.DrawText(g, f.Name, font ?? filters.Font, tr, on ? Color.White : Theme.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            if (count > 0)
+            {
+                using (var small = new Font("Segoe UI Semibold", 8F))
+                {
+                    string s = count.ToString();
+                    int w = TextRenderer.MeasureText(s, small).Width + 4 * u, h = r.Height - 6 * u;
+                    var pill = new Rectangle(r.Right - w - 4 * u, r.Y + (r.Height - h) / 2, w, h);
+                    using (var p = Ui.Round(pill, h / 2f))
+                    using (var br = new SolidBrush(on ? hue : Ui.Mix(hue, Theme.Panel, 0.28))) g.FillPath(br, p);
+                    TextRenderer.DrawText(g, s, small, pill, Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                }
+            }
         }
 
         void DrawHeader(object sender, DrawListViewColumnHeaderEventArgs e)
         {
-            using (var br = new SolidBrush(Theme.Track)) e.Graphics.FillRectangle(br, e.Bounds);
             string text = e.Header.Text + (e.ColumnIndex == sortColumn ? (sortDown ? "  ▾" : "  ▴") : "");
-            TextRenderer.DrawText(e.Graphics, text, list.Font, Rectangle.Inflate(e.Bounds, -6, 0), e.ColumnIndex == sortColumn ? Theme.Text : Theme.Muted,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            using (var pen = new Pen(Theme.Panel)) e.Graphics.DrawLine(pen, e.Bounds.Right - 1, e.Bounds.Y + 4, e.Bounds.Right - 1, e.Bounds.Bottom - 4);
+            Ui.DrawHeader(e.Graphics, e.Bounds, text, e.ColumnIndex, list.Font, e.ColumnIndex == sortColumn);
+        }
+
+        // The card round the picked download's details, with its type's colour down the left.
+        void DrawDetails(object sender, PaintEventArgs e)
+        {
+            var c = (Control)sender;
+            var g = e.Graphics;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            float m = detailName.Left / 3f;
+            var r = new RectangleF(m, m * 0.6f, c.ClientSize.Width - 2 * m, c.ClientSize.Height - m * 1.4f);
+            if (r.Width < 20 || r.Height < 20) return;
+            var p1 = Picked();
+            var hue = p1.Count == 1 ? CategoryColor(p1[0].Category) : Ui.HBlue;
+            using (var p = Ui.Round(r, m * 0.8f))
+            {
+                using (var br = new SolidBrush(Theme.Card)) g.FillPath(br, p);
+                var old = g.Clip;
+                g.SetClip(p);
+                using (var br = new SolidBrush(hue)) g.FillRectangle(br, r.X, r.Y, m * 0.4f, r.Height);
+                g.Clip = old;
+                using (var pen = new Pen(Ui.Mix(hue, Theme.Card, 0.45))) g.DrawPath(pen, p);
+            }
+        }
+
+        static Color FilterColor(string name)
+        {
+            switch (name)
+            {
+                case "All downloads": return Ui.HBlue;
+                case "Unfinished": return Ui.HCyan;
+                case "Finished": return Ui.HGreen;
+                case "Failed": return Ui.HRed;
+                default: return CategoryColor(name);
+            }
         }
 
         void DrawCell(object sender, DrawListViewSubItemEventArgs e)
         {
             var d = (DownloadItem)e.Item.Tag;
             bool sel = e.Item.Selected;
-            using (var br = new SolidBrush(sel ? Theme.Selected : Theme.Card)) e.Graphics.FillRectangle(br, e.Bounds);
-            var r = Rectangle.Inflate(e.Bounds, -6, 0);
+            Ui.DrawRow(e.Graphics, e.Bounds, e.ItemIndex, sel, e.ColumnIndex == 0);
+            var r = Rectangle.Inflate(e.Bounds, -8, 0);
             if (e.ColumnIndex == 0)
             {
                 // A small badge with the file's type, then its name.
-                var badge = new Rectangle(r.X, r.Y + (r.Height - 16) / 2, 34, 16);
-                using (var br = new SolidBrush(CategoryColor(d.Category))) e.Graphics.FillRectangle(br, badge);
+                int bh = Math.Min(r.Height - 8, list.Font.Height + 1);
+                var badge = new Rectangle(r.X + 2, r.Y + (r.Height - bh) / 2, bh * 2 + 4, bh);
+                e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                using (var p = Ui.Round(badge, 3))
+                using (var br = new SolidBrush(CategoryColor(d.Category))) e.Graphics.FillPath(br, p);
                 using (var font = new Font("Segoe UI Semibold", 7F))
                     TextRenderer.DrawText(e.Graphics, d.Ext, font, badge, Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                 r = new Rectangle(badge.Right + 6, r.Y, r.Right - badge.Right - 6, r.Height);
-                TextRenderer.DrawText(e.Graphics, e.SubItem.Text, list.Font, r, Theme.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                TextRenderer.DrawText(e.Graphics, e.SubItem.Text, list.Font, r, sel ? Color.White : Theme.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
                 return;
             }
             if (e.ColumnIndex == 2)
             {
                 // The progress bar with the state written over it.
-                var bar = new Rectangle(r.X, r.Y + 3, r.Width, r.Height - 6);
-                using (var br = new SolidBrush(Theme.Track)) e.Graphics.FillRectangle(br, bar);
-                var col = d.Status == Status.Failed ? Theme.Red : d.Status == Status.Completed ? Theme.Green : d.Status == Status.Paused ? Theme.Amber : Theme.Cyan;
+                int bh = Math.Min(r.Height - 8, list.Font.Height + 2);
+                var bar = new Rectangle(r.X, r.Y + (r.Height - bh) / 2, r.Width, bh);
+                e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                var col = d.Status == Status.Failed ? Ui.HRed : d.Status == Status.Completed ? Ui.HGreen : d.Status == Status.Paused ? Ui.HOrange : Ui.HCyan;
                 double share = d.Status == Status.Failed ? 1 : d.Progress / 100;
-                using (var br = new SolidBrush(Color.FromArgb(d.Status == Status.Failed ? 110 : 170, col)))
-                    e.Graphics.FillRectangle(br, new Rectangle(bar.X, bar.Y, (int)(bar.Width * share), bar.Height));
+                using (var p = Ui.Round(bar, bh / 2f))
+                {
+                    using (var br = new SolidBrush(Ui.Mix(col, Theme.Card, 0.18))) e.Graphics.FillPath(br, p);
+                    var old = e.Graphics.Clip;
+                    e.Graphics.SetClip(p, System.Drawing.Drawing2D.CombineMode.Intersect);
+                    using (var br = new SolidBrush(Ui.Mix(col, Theme.Card, d.Status == Status.Failed ? 0.55 : 0.85)))
+                        e.Graphics.FillRectangle(br, new Rectangle(bar.X, bar.Y, (int)(bar.Width * share), bar.Height));
+                    e.Graphics.Clip = old;
+                }
                 TextRenderer.DrawText(e.Graphics, e.SubItem.Text, list.Font, bar, Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
                 return;
             }
-            TextRenderer.DrawText(e.Graphics, e.SubItem.Text, list.Font, r, Theme.Muted, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            var fore = sel ? Color.FromArgb(214, 222, 236) : e.ColumnIndex == 3 && d.Status == Status.Downloading ? Ui.Mix(Theme.Cyan, Theme.Text, 0.6) : Theme.Muted;
+            TextRenderer.DrawText(e.Graphics, e.SubItem.Text, list.Font, r, fore, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
 
         static Color CategoryColor(string c)
@@ -540,7 +613,7 @@ namespace PCManager
                     ? "Links to files often expire. Open the page it came from and click its download link again: PC Manager takes the new address and carries on from where it stopped."
                     : "There's no page saved for this download. Paste a new address for the same file: PC Manager carries on from where it stopped.",
             };
-            var openPage = Ui.Btn("Open the page", 120);
+            var openPage = Ui.Btn("Open the page", 120); ((UiButton)openPage).Accent = Ui.HBlue;
             openPage.Location = new Point(14, 92);
             openPage.Visible = page;
             openPage.BackColor = Theme.Selected;

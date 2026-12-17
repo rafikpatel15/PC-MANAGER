@@ -129,7 +129,7 @@ namespace PCManager
         readonly TextBox log = new TextBox
         {
             Dock = DockStyle.Bottom, Height = 130, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, WordWrap = true,
-            BackColor = Theme.Panel, ForeColor = Theme.Muted, BorderStyle = BorderStyle.None, Font = new Font("Consolas", 9F),
+            BackColor = Theme.Card, ForeColor = Theme.Muted, BorderStyle = BorderStyle.None, Font = new Font("Consolas", 9F),
         };
         readonly Label footer = Ui.Text("", true);
         readonly Button check = Ui.Btn("Check again", 100), one = Ui.Btn("Update selected", 120), all = Ui.Btn("Update all", 92), stop = Ui.Btn("Stop after this one", 140);
@@ -167,7 +167,7 @@ namespace PCManager
             footer.Location = new Point(14, 5);
             foot.Controls.Add(footer);
             var gap = new Panel { Dock = DockStyle.Bottom, Height = 1, BackColor = Theme.Track };
-            Controls.Add(list); Controls.Add(gap); Controls.Add(log); Controls.Add(foot); Controls.Add(bar);
+            Controls.Add(Ui.Box(list, Ui.HCyan)); Controls.Add(Ui.Box(log, Ui.HGray)); Controls.Add(foot); Controls.Add(bar);
             Ui.Fit(list, 300, 120, 120, 200);
 
             check.Click += delegate { Check(); };

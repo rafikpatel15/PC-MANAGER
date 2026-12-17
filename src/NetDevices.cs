@@ -365,7 +365,7 @@ namespace PCManager
             top.Controls.AddRange(new Control[] { scan, rename, copy, open });
             var foot = new Panel { Dock = DockStyle.Bottom, Height = 24 };
             note.Location = new Point(14, 4); foot.Controls.Add(note);
-            Controls.Add(list); Controls.Add(detail); Controls.Add(foot); Controls.Add(top);
+            Controls.Add(Ui.Box(list, Ui.HTeal)); Controls.Add(Ui.Box(detail, Ui.HBlue)); Controls.Add(foot); Controls.Add(top);
             list.BringToFront();
             list.MultiSelect = false;
             list.FullRowSelect = true;

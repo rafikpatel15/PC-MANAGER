@@ -175,7 +175,7 @@ namespace PCManager
             var note = Ui.Text("A rule runs once when its \"when\" starts to be true. Example: plugged in -> resume downloads.", true);
             note.Location = new Point(14, 6); foot.Controls.Add(note);
             list.MultiSelect = false;
-            Controls.Add(list); Controls.Add(foot); Controls.Add(bar);
+            Controls.Add(Ui.Box(list, Ui.HOrange)); Controls.Add(foot); Controls.Add(bar);
             Ui.Fit(list, 50, 300, 300);
             add.Click += delegate { var r = new AutoRule(); if (RuleForm.Edit(this, r)) { AutoActions.Rules.Add(r); AutoActions.Save(); Fill(); } };
             edit.Click += delegate { EditSelected(); };

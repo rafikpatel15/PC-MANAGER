@@ -17,16 +17,93 @@ namespace PCManager
 
     static class Ui
     {
+        // The colours of the widget's tiles, for buttons, boxes and headers in the windows.
+        public static readonly Color HTeal = Color.FromArgb(0, 160, 140), HBlue = Color.FromArgb(58, 118, 234), HViolet = Color.FromArgb(140, 90, 230),
+            HPink = Color.FromArgb(214, 66, 148), HOrange = Color.FromArgb(228, 120, 34), HRed = Color.FromArgb(220, 66, 78),
+            HGreen = Color.FromArgb(38, 166, 94), HCyan = Color.FromArgb(0, 150, 204), HGold = Color.FromArgb(200, 144, 20), HGray = Color.FromArgb(104, 112, 134);
+        static readonly Color[] Cycle = { HCyan, HViolet, HPink, HOrange, HGreen, HBlue, HGold, HTeal };
+        public static readonly Color RowAlt = Color.FromArgb(31, 35, 46), RowLine = Color.FromArgb(37, 41, 54), HeadBack = Color.FromArgb(33, 37, 50);
+
+        public static Color Hue(int i) { return Cycle[((i % Cycle.Length) + Cycle.Length) % Cycle.Length]; }
+
+        // t of a, the rest b.
+        public static Color Mix(Color a, Color b, double t)
+        {
+            t = Math.Max(0, Math.Min(1, t));
+            return Color.FromArgb((int)(a.R * t + b.R * (1 - t)), (int)(a.G * t + b.G * (1 - t)), (int)(a.B * t + b.B * (1 - t)));
+        }
+
+        static float dpi;
+        public static float Dpi
+        {
+            get
+            {
+                if (dpi == 0) { try { using (var g = Graphics.FromHwnd(IntPtr.Zero)) dpi = g.DpiX / 96f; } catch (Exception) { dpi = 1; } }
+                return dpi;
+            }
+        }
+        public static int S(int px) { return (int)Math.Round(px * Dpi); }
+
+        // A button's colour from what it does: add green-teal, delete red, pause orange, open blue...
+        public static Color HueFor(string text)
+        {
+            string t = (text ?? "").ToLowerInvariant();
+            Func<string[], bool> has = words => words.Any(w => System.Text.RegularExpressions.Regex.IsMatch(t, @"(^|[^a-z])" + w + @"s?([^a-z]|$)"));
+            if (t.StartsWith("+")) return HTeal;
+            if (has(new[] { "cancel", "close", "no", "later", "none", "untick" })) return HGray;
+            if (has(new[] { "delete", "remove", "clear", "uninstall", "forget", "kill", "end task" })) return HRed;
+            if (has(new[] { "pause", "stop", "turn off" })) return HOrange;
+            if (has(new[] { "add", "new" })) return HTeal;
+            if (has(new[] { "settings", "options", "edit", "rename", "change", "playlist", "mini", "move", "style", "copy" })) return HViolet;
+            if (has(new[] { "resume", "start", "play", "run", "go", "update", "install", "use", "set", "ok", "save", "yes", "turn on", "on" })) return HGreen;
+            if (has(new[] { "refresh", "rescan", "scan", "check", "reload", "ping", "test", "find", "look", "deeper" })) return HCyan;
+            if (has(new[] { "open", "folder", "show", "browse", "view", "file", "backup", "biggest", "up" })) return HBlue;
+            if (has(new[] { "undo", "restore", "back", "restart", "export", "import", "tick" })) return HGold;
+            int h = 0; foreach (char c in t) h = h * 31 + c;
+            return Hue(h);
+        }
+
+        public static System.Drawing.Drawing2D.GraphicsPath Round(RectangleF r, float rad)
+        {
+            var p = new System.Drawing.Drawing2D.GraphicsPath();
+            float d = Math.Min(rad * 2, Math.Min(r.Width, r.Height));
+            if (d < 1) { p.AddRectangle(r); return p; }
+            p.AddArc(r.X, r.Y, d, d, 180, 90);
+            p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            p.CloseFigure();
+            return p;
+        }
+
+        // The nearest real colour behind a control (Transparent ones look further up).
+        public static Color BackOf(Control c)
+        {
+            for (; c != null; c = c.Parent)
+            {
+                if (c is BoxPanel || c is CardPage) return Theme.Card;
+                if (c.BackColor.A == 255) return c.BackColor;
+            }
+            return Theme.Panel;
+        }
+
         public static Button Btn(string text, int w = 96)
         {
-            var b = new Button
-            {
-                Text = text, Width = w, Height = 28, FlatStyle = FlatStyle.Flat, BackColor = Theme.Card, ForeColor = Theme.Text,
-                Margin = new Padding(0, 0, 8, 0), UseVisualStyleBackColor = false, Cursor = Cursors.Hand,
-            };
-            b.FlatAppearance.BorderColor = Theme.Track;
-            b.FlatAppearance.MouseOverBackColor = Theme.MenuHover;
+            var b = new UiButton { Text = text, Width = w, Height = S(28), Margin = new Padding(0, 0, 8, 0) };
+            b.MinimumSize = new Size(w, S(28));
+            b.AutoSize = true; // wide enough for its label at any text scaling
+            b.Padding = new Padding(S(6), 0, S(6), 0);
             return b;
+        }
+
+        // A box with rounded corners round a list (or anything), with a coloured line along its top.
+        public static Control Box(Control inner, Color accent)
+        {
+            var box = new BoxPanel { Accent = accent, Dock = inner.Dock == DockStyle.None ? DockStyle.Fill : inner.Dock };
+            if (inner.Dock != DockStyle.Fill) box.Size = new Size(inner.Width + box.Padding.Horizontal, inner.Height + box.Padding.Vertical);
+            inner.Dock = DockStyle.Fill;
+            box.Controls.Add(inner);
+            return box;
         }
 
         public static ListView List(params string[] columns)
@@ -37,15 +114,12 @@ namespace PCManager
                 BackColor = Theme.Card, ForeColor = Theme.Text, Dock = DockStyle.Fill, Font = new Font("Segoe UI", 9.5F),
                 HeaderStyle = ColumnHeaderStyle.Nonclickable, OwnerDraw = true,
             };
+            // Taller rows: an empty picture list sets the row height.
+            l.SmallImageList = new ImageList { ImageSize = new Size(1, l.Font.Height + S(10)) };
             // Double-buffered, so the list does not flicker as the figures refresh twice a second.
             typeof(Control).GetProperty("DoubleBuffered", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(l, true, null);
             foreach (var c in columns) l.Columns.Add(c);
-            l.DrawColumnHeader += (s, e) =>
-            {
-                using (var br = new SolidBrush(Theme.Track)) e.Graphics.FillRectangle(br, e.Bounds);
-                TextRenderer.DrawText(e.Graphics, e.Header.Text, l.Font, Rectangle.Inflate(e.Bounds, -6, 0), Theme.Muted,
-                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            };
+            l.DrawColumnHeader += (s, e) => DrawHeader(e.Graphics, e.Bounds, e.Header.Text, e.ColumnIndex, l.Font, false);
             l.DrawItem += (s, e) => { };
             // The last column takes the room that is left, so the header has no bare end.
             EventHandler fill = (s, e) =>
@@ -63,13 +137,59 @@ namespace PCManager
             l.DrawSubItem += (s, e) =>
             {
                 bool sel = e.Item.Selected;
-                using (var br = new SolidBrush(sel ? Theme.Selected : Theme.Card)) e.Graphics.FillRectangle(br, e.Bounds);
+                DrawRow(e.Graphics, e.Bounds, e.ItemIndex, sel, e.ColumnIndex == 0);
                 var tag = e.Item.Tag as DownloadItem;
                 if (tag != null && e.ColumnIndex == 2) { DrawProgress(e.Graphics, e.Bounds, tag); return; }
-                TextRenderer.DrawText(e.Graphics, e.SubItem.Text, l.Font, Rectangle.Inflate(e.Bounds, -6, 0), e.ColumnIndex == 0 ? Theme.Text : Theme.Muted,
-                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                if (e.ColumnIndex == 0 && l.Columns[0].Text.Length == 0 && (e.SubItem.Text == "✓" || e.SubItem.Text.Length == 0))
+                {
+                    DrawTick(e.Graphics, e.Bounds, e.SubItem.Text.Length > 0);
+                    return;
+                }
+                Color fore = e.ColumnIndex == 0 ? (e.Item.ForeColor != l.ForeColor ? e.Item.ForeColor : Theme.Text) : Theme.Muted;
+                if (e.ColumnIndex > 0 && e.SubItem.Text == "On") fore = Mix(Theme.Green, Theme.Text, 0.75);
+                else if (e.ColumnIndex > 0 && e.SubItem.Text == "Off") fore = Mix(Theme.Red, Theme.Text, 0.75);
+                else if (sel) fore = e.ColumnIndex == 0 ? Color.White : Color.FromArgb(214, 222, 236);
+                TextRenderer.DrawText(e.Graphics, e.SubItem.Text, l.Font, Rectangle.Inflate(e.Bounds, -S(8), 0), fore,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             };
             return l;
+        }
+
+        // A list header cell: a darker strip, light text, and a line under it in the column's colour.
+        public static void DrawHeader(Graphics g, Rectangle b, string text, int col, Font font, bool active)
+        {
+            using (var br = new SolidBrush(HeadBack)) g.FillRectangle(br, b);
+            var hue = Hue(col);
+            using (var br = new SolidBrush(active ? hue : Mix(hue, HeadBack, 0.75))) g.FillRectangle(br, b.X, b.Bottom - S(2), b.Width, S(2));
+            using (var pen = new Pen(Theme.Panel)) g.DrawLine(pen, b.Right - 1, b.Y + S(5), b.Right - 1, b.Bottom - S(6));
+            using (var f = new Font("Segoe UI Semibold", font.SizeInPoints * 0.92f))
+                TextRenderer.DrawText(g, text, f, new Rectangle(b.X + S(8), b.Y, b.Width - S(12), b.Height - S(2)), active ? Color.White : Color.FromArgb(196, 204, 220),
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+        }
+
+        // A row cell's background: stripes, a fine line between rows, and the picked row lit with a bar at its left.
+        public static void DrawRow(Graphics g, Rectangle b, int row, bool sel, bool first)
+        {
+            using (var br = new SolidBrush(sel ? Mix(HCyan, Theme.Card, 0.34) : row % 2 == 1 ? RowAlt : Theme.Card)) g.FillRectangle(br, b);
+            using (var br = new SolidBrush(sel ? Mix(HCyan, Theme.Card, 0.5) : RowLine)) g.FillRectangle(br, b.X, b.Bottom - 1, b.Width, 1);
+            if (sel && first) using (var br = new SolidBrush(Theme.Cyan)) g.FillRectangle(br, b.X, b.Y, S(3), b.Height - 1);
+        }
+
+        static void DrawTick(Graphics g, Rectangle b, bool on)
+        {
+            int s = S(14);
+            var r = new Rectangle(b.X + (b.Width - s) / 2, b.Y + (b.Height - s) / 2, s, s);
+            var old = g.SmoothingMode;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using (var p = Round(r, S(3)))
+            {
+                if (on) using (var br = new SolidBrush(HGreen)) g.FillPath(br, p);
+                using (var pen = new Pen(on ? HGreen : Theme.Muted, 1.2f)) g.DrawPath(pen, p);
+            }
+            if (on)
+                using (var pen = new Pen(Color.White, 1.8f * Dpi))
+                    g.DrawLines(pen, new[] { new PointF(r.X + s * 0.24f, r.Y + s * 0.52f), new PointF(r.X + s * 0.43f, r.Y + s * 0.72f), new PointF(r.X + s * 0.78f, r.Y + s * 0.3f) });
+            g.SmoothingMode = old;
         }
 
         static void DrawProgress(Graphics g, Rectangle r, DownloadItem d)
@@ -83,12 +203,12 @@ namespace PCManager
 
         public static Label Text(string text, bool muted = false)
         {
-            return new Label { Text = text, AutoSize = true, ForeColor = muted ? Theme.Muted : Theme.Text, BackColor = Color.Transparent };
+            return new Label { Text = text, AutoSize = true, ForeColor = muted ? Theme.Muted : Theme.Text, BackColor = Color.Transparent, Margin = new Padding(3, S(6), 3, 0) };
         }
 
         public static FlowLayoutPanel Bar()
         {
-            return new FlowLayoutPanel { Dock = DockStyle.Top, Height = 44, Padding = new Padding(12, 8, 8, 4), BackColor = Theme.Panel, WrapContents = false };
+            return new UiBar { Dock = DockStyle.Top, Height = S(50), Padding = new Padding(S(12), S(10), S(8), S(6)), BackColor = Theme.Panel, WrapContents = false };
         }
 
         public static void Fit(ListView l, params int[] widths)
@@ -98,6 +218,161 @@ namespace PCManager
         }
     }
 
+    // A rounded button tinted with the colour of what it does; a "main" one (BackColor = Theme.Selected) is filled.
+    class UiButton : Button
+    {
+        Color accent = Color.Empty;
+        bool hover, down;
+
+        public UiButton()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+            FlatStyle = FlatStyle.Flat;
+            FlatAppearance.BorderSize = 0;
+            BackColor = Theme.Card;
+            ForeColor = Theme.Text;
+            UseVisualStyleBackColor = false;
+            Cursor = Cursors.Hand;
+        }
+
+        public Color Accent { get { return accent.IsEmpty ? Ui.HueFor(Text) : accent; } set { accent = value; Invalidate(); } }
+
+        public override void NotifyDefault(bool value) { base.NotifyDefault(false); }
+        protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { hover = down = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { down = true; Invalidate(); base.OnMouseDown(e); }
+        protected override void OnMouseUp(MouseEventArgs e) { down = false; Invalidate(); base.OnMouseUp(e); }
+        protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); Invalidate(); }
+        protected override void OnEnabledChanged(EventArgs e) { base.OnEnabledChanged(e); Invalidate(); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            var behind = Ui.BackOf(Parent);
+            g.Clear(behind);
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            var a = Accent;
+            bool main = BackColor == Theme.Selected;
+            Color fill, edge, text;
+            if (!Enabled) { fill = Ui.Mix(Theme.Track, behind, 0.7); edge = Theme.Track; text = Ui.Mix(Theme.Muted, behind, 0.55); }
+            else if (main) { fill = down ? Ui.Mix(a, Color.Black, 0.8) : hover ? Ui.Mix(a, Color.White, 0.85) : a; edge = Ui.Mix(a, Color.White, 0.7); text = Color.White; }
+            else
+            {
+                fill = Ui.Mix(a, Theme.Card, down ? 0.55 : hover ? 0.42 : 0.22);
+                edge = Ui.Mix(a, Theme.Card, hover ? 0.95 : 0.6);
+                text = ForeColor == Theme.Muted ? Color.FromArgb(200, 208, 222) : Color.White;
+            }
+            var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
+            using (var p = Ui.Round(r, Ui.S(6)))
+            {
+                using (var br = new SolidBrush(fill)) g.FillPath(br, p);
+                using (var pen = new Pen(edge)) g.DrawPath(pen, p);
+            }
+            var flags = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis;
+            if (!UseMnemonic) flags |= TextFormatFlags.NoPrefix;
+            TextRenderer.DrawText(g, Text, Font, new Rectangle(2, 0, Width - 4, Height), text, flags);
+            if (Focused && ShowFocusCues)
+                using (var pen = new Pen(Color.FromArgb(150, Color.White)) { DashStyle = System.Drawing.Drawing2D.DashStyle.Dot })
+                using (var p = Ui.Round(RectangleF.Inflate(r, -3, -3), Ui.S(4))) g.DrawPath(pen, p);
+        }
+    }
+
+    // A toolbar with a fine line of the widget's colours along its foot.
+    sealed class UiBar : FlowLayoutPanel
+    {
+        public UiBar()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            int h = Math.Max(1, Ui.S(2)), w = Width;
+            if (w < 4) return;
+            var r = new Rectangle(0, Height - h, w, h);
+            using (var br = new System.Drawing.Drawing2D.LinearGradientBrush(r, Ui.HCyan, Ui.HPink, 0f))
+            {
+                var blend = new System.Drawing.Drawing2D.ColorBlend
+                {
+                    Colors = new[] { Ui.Mix(Ui.HCyan, Theme.Panel, 0.8), Ui.Mix(Ui.HViolet, Theme.Panel, 0.8), Ui.Mix(Ui.HPink, Theme.Panel, 0.8), Ui.Mix(Ui.HOrange, Theme.Panel, 0.8) },
+                    Positions = new[] { 0f, 0.35f, 0.7f, 1f },
+                };
+                br.InterpolationColors = blend;
+                e.Graphics.FillRectangle(br, r);
+            }
+        }
+    }
+
+    // The rounded box Ui.Box draws round a list: card colour, a soft border and a coloured line on top.
+    sealed class BoxPanel : Panel
+    {
+        public Color Accent = Ui.HCyan;
+
+        public BoxPanel()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.UserPaint, true);
+            BackColor = Theme.Panel;
+            int o = Ui.S(10), i = Ui.S(5);
+            Padding = new Padding(o + i, o + i + Ui.S(2), o + i, o + i);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.Clear(Theme.Panel);
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            int o = Padding.Left * 2 / 3;
+            var r = new RectangleF(o - 0.5f, o - 0.5f, Width - 2 * o, Height - 2 * o);
+            if (r.Width < 10 || r.Height < 10) return;
+            using (var p = Ui.Round(r, Ui.S(8)))
+            {
+                using (var br = new SolidBrush(Theme.Card)) g.FillPath(br, p);
+                var old = g.Clip;
+                g.SetClip(p);
+                using (var br = new SolidBrush(Accent)) g.FillRectangle(br, r.X, r.Y, r.Width, Ui.S(3));
+                g.Clip = old;
+                using (var pen = new Pen(Ui.Mix(Accent, Theme.Card, 0.45))) g.DrawPath(pen, p);
+            }
+        }
+    }
+
+    // A settings page whose sections are cards: a tinted header band, a stripe of the section's colour down the left.
+    sealed class CardPage : Panel
+    {
+        public sealed class Section { public Label Title; public Color Color; public List<Control> Members = new List<Control>(); }
+        public readonly List<Section> Sections = new List<Section>();
+
+        public CardPage()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.UserPaint, true);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            var g = e.Graphics;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            float k = Width / 520f;
+            foreach (var s in Sections)
+            {
+                if (s.Members.Count == 0) continue;
+                float top = s.Title.Top - 9 * k, bottom = s.Members.Max(c => c.Bottom) + 10 * k;
+                var r = new RectangleF(8 * k, top, ClientSize.Width - 16 * k - 1, bottom - top);
+                using (var p = Ui.Round(r, 8 * k))
+                {
+                    using (var br = new SolidBrush(Theme.Card)) g.FillPath(br, p);
+                    var old = g.Clip;
+                    g.SetClip(p, System.Drawing.Drawing2D.CombineMode.Intersect);
+                    using (var br = new System.Drawing.Drawing2D.LinearGradientBrush(new RectangleF(r.X, r.Y, r.Width, 30 * k), Ui.Mix(s.Color, Theme.Card, 0.22), Theme.Card, 0f))
+                        g.FillRectangle(br, r.X, r.Y, r.Width, s.Title.Bottom + 5 * k - r.Y);
+                    using (var br = new SolidBrush(s.Color)) g.FillRectangle(br, r.X, r.Y, 3.5f * k, r.Height);
+                    g.Clip = old;
+                    using (var pen = new Pen(Ui.Mix(s.Color, Theme.Card, 0.35))) g.DrawPath(pen, p);
+                }
+            }
+        }
+    }
     // Where the old main window's tabs went: Downloads and the Library have windows of their own;
     // casting is in the volume card's Speakers pop-out.
     static class ManagerForm
@@ -140,7 +415,7 @@ namespace PCManager
             var foot = new Panel { Dock = DockStyle.Bottom, Height = 26, BackColor = Theme.Panel };
             footer.Location = new Point(14, 5);
             foot.Controls.Add(footer);
-            Controls.Add(list);
+            Controls.Add(Ui.Box(list, Ui.HPink));
             Controls.Add(foot);
             Controls.Add(bar);
             Ui.Fit(list, 380, 220, 90);

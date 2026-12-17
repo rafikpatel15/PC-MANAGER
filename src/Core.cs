@@ -20,9 +20,9 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyDescription("PC Manager")]
 [assembly: System.Reflection.AssemblyCompany("INNOVATION HUB")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (c) 2026 Rafik Patel. MIT License.")]
-[assembly: System.Reflection.AssemblyVersion("2.0.1.0")]
-[assembly: System.Reflection.AssemblyFileVersion("2.0.1.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("2.0.1")] // shown by the installer and About
+[assembly: System.Reflection.AssemblyVersion("2.1.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("2.1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("2.1.0")] // shown by the installer and About
 
 namespace PCManager
 {
@@ -787,6 +787,8 @@ namespace PCManager
 
     static class Program
     {
+        public static bool SetupBrowserOnStart;
+
         // The installer checks this name (AppMutex) to ask the user to close the app first.
         static string MutexName { get { return "PCManagerApp.SingleInstance" + PCManager.Downloads.AppPaths.InstanceTag; } }
 
@@ -822,6 +824,7 @@ namespace PCManager
             bool first;
             using (var mutex = new Mutex(true, MutexName, out first))
             {
+                SetupBrowserOnStart = args.Contains("--browser-setup", StringComparer.OrdinalIgnoreCase);
                 if (!first) return; // already running; its tray icon is the way in
                 // "PCManager.exe --settings" opens the settings window on launch.
                 Application.Run(new MonitorApp(args.Contains("--settings", StringComparer.OrdinalIgnoreCase), null));

@@ -640,7 +640,7 @@ namespace PCManager
         }
 
         // Looks for a newer release a little after start and every few hours, and says so once per version.
-        // Quiet about everything else: no sign-in, offline or no release means no note.
+        // Quiet about everything else: offline or no release means no note.
         void QuietUpdateCheck()
         {
             if (!Settings.UpdateCheck || Settings.Portable) return;
@@ -977,7 +977,7 @@ namespace PCManager
             new NewDownloadForm(Downloads, null, null).Show();
         }
 
-        public void OpenBrowserSetup() { new BrowserSetupForm(this).Show(); }
+        public void OpenBrowserSetup() { BrowserSetupForm.ShowFor(this); }
 
         public void ToggleSystem() { Toggle(sysDrawer); }
 
@@ -1497,10 +1497,30 @@ namespace PCManager
             first.Tick += delegate { first.Stop(); first.Dispose(); QuietUpdateCheck(); WeeklyDue(); };
             first.Start();
             BrowserRegistration.Register();
+            OfferBrowserSetup();
             PCManager.Downloads.SpeedLimit.BytesPerSecond = Math.Max(0, engine.SpeedLimitKB) * 1024L;
             BrowserLink.Refreshed += d => Inform("Link refreshed", d.FileName + " carries on with its new link.");
         }
 
+        // The browser walkthrough opens by itself when the installer asked for it (--browser-setup), and
+        // once, on the first start where no browser is linked after a few seconds. Never again after that:
+        // Settings > Downloads > Set up a browser opens it whenever it's wanted.
+        void OfferBrowserSetup()
+        {
+            if (PCManager.Settings.ReadOnly) return;
+            bool asked = Program.SetupBrowserOnStart;
+            string flag = Path.Combine(PCManager.Downloads.AppPaths.Data, "browser-setup-offered");
+            if (!asked && File.Exists(flag)) return;
+            var t = new System.Windows.Forms.Timer { Interval = asked ? 1500 : 12000 };
+            t.Tick += delegate
+            {
+                t.Stop(); t.Dispose();
+                if (!asked && Bridge.Browsers.Count > 0) return; // already linked
+                try { Directory.CreateDirectory(Path.GetDirectoryName(flag)); File.WriteAllText(flag, DateTime.Now.ToString("s")); } catch (Exception) { }
+                OpenBrowserSetup();
+            };
+            t.Start();
+        }
         // "When all downloads finish": sleep / hibernate / shut down, after a countdown that can be cancelled. One time only.
         void OnAllDownloadsDone()
         {

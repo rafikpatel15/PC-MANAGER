@@ -67,7 +67,7 @@ namespace PCManager
                 Directory.CreateDirectory(Settings.Folder);
                 File.WriteAllText(FilePath, new JavaScriptSerializer().Serialize(Rules), new UTF8Encoding(false));
             }
-            catch (IOException) { }
+            catch (Exception) { }
         }
 
         // ---- the engine
@@ -81,11 +81,8 @@ namespace PCManager
             if (Rules.Count == 0) { wasApps = null; return; }
             var fired = new List<string>(); // trigger keys that just became true, with the argument after '|'
             var d = app.Data;
-            if (true)
-            {
-                if (wasOnAc.HasValue && wasOnAc.Value != d.OnAc && d.HasBattery) fired.Add(d.OnAc ? "onac|" : "onbattery|");
-                wasOnAc = d.OnAc;
-            }
+            if (wasOnAc.HasValue && wasOnAc.Value != d.OnAc && d.HasBattery) fired.Add(d.OnAc ? "onac|" : "onbattery|");
+            wasOnAc = d.OnAc;
             bool netUp = d.PingFails < 3;
             if (d.PingKnown)
             {
@@ -97,7 +94,9 @@ namespace PCManager
             if (output != null) wasOutput = output;
             if (tick++ % 3 == 0 && Rules.Any(r => r.On && (r.When == "appstart" || r.When == "appstop")))
             {
-                var now = new HashSet<string>(Process.GetProcesses().Select(p => { try { return p.ProcessName.ToLowerInvariant(); } catch (Exception) { return ""; } }));
+                var now = new HashSet<string>();
+                foreach (var p in Process.GetProcesses())
+                    using (p) { try { now.Add(p.ProcessName.ToLowerInvariant()); } catch (Exception) { } }
                 if (wasApps != null)
                 {
                     foreach (var n in now.Except(wasApps)) fired.Add("appstart|" + n);
@@ -116,7 +115,8 @@ namespace PCManager
                     if (want.Length > 0 && arg.ToLowerInvariant().IndexOf(want, StringComparison.Ordinal) < 0) continue;
                     if (want.Length == 0 && (key == "appstart" || key == "appstop" || key == "output")) continue;
                     if ((key == "appstart" || key == "appstop") && arg.ToLowerInvariant() != want) continue;
-                    try { Run(app, r); } catch (Exception) { }
+                    try { Run(app, r); }
+                    catch (Exception ex) { app.Inform("Auto action failed", AutoActions.DoText(r) + ": " + ex.Message); }
                 }
             }
         }

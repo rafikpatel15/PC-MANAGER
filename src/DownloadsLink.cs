@@ -292,7 +292,7 @@ namespace PCManager
                     break;
                 case "set-capture":
                     // The extension's own "Send browser downloads to PC Manager" tick.
-                    manager.Settings.CaptureBrowser = Bridge.Str(m, "on") == "True" || Bridge.Str(m, "on") == "true";
+                    manager.Settings.CaptureBrowser = string.Equals(Bridge.Str(m, "on"), "true", StringComparison.OrdinalIgnoreCase);
                     manager.Settings.Save();
                     app.Bridge.Broadcast(Config(manager.Settings));
                     Bridge.Reply(c, id, new Dictionary<string, object> { { "ok", true } });
@@ -318,7 +318,7 @@ namespace PCManager
                     break;
                 case "media-cancel":
                     var cancel = Find(manager, m);
-                    if (cancel != null && cancel.Status != Status.Completed) { var ignore = manager.Remove(cancel, false); }
+                    if (cancel != null && cancel.IsMedia && cancel.Status != Status.Completed) { var ignore = manager.Remove(cancel, false); }
                     Bridge.Reply(c, id, new Dictionary<string, object> { { "ok", true } });
                     break;
                 case "media-show":

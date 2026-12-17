@@ -23,7 +23,7 @@ if (-not $refDir) {
 $ref = $refDir.FullName
 $libs = 'mscorlib','System','System.Core','System.Drawing','System.Windows.Forms','System.Management','System.Web.Extensions',
         'System.Web','System.Net.Http','System.Net.Http.WebRequest','System.IO.Compression','System.IO.Compression.FileSystem',
-        'System.Xml','System.Xml.Linq','Microsoft.CSharp','WindowsBase','System.Configuration','System.Runtime.Serialization'
+        'System.Xml','System.Xml.Linq','Microsoft.CSharp','WindowsBase','System.Configuration','System.Runtime.Serialization','System.Security'
 $refs = @($libs | ForEach-Object { "/r:`"$ref\$_.dll`"" }) + (Get-ChildItem "$ref\Facades\*.dll" | ForEach-Object { "/r:`"$($_.FullName)`"" })
 
 function Compile($name, $sources, $extra) {

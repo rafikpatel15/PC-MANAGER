@@ -379,56 +379,145 @@ namespace PCManager
     }
 
     // -------------------------------------------------------- Browser setup --
+    // A short guided walkthrough: pick the browser, follow three steps, and the window turns green by
+    // itself the moment the extension connects. Opened from the installer's last page, once on the first
+    // start when no browser is linked yet, and from Settings > Downloads > Set up a browser.
     sealed class BrowserSetupForm : Form
     {
-        public BrowserSetupForm(MonitorApp app)
+        readonly MonitorApp app;
+        readonly Label state, steps;
+        readonly Dictionary<string, Label> marks = new Dictionary<string, Label>();
+        readonly System.Windows.Forms.Timer poll = new System.Windows.Forms.Timer { Interval = 1000 };
+        static BrowserSetupForm open;
+
+        public static void ShowFor(MonitorApp app)
         {
-            Text = "Browser setup";
+            if (open != null && !open.IsDisposed) { open.Show(); open.Activate(); return; }
+            open = new BrowserSetupForm(app);
+            open.Show();
+            open.Activate();
+        }
+
+        BrowserSetupForm(MonitorApp app)
+        {
+            this.app = app;
+            Text = "Add PC Manager to your browser";
             Font = new Font("Segoe UI", 9F);
             BackColor = Theme.Panel;
             ForeColor = Theme.Text;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = MinimizeBox = false;
-            StartPosition = FormStartPosition.CenterParent;
-            ClientSize = new Size(560, 340);
-            var intro = Ui.Text("Add the PC Manager extension to your browser, once, so its downloads and Download buttons come here.", true);
-            intro.MaximumSize = new Size(530, 0);
-            intro.Location = new Point(14, 12);
-            Controls.Add(intro);
-            var steps = Ui.Text("1. Press a browser's button: its Extensions page address is copied and the browser opens.\n" +
-                                "2. Paste the address in the address bar, turn on Developer mode.\n" +
-                                "3. Click \"Load unpacked\" and choose the folder shown below (also copied).", false);
-            steps.MaximumSize = new Size(530, 0);
-            steps.Location = new Point(14, 52);
-            Controls.Add(steps);
-            var dir = BrowserList.ExtensionDir;
-            var folder = new TextBox { Text = dir, ReadOnly = true, Width = 440, Location = new Point(14, 118), BackColor = Theme.Card, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle };
-            var copy = Ui.Btn("Copy", 70); copy.Location = new Point(462, 115);
-            copy.Click += delegate { try { Clipboard.SetText(dir); } catch (Exception) { } };
-            Controls.Add(folder); Controls.Add(copy);
-            int y = 160;
+            StartPosition = FormStartPosition.CenterScreen;
+            ClientSize = new Size(600, 440);
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
+
+            var title = new Label { Text = "Send your browser's downloads to PC Manager", Font = new Font("Segoe UI Semibold", 12F), AutoSize = true, Location = new Point(14, 12), ForeColor = Theme.Text };
+            var intro = Ui.Text("One-time setup, about a minute. The PC Manager extension takes over your downloads and adds a Download button to videos and music.", true);
+            intro.MaximumSize = new Size(570, 0);
+            intro.Location = new Point(14, 42);
+            Controls.AddRange(new Control[] { title, intro });
+
+            var head = Ui.Text("STEP 1  Pick your browser");
+            head.ForeColor = Theme.Amber;
+            head.Location = new Point(14, 82);
+            Controls.Add(head);
+            int y = 104;
             var found = BrowserList.Installed();
             foreach (var b in found)
             {
                 var info = b;
-                var btn = Ui.Btn(b.Name, 120);
+                var btn = Ui.Btn("Set up " + b.Name, 150);
                 btn.Location = new Point(14, y);
-                btn.Click += delegate
-                {
-                    try { Clipboard.SetText(info.ExtensionsPage); } catch (Exception) { }
-                    BrowserList.Open(info);
-                };
-                var hint = Ui.Text("opens " + b.ExtensionsPage + "  ·  Developer mode: " + b.DevModeWhere, true);
-                hint.Location = new Point(142, y + 6);
-                Controls.Add(btn); Controls.Add(hint);
-                y += 34;
+                btn.Click += delegate { Choose(info); };
+                var mark = Ui.Text("", true);
+                mark.Location = new Point(176, y + 6);
+                marks[b.Name] = mark;
+                Controls.Add(btn); Controls.Add(mark);
+                y += 32;
             }
-            if (found.Count == 0) { var none = Ui.Text("No Chrome, Edge, Brave, Opera or Vivaldi found.", true); none.Location = new Point(14, y); Controls.Add(none); }
-            var connected = app.Bridge.Browsers;
-            var state = Ui.Text(connected.Count == 0 ? "Not connected yet: no browser has the extension running." : "Connected: " + string.Join(", ", connected), connected.Count == 0);
-            state.ForeColor = connected.Count == 0 ? Theme.Muted : Theme.Green;
-            state.Location = new Point(14, 308);
+            if (found.Count == 0)
+            {
+                var none = Ui.Text("No Chrome, Edge, Brave, Opera or Vivaldi found on this PC.", true);
+                none.Location = new Point(14, y);
+                Controls.Add(none);
+                y += 28;
+            }
+
+            y = Math.Max(y + 6, 104 + 32 * 3);
+            var head2 = Ui.Text("STEP 2  Follow these three steps");
+            head2.ForeColor = Theme.Amber;
+            head2.Location = new Point(14, y);
+            Controls.Add(head2);
+            steps = Ui.Text("", false);
+            steps.MaximumSize = new Size(570, 0);
+            steps.Location = new Point(14, y + 22);
+            Controls.Add(steps);
+            ShowSteps(null);
+
+            int fy = y + 22 + 84;
+            var dir = BrowserList.ExtensionDir;
+            var folder = new TextBox { Text = dir, ReadOnly = true, Width = 360, Location = new Point(14, fy), BackColor = Theme.Card, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle };
+            var copy = Ui.Btn("Copy folder", 96); copy.Location = new Point(382, fy - 3);
+            copy.Click += delegate { try { Clipboard.SetText(dir); } catch (Exception) { } };
+            var show = Ui.Btn("Open folder", 96); show.Location = new Point(484, fy - 3);
+            show.Click += delegate { DlShell.Open(dir); };
+            Controls.AddRange(new Control[] { folder, copy, show });
+
+            state = Ui.Text("", true);
+            state.MaximumSize = new Size(440, 0);
+            state.Location = new Point(14, ClientSize.Height - 40);
             Controls.Add(state);
+            var done = Ui.Btn("Done", 90);
+            done.Location = new Point(ClientSize.Width - 104, ClientSize.Height - 46);
+            done.Click += delegate { Close(); };
+            Controls.Add(done);
+            AcceptButton = done;
+
+            poll.Tick += delegate { Refresh2(); };
+            poll.Start();
+            Refresh2();
+            FormClosed += delegate { poll.Stop(); poll.Dispose(); };
+        }
+
+        protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); SettingsForm.DarkTitleBar(Handle); }
+
+        void Choose(BrowserList.Info b)
+        {
+            try { Clipboard.SetText(b.ExtensionsPage); } catch (Exception) { }
+            BrowserList.Open(b);
+            ShowSteps(b);
+        }
+
+        void ShowSteps(BrowserList.Info b)
+        {
+            string name = b == null ? "your browser" : b.Name;
+            string page = b == null ? "its Extensions page" : b.ExtensionsPage;
+            string dev = b == null ? "" : "  (" + b.DevModeWhere + ")";
+            steps.Text = "1.  In " + name + ", click the address bar, press Ctrl+V and Enter to open " + page + "." + (b == null ? "" : "  The address is already copied.") + "\n" +
+                         "2.  Turn on Developer mode" + dev + ".\n" +
+                         "3.  Click \"Load unpacked\" and choose the folder below (Copy folder, then paste it into the folder box).";
+        }
+
+        // The window follows the link: a browser row turns green when its extension is running.
+        void Refresh2()
+        {
+            var connected = app.Bridge.Browsers;
+            foreach (var kv in marks)
+            {
+                bool on = connected.Any(c => c.IndexOf(kv.Key, StringComparison.OrdinalIgnoreCase) >= 0);
+                kv.Value.Text = on ? "✓ Connected" : "";
+                kv.Value.ForeColor = on ? Theme.Green : Theme.Muted;
+            }
+            if (connected.Count > 0)
+            {
+                state.Text = "✓ All set. Connected: " + string.Join(", ", connected.ToArray()) + ". Your downloads now come to PC Manager.";
+                state.ForeColor = Theme.Green;
+            }
+            else
+            {
+                state.Text = "Waiting for the extension... this turns green by itself once the browser is connected.";
+                state.ForeColor = Theme.Muted;
+            }
         }
     }
 }

@@ -67,7 +67,9 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 [Run]
 ; Tells every installed Chromium browser where the relay is (per user, no admin).
 Filename: "{app}\{#AppExe}"; Parameters: "--register"; Flags: runhidden
-Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; Opens the guided browser setup (the extension can only be added by the user, in the browser itself).
+Filename: "{app}\{#AppExe}"; Parameters: "--browser-setup"; Description: "Start {#AppName} and add its browser extension (recommended)"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}} only"; Flags: nowait postinstall skipifsilent unchecked
 ; An update from Settings > Update runs this setup silently with /relaunch=1: start the widget again.
 Filename: "{app}\{#AppExe}"; Flags: nowait; Check: Relaunch
 

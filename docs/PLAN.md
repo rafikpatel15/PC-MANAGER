@@ -8,4 +8,4 @@
 
 Decisions: name PC Manager; PCM/WAV audio (no MP3/Lame); Google Cast only; all PC audio; downloads open in built-in player; old apps stay untouched until this works; MEDIA-DOWNLOADER and YT-DOWNLOADER out of scope.
 
-Known TODO: Update.cs points at a placeholder (`pc-manager-update.invalid`) so PC Manager never self-updates from PC Monitor's site.
+Updates: Update.cs reads this repo's public GitHub Releases (checksum-verified). Current version: see Core.cs (2.1.0).

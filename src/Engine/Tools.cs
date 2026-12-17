@@ -23,6 +23,9 @@ namespace PCManager.Downloads
         const string YtDlpUrl = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe";
         const string FfmpegUrl = "https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl-shared.zip";
         const string QuickJsUrl = "https://github.com/quickjs-ng/quickjs/releases/latest/download/qjs-windows-x86_64.exe";
+        // Checksums published beside each release; downloads are checked against them. (QuickJS publishes none.)
+        const string YtDlpSums = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS";
+        const string FfmpegSums = "https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest/checksums.sha256";
 
         static readonly SemaphoreSlim gate = new SemaphoreSlim(1, 1); // one download of each at a time
 
@@ -34,7 +37,7 @@ namespace PCManager.Downloads
         {
             var u = update; // yt-dlp swaps its own exe while updating: wait for that
             if (u != null) try { await u.ConfigureAwait(false); } catch (Exception) { }
-            await Ensure(() => HaveYtDlp, async () => await Fetch(YtDlpUrl, YtDlp, "Getting yt-dlp (first time only)", progress, ct), ct).ConfigureAwait(false);
+            await Ensure(() => HaveYtDlp, async () => await Fetch(YtDlpUrl, YtDlp, "Getting yt-dlp (first time only)", progress, ct, YtDlpSums, "yt-dlp.exe"), ct).ConfigureAwait(false);
         }
 
         // ---- Keeping yt-dlp current: sites change often, and yt-dlp follows within days ----
@@ -83,7 +86,7 @@ namespace PCManager.Downloads
             Ensure(() => HaveFfmpeg, async () =>
             {
                 var zip = Path.Combine(Folder, "ffmpeg-download.zip");
-                await Fetch(FfmpegUrl, zip, "Getting ffmpeg (first time only)", progress, ct);
+                await Fetch(FfmpegUrl, zip, "Getting ffmpeg (first time only)", progress, ct, FfmpegSums, "ffmpeg-master-latest-win64-gpl-shared.zip");
                 progress("Unpacking ffmpeg", -1);
                 await Task.Run(() =>
                 {
@@ -136,37 +139,75 @@ namespace PCManager.Downloads
             finally { gate.Release(); }
         }
 
-        static async Task Fetch(string url, string dest, string what, Action<string, double> progress, CancellationToken ct)
+        // Downloads url to dest. When sumsUrl is given, the file's SHA-256 must match the entry for sumName in
+        // that checksums file (published with the release); a mismatch, or no entry, deletes the download.
+        static async Task Fetch(string url, string dest, string what, Action<string, double> progress, CancellationToken ct, string sumsUrl = null, string sumName = null)
         {
             progress(what, 0);
             var part = dest + ".part";
-            var item = new DownloadItem { Url = url };
-            using (var req = Http.Request(item, -1, -1))
-            using (var res = await Http.Client.SendAsync(req, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
+            try
             {
-                if (!res.IsSuccessStatusCode) throw new HttpStatusError((int)res.StatusCode, $"{what.Split('(')[0].Trim()} failed: HTTP {(int)res.StatusCode}");
-                long total = res.Content.Headers.ContentLength ?? -1, got = 0;
-                using (var src = await res.Content.ReadAsStreamAsync().ConfigureAwait(false))
-                using (ct.Register(res.Dispose))
-                using (var dst = File.Create(part))
+                var item = new DownloadItem { Url = url };
+                using (var req = Http.Request(item, -1, -1))
+                using (var res = await Http.Send(req, ct).ConfigureAwait(false))
                 {
-                    var buf = new byte[1 << 17];
-                    int n;
-                    var last = DateTime.MinValue;
-                    while ((n = await src.ReadAsync(buf, 0, buf.Length, ct).ConfigureAwait(false)) > 0)
+                    if (!res.IsSuccessStatusCode) throw new HttpStatusError((int)res.StatusCode, $"{what.Split('(')[0].Trim()} failed: HTTP {(int)res.StatusCode}");
+                    long total = res.Content.Headers.ContentLength ?? -1, got = 0;
+                    using (var src = await res.Content.ReadAsStreamAsync().ConfigureAwait(false))
+                    using (ct.Register(res.Dispose))
+                    using (var dst = File.Create(part))
                     {
-                        dst.Write(buf, 0, n);
-                        got += n;
-                        if (total > 0 && (DateTime.UtcNow - last).TotalMilliseconds > 300)
+                        var buf = new byte[1 << 17];
+                        int n;
+                        var last = DateTime.MinValue;
+                        while ((n = await src.ReadAsync(buf, 0, buf.Length, ct).ConfigureAwait(false)) > 0)
                         {
-                            last = DateTime.UtcNow;
-                            progress($"{what} · {Format.Bytes(got)} of {Format.Bytes(total)}", got / (double)total);
+                            dst.Write(buf, 0, n);
+                            got += n;
+                            if (total > 0 && (DateTime.UtcNow - last).TotalMilliseconds > 300)
+                            {
+                                last = DateTime.UtcNow;
+                                progress($"{what} · {Format.Bytes(got)} of {Format.Bytes(total)}", got / (double)total);
+                            }
                         }
                     }
                 }
+                if (sumsUrl != null)
+                {
+                    progress("Checking the download", -1);
+                    var expected = await ExpectedHash(sumsUrl, sumName, ct).ConfigureAwait(false);
+                    string actual;
+                    using (var sha = System.Security.Cryptography.SHA256.Create())
+                    using (var f = File.OpenRead(part))
+                        actual = BitConverter.ToString(sha.ComputeHash(f)).Replace("-", "").ToLowerInvariant();
+                    if (expected == null) throw new InvalidDataException($"No checksum was published for {sumName}, so it was not installed.");
+                    if (expected != actual) throw new InvalidDataException($"{sumName} did not match its published checksum, so it was not installed.");
+                }
+                if (File.Exists(dest)) File.Delete(dest);
+                File.Move(part, dest);
             }
-            if (File.Exists(dest)) File.Delete(dest);
-            File.Move(part, dest);
+            catch
+            {
+                try { File.Delete(part); } catch (IOException) { }
+                throw;
+            }
+        }
+
+        // The SHA-256 listed for a file in a "hash  name" checksums file, or null.
+        static async Task<string> ExpectedHash(string sumsUrl, string name, CancellationToken ct)
+        {
+            using (var req = Http.Request(new DownloadItem { Url = sumsUrl }, -1, -1))
+            using (var res = await Http.Send(req, ct).ConfigureAwait(false))
+            {
+                if (!res.IsSuccessStatusCode) return null;
+                var text = await res.Content.ReadAsStringAsync().ConfigureAwait(false);
+                foreach (var line in text.Split('\n'))
+                {
+                    var parts = line.Trim().Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                    if (parts.Length >= 2 && parts[1].TrimStart('*') == name && parts[0].Length == 64) return parts[0].ToLowerInvariant();
+                }
+                return null;
+            }
         }
 
         public static string Describe() =>

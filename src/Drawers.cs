@@ -1052,7 +1052,9 @@ namespace PCManager
         static readonly Color[] ToolColors = { TTeal, TBlue, TViolet, TOrange };
         const double FlipSeconds = 0.4;
 
-        static readonly Color UpLine = Color.FromArgb(255, 228, 110);
+        // Download is mint/ocean and upload amber everywhere (the widget's Network card too).
+        static readonly Color DownLine = Color.FromArgb(120, 255, 185), UpLine = Color.FromArgb(255, 196, 80);
+        static readonly Color DownTile = Color.FromArgb(14, 128, 160), UpTile = Color.FromArgb(200, 128, 14);
 
         public string PublicAddress;   // null until looked up
         public bool LookingUp;
@@ -1132,8 +1134,8 @@ namespace PCManager
             // Speeds now.
             var down = new RectangleF(Pad, Row1, Half, SpeedH);
             var up = new RectangleF(Pad + Half + Gap, Row1, Half, SpeedH);
-            Tile(g, k, down, TOrange);
-            Tile(g, k, up, TPink);
+            Tile(g, k, down, DownTile);
+            Tile(g, k, up, UpTile);
             Speed(g, k, down, Fmt.Down + "  Download", net.Down);
             Speed(g, k, up, Fmt.Up + "  Upload", net.Up);
 
@@ -1261,9 +1263,9 @@ namespace PCManager
             double peak = 0;
             foreach (var v in downs) if (!float.IsNaN(v)) peak = Math.Max(peak, v);
             foreach (var v in ups) if (!float.IsNaN(v)) peak = Math.Max(peak, v);
-            Graph(g, k, new RectangleF(u.X + 10, u.Y + 30, u.Width - 20, u.Height - 54), downs, Color.White, ups, UpLine, Math.Max(1024, peak * 1.1), Series.Capacity[range]);
+            Graph(g, k, new RectangleF(u.X + 10, u.Y + 30, u.Width - 20, u.Height - 54), downs, DownLine, ups, UpLine, Math.Max(1024, peak * 1.1), Series.Capacity[range]);
             float lx = (u.X + 10) * k, ly = (u.Bottom - 20) * k;
-            lx += Gfx.Text(g, Fmt.Down + " Download", fonts.Tiny, Color.White, lx, ly) + 12 * k;
+            lx += Gfx.Text(g, Fmt.Down + " Download", fonts.Tiny, DownLine, lx, ly) + 12 * k;
             Gfx.Text(g, Fmt.Up + " Upload", fonts.Tiny, UpLine, lx, ly);
             Gfx.Text(g, "peak " + Fmt.Rate(peak), fonts.Tiny, Color.FromArgb(220, 255, 255, 255), (u.Right - 10) * k, ly, StringAlignment.Far);
         }

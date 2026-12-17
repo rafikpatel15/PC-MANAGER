@@ -210,7 +210,7 @@ namespace PCManager.Downloads
         }
 
         Task<HttpResponseMessage> Send(long from, long to) =>
-            Http.Client.SendAsync(Http.Request(item, from, to), HttpCompletionOption.ResponseHeadersRead, cts.Token);
+            Http.Send(Http.Request(item, from, to), cts.Token);
 
         // Starts connections up to the limit: idle pieces first, then by splitting the biggest.
         void Spawn()

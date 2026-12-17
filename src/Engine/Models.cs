@@ -71,7 +71,24 @@ namespace PCManager.Downloads
         public string Id { get; set; } = Guid.NewGuid().ToString("N");
         public string Url { get; set; }
         public string PageUrl { get; set; }      // sent as Referer
-        public string Cookies { get; set; }
+        // The browser's cookies for this download. Never written as plain text: downloads.json (and so a
+        // settings backup) holds only CookiesSealed, encrypted for this Windows user (DPAPI).
+        [ScriptIgnore] public string Cookies { get; set; }
+        public string CookiesSealed
+        {
+            get
+            {
+                if (string.IsNullOrEmpty(Cookies)) return null;
+                try { return Convert.ToBase64String(System.Security.Cryptography.ProtectedData.Protect(System.Text.Encoding.UTF8.GetBytes(Cookies), null, System.Security.Cryptography.DataProtectionScope.CurrentUser)); }
+                catch (Exception) { return null; }
+            }
+            set
+            {
+                if (string.IsNullOrEmpty(value)) return;
+                try { Cookies = System.Text.Encoding.UTF8.GetString(System.Security.Cryptography.ProtectedData.Unprotect(Convert.FromBase64String(value), null, System.Security.Cryptography.DataProtectionScope.CurrentUser)); }
+                catch (Exception) { Cookies = null; }
+            }
+        }
         public string UserAgent { get; set; }
         public string Source { get; set; } = "Manual";
         public DateTime AddedUtc { get; set; } = DateTime.UtcNow;

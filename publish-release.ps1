@@ -19,5 +19,8 @@ Write-Host "Built $setup  sha256 $hash"
 
 if ($DryRun) { Write-Host "Dry run: nothing published."; return }
 if (-not $Notes) { $Notes = "PC Manager $version" }
-gh release create $tag $setup --repo rafikpatel15/PC-MANAGER --title "PC Manager $version" --notes $Notes
+# The checksum file lets every copy verify the setup before installing it.
+$shaFile = "$setup.sha256"
+[IO.File]::WriteAllText($shaFile, "$hash  PCManager-Setup-$version.exe`n")
+gh release create $tag $setup $shaFile --repo rafikpatel15/PC-MANAGER --title "PC Manager $version" --notes $Notes
 Write-Host "Published $tag"

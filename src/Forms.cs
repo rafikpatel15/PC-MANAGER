@@ -747,7 +747,7 @@ namespace PCManager
             var status = new Label
             {
                 AutoSize = false, Location = new Point(ContentX + 4, y + 64), Size = new Size(ContentW - 4, 22), ForeColor = Theme.Muted, UseMnemonic = false, AutoEllipsis = true,
-                Text = "From GitHub, using this PC's GitHub sign-in. Only when you click.",
+                Text = "From the public GitHub releases; each update is checked against its published checksum before it installs.",
             };
             page.Controls.Add(status);
             var notes = new Label { AutoSize = false, Location = new Point(ContentX + 4, y + 88), Size = new Size(ContentW - 4, 52), ForeColor = Theme.Muted, UseMnemonic = false };
@@ -778,7 +778,18 @@ namespace PCManager
                     if (MessageBox.Show(this, "Replace this PC's settings with the ones in that file? PC Manager restarts afterwards.", AppInfo.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                     try
                     {
-                        SettingsBackup.Import(dlg.FileName);
+                        // A backup can carry "Run a program" Auto actions; never bring those in unseen.
+                        bool keepOwn = false;
+                        var runs = SettingsBackup.RunRulesIn(dlg.FileName);
+                        if (runs.Count > 0)
+                        {
+                            var ask = MessageBox.Show(this, "This backup has Auto actions that start programs:\n\n" + string.Join("\n", runs.Take(8).ToArray()) +
+                                "\n\nOnly bring them in if you made this backup yourself.\n\nYes: import them too.   No: import everything except the Auto actions.",
+                                AppInfo.Name, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+                            if (ask == DialogResult.Cancel) return;
+                            keepOwn = ask == DialogResult.No;
+                        }
+                        SettingsBackup.Import(dlg.FileName, keepOwn);
                         var psi = new System.Diagnostics.ProcessStartInfo("cmd.exe", "/c ping -n 3 127.0.0.1 >nul & start \"\" \"" + Application.ExecutablePath + "\"") { CreateNoWindow = true, UseShellExecute = false };
                         System.Diagnostics.Process.Start(psi);
                         Environment.Exit(0);

@@ -19,7 +19,9 @@ PC Manager: one Windows app combining PC Monitor (widget + built-in player), Med
 - `PCManager.exe --casttest[=speaker]`: speaker engine check; log in %TEMP%\PCManager-cast.log.
 - `PCManager.exe --profile=<dir>`: separate downloads data folder, mutex and pipe (tests). `--register` / `--unregister`: browser link.
 - `build-installer.cmd`: Inno Setup installer in dist\.
-- Updates (Settings > About) read the private repo's GitHub Releases with this PC's GitHub sign-in (gh, else Git Credential Manager). Release: `.\publish-release.ps1` (builds, makes the installer, `gh release create vX.Y.Z`; `-DryRun` builds only). The app also checks quietly every 6 hours (Settings > About switch).
+- Updates (Settings > About) read the public repo's GitHub Releases, no sign-in. A setup installs only if its SHA-256 matches the asset's digest or the `.sha256` file beside it. Release: `.\publish-release.ps1` (builds, makes the installer and its `.sha256`, `gh release create vX.Y.Z`; `-DryRun` builds only). The app also checks quietly every 6 hours (Settings > About switch).
+- Browser extension: Chrome can't install an unpacked extension silently, so `BrowserSetupForm` (ManagerForm.cs) is a guided walkthrough that turns green when the extension connects. It opens from the installer's last page (`--browser-setup`), once on first start if no browser is linked (flag file `browser-setup-offered` in the data folder), and from Settings > Downloads. Silent install needs a Chrome Web Store / Edge Add-ons listing.
+- Security rules: cookies are never stored in plain text (`DownloadItem.CookiesSealed`, DPAPI); redirects go through `Http.Send` (drops Cookie on a host change, refuses https to http); tool downloads (yt-dlp, ffmpeg) are checked against the release checksums; importing a backup asks before bringing in "Run a program" rules; the relay only talks to the PCManager.exe beside it.
 
 ## Rules
 - Ask the user before starting any subagent.

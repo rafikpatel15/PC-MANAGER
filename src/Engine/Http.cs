@@ -54,8 +54,7 @@ namespace PCManager.Downloads
                 // still finishing an earlier reply (one a split cut short), so a download's extra
                 // connections would wait in line instead of running side by side.
                 AllowPipelining = false,
-                AllowAutoRedirect = true,
-                MaxAutomaticRedirections = 20,
+                AllowAutoRedirect = false, // followed by Send(), which drops the cookies when the host changes
                 UseCookies = false, // the browser's cookies go in as a plain header
                 AutomaticDecompression = DecompressionMethods.None,
             };
@@ -81,11 +80,40 @@ namespace PCManager.Downloads
             return req;
         }
 
+        // Sends the request and follows redirects itself (up to 20). When a redirect leaves the host the
+        // request was made to, the Cookie and Authorization headers are dropped, so the browser's cookies
+        // never reach another site; a redirect from https to http is refused.
+        public static async Task<HttpResponseMessage> Send(HttpRequestMessage req, CancellationToken ct)
+        {
+            var first = req.RequestUri;
+            for (int hops = 0; ; hops++)
+            {
+                var res = await Client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+                int code = (int)res.StatusCode;
+                var loc = res.Headers.Location;
+                if (loc == null || (code != 301 && code != 302 && code != 303 && code != 307 && code != 308)) return res;
+                var target = loc.IsAbsoluteUri ? loc : new Uri(req.RequestUri, loc);
+                res.Dispose();
+                if (hops >= 20) throw new HttpStatusError(310, "Too many redirects");
+                if (target.Scheme != Uri.UriSchemeHttp && target.Scheme != Uri.UriSchemeHttps) throw new HttpStatusError(310, "Redirected to an unsupported address");
+                if (req.RequestUri.Scheme == Uri.UriSchemeHttps && target.Scheme == Uri.UriSchemeHttp) throw new HttpStatusError(310, "Refused a redirect from https to http");
+                var next = new HttpRequestMessage(HttpMethod.Get, target);
+                bool sameSite = string.Equals(target.Host, first.Host, StringComparison.OrdinalIgnoreCase);
+                foreach (var h in req.Headers)
+                {
+                    if (!sameSite && (string.Equals(h.Key, "Cookie", StringComparison.OrdinalIgnoreCase) || string.Equals(h.Key, "Authorization", StringComparison.OrdinalIgnoreCase))) continue;
+                    next.Headers.TryAddWithoutValidation(h.Key, h.Value);
+                }
+                req.Dispose();
+                req = next;
+            }
+        }
+
         // Asks for the first byte only: tells us the size, whether ranges work, and the file name.
         public static async Task<ProbeResult> Probe(DownloadItem item, CancellationToken ct)
         {
             using (var req = Request(item, 0, 0))
-            using (var res = await Client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
+            using (var res = await Send(req, ct).ConfigureAwait(false))
             {
                 int code = (int)res.StatusCode;
                 var r = new ProbeResult { ContentType = res.Content.Headers.ContentType?.MediaType };
@@ -164,6 +192,8 @@ namespace PCManager.Downloads
             name = Path.GetFileName(name.Replace('/', '\\').TrimEnd('\\'));
             foreach (var c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
             name = name.Trim().TrimEnd('.', ' ');
+            // CON, NUL, COM1... can't be file names on Windows, with or without an extension.
+            if (Regex.IsMatch(name, @"^(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(\..*)?$", RegexOptions.IgnoreCase)) name = "_" + name;
             if (name.Length > 180)
             {
                 var ext = Path.GetExtension(name);

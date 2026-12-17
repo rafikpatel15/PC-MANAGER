@@ -111,9 +111,29 @@ static class Program
     static NamedPipeClientStream TryConnect(int ms)
     {
         var p = new NamedPipeClientStream(".", AppPaths.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
-        try { p.Connect(ms); return p; }
+        try { p.Connect(ms); if (IsOurApp(p)) return p; p.Dispose(); return null; }
         catch (Exception) { p.Dispose(); return null; }
     }
+
+    // The browser's cookies travel over this pipe, so only the PCManager.exe installed beside this relay
+    // may be on the other end: another program that created the pipe first is refused.
+    static bool IsOurApp(NamedPipeClientStream p)
+    {
+        try
+        {
+            uint pid;
+            if (!GetNamedPipeServerProcessId(p.SafePipeHandle.DangerousGetHandle(), out pid)) return false;
+            using (var proc = System.Diagnostics.Process.GetProcessById((int)pid))
+            {
+                var theirs = Path.GetFullPath(proc.MainModule.FileName);
+                var ours = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "PCManager.exe"));
+                return string.Equals(theirs, ours, StringComparison.OrdinalIgnoreCase);
+            }
+        }
+        catch (Exception) { return false; }
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)] static extern bool GetNamedPipeServerProcessId(IntPtr pipe, out uint serverPid);
 
     // Starts PC Manager hidden in the tray. The browser runs this relay inside a job that may end
     // its processes when the browser closes, so the app is started outside it: by breaking away from

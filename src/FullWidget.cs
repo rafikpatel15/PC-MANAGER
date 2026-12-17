@@ -53,7 +53,7 @@ namespace PCManager
             switch (s)
             {
                 case Sec.System: return C(64, 156, 255);    // azure
-                case Sec.Network: return C(30, 196, 210);   // teal
+                case Sec.Network: return C(16, 98, 166);    // deep ocean blue
                 case Sec.Music: return C(245, 92, 178);     // pink
                 case Sec.Downloads: return C(40, 205, 135); // green
                 case Sec.Volume: return C(160, 108, 255);   // violet
@@ -66,7 +66,7 @@ namespace PCManager
             switch (s)
             {
                 case Sec.System: return C(118, 98, 255);    // into indigo
-                case Sec.Network: return C(60, 220, 150);   // into green
+                case Sec.Network: return C(24, 152, 172);   // into teal
                 case Sec.Music: return C(255, 140, 110);    // into peach
                 case Sec.Downloads: return C(40, 185, 220); // into sky blue
                 case Sec.Volume: return C(225, 105, 230);   // into magenta
@@ -81,7 +81,7 @@ namespace PCManager
         static readonly Color Ink = V3Glass.Ink, InkSoft = V3Glass.InkSoft, Cyan = V3Glass.Cyan, TrackSoft = V3Glass.BandSoft,
             CpuBar = C(70, 230, 120), UptimeColor = C(255, 160, 150), Halo = Color.FromArgb(230, 4, 12, 28), Grid = Color.FromArgb(30, 255, 255, 255),
             Hot = C(214, 70, 40), HotLight = C(255, 140, 90), Teal = C(34, 158, 132), TealLight = C(78, 212, 176),
-            DriveLight = C(110, 215, 95), DriveDark = C(40, 150, 55), DownColor = C(255, 110, 120), UpColor = C(255, 200, 70),
+            DriveLight = C(110, 215, 95), DriveDark = C(40, 150, 55), DownColor = C(120, 255, 185), UpColor = C(255, 196, 80), // download mint, upload amber: the text and the graph agree,
             SkyHalo = Color.FromArgb(230, 4, 12, 28);
 
         struct Item { public Sec Kind; public RectangleF Box; } // Box: the section's content, in units
@@ -927,7 +927,7 @@ namespace PCManager
             using (var pen = new Pen(Gfx.Lighten(color, 0.4f), 2f * k) { LineJoin = LineJoin.Round }) g.DrawLines(pen, pts);
         }
 
-        // ---- network: v3's dark panel with a cyan title and light text --------------------------
+        // ---- network: a deep ocean-blue panel, download in mint and upload in amber (numbers and graph alike) --------------------------
         void DrawNetwork(Graphics g, float k, RectangleF box)
         {
             var f = fonts;
@@ -939,8 +939,8 @@ namespace PCManager
             // The last minute's speeds, faint behind the speeds.
             var graph = new RectangleF(box.X + 1 * k, box.Y + 4 * k, box.Width - 2 * k, 34 * k);
             double top = Math.Max(8 * 1024, Math.Max(d.DownHistory.DefaultIfEmpty(0).Max(), d.UpHistory.DefaultIfEmpty(0).Max()) * 1.1);
-            Sparkline(g, k, graph, d.UpHistory, top, C(150, 235, 170));  // the graph in green: upload pale,
-            Sparkline(g, k, graph, d.DownHistory, top, CpuBar);           // download the CPU graph's green
+            Sparkline(g, k, graph, d.UpHistory, top, UpColor);      // the graph: upload amber,
+            Sparkline(g, k, graph, d.DownHistory, top, DownColor);  // download mint (as the numbers)
 
             // The download speed large (red), the upload beside it (amber), their bottoms lined up.
             // Each number ends at a fixed place, so the arrows and units hold still as it changes.
@@ -956,7 +956,7 @@ namespace PCManager
             Shade(g, ip, f.Body, Color.White, ipX, ry, false, k);
             string link = n.LinkBitsPerSec > 0 ? Fmt.BitRate(n.LinkBitsPerSec) : "";
             if (link.Length > 0 && ipX + Gfx.Measure(g, ip, f.Body) + 6 * k < x + w - Gfx.Measure(g, link, f.Small))
-                Gfx.Text(g, link, f.Small, TrackSoft, x + w, ry + 1 * k, StringAlignment.Far);
+                Shade(g, link, f.Small, C(205, 225, 248), x + w, ry + 1 * k, true, k);
 
             // The data used today (from midnight), and the small button that resets the count (its
             // question says what was used since the last reset).

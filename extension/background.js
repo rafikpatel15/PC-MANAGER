@@ -24,13 +24,17 @@ let seq = 0;
 const pending = new Map();    // request id -> { resolve, reject }
 const handedBack = new Map(); // url -> time: downloads given back to the browser, not to capture again
 let capture = true;
+let wasLinked = false;         // the app has answered before (kept across restarts of this worker, so its bubble stays hidden from the start)
+const inflight = new Set();  // urls being handed over right now: a second event for the same file is dropped
 
 // Settings > Downloads in PC Manager, sent after hello and whenever they change; kept for when the
 // app isn't running. capture: take over downloads at all; minSize / exts: only those; skipSites:
 // never from these; button / place / hiddenSites: the Download button on players.
 let config = { capture: true, minSize: 0, exts: [], skipSites: [], button: true, place: 'top', hiddenSites: [] };
 
-chrome.storage.local.get({ capture: true, config: null }).then((s) => {
+chrome.storage.local.get({ capture: true, config: null, linked: false, exited: false }).then((s) => {
+  wasLinked = !!s.linked;
+  if (!port) userExited = !!s.exited;
   if (s.config) config = { ...config, ...s.config };
   capture = s.config ? config.capture : s.capture;
   showCapture(); syncBrowserUi();
@@ -79,7 +83,7 @@ function setBrowserUi(show) {
   uiShown = show;
   try { chrome.downloads.setUiOptions({ enabled: show }).catch(() => { uiShown = null; }); } catch { uiShown = null; }
 }
-function syncBrowserUi() { setBrowserUi(!(capture && port && everConnected && !userExited)); }
+// Hidden whenever the app is (or was last time) there to take downloads, even while it is still starting,\n// so the browser's bubble and PC Manager's window never show together.\nfunction syncBrowserUi() { setBrowserUi(!(capture && !userExited && (wasLinked || (port && everConnected)))); }\nfunction setLinked(v) { if (wasLinked !== v) { wasLinked = v; chrome.storage.local.set({ linked: v }); } syncBrowserUi(); }
 let uiTimer = null;
 function showBrowserUiFor(ms) {
   clearTimeout(uiTimer);
@@ -114,8 +118,8 @@ function connect() {
     port = p;
     const timer = setTimeout(() => resolve(false), 12000); // the app's first start can be slow
     p.onMessage.addListener((msg) => {
-      if (msg.type === 'hello') { clearTimeout(timer); everConnected = true; userExited = false; resolve(true); syncBrowserUi(); reloadIfUpdated(); return; }
-      if (msg.type === 'exited') { userExited = true; syncBrowserUi(); return; }
+      if (msg.type === 'hello') { clearTimeout(timer); everConnected = true; userExited = false; chrome.storage.local.set({ exited: false }); resolve(true); setLinked(true); reloadIfUpdated(); return; }
+      if (msg.type === 'exited') { userExited = true; chrome.storage.local.set({ exited: true }); syncBrowserUi(); return; }
       if (msg.type === 'config') { applyConfig(msg); return; }
       const req = pending.get(msg.id);
       if (req) { pending.delete(msg.id); req.resolve(msg); }
@@ -183,9 +187,25 @@ chrome.downloads.onCreated.addListener(async (d) => {
   if (handedBack.has(d.url) || handedBack.has(url)) { handedBack.delete(d.url); handedBack.delete(url); showBrowserUiFor(4000); return; }
   if (leaveWithBrowser(d, url)) { showBrowserUiFor(4000); return; }
 
+  if (inflight.has(url)) { // the same file announced twice: the first one is being handled
+    try { await chrome.downloads.cancel(d.id); } catch { /* gone already */ }
+    chrome.downloads.erase({ id: d.id }).catch(() => {});
+    return;
+  }
+  inflight.add(url);
+  try {
+    await takeOver(d, url);
+  } finally {
+    setTimeout(() => inflight.delete(url), 3000);
+  }
+});
+
+async function takeOver(d, url) {
   try { await chrome.downloads.pause(d.id); } catch { /* finished already */ }
   if (!(await connect())) {
-    syncBrowserUi();
+    // No app after all: the browser carries on, with its own bubble.
+    setLinked(false);
+    showBrowserUiFor(60000);
     chrome.downloads.resume(d.id).catch(() => {});
     return;
   }
@@ -203,7 +223,7 @@ chrome.downloads.onCreated.addListener(async (d) => {
     showBrowserUiFor(60000); // until the browser's own copy starts (then a few more seconds)
     chrome.downloads.download({ url }).catch(() => { handedBack.delete(url); syncBrowserUi(); });
   }
-});
+}
 
 // ---- media sniffing ---------------------------------------------------------------------
 

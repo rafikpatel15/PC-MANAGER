@@ -347,6 +347,7 @@ namespace PCManager
         // ---- Refresh link (as in IDM) ----
         // The download waiting for a new address: the next download the browser hands over within
         // RefreshWindow is taken as its new link (it carries on, or starts over if the size differs).
+        static readonly Dictionary<string, NewDownloadForm> askWindows = new Dictionary<string, NewDownloadForm>(); // open New download windows, by link
         static DownloadItem refreshing;
         static DateTime refreshSince;
         static readonly TimeSpan RefreshWindow = TimeSpan.FromMinutes(5);
@@ -624,9 +625,19 @@ namespace PCManager
                 return;
             }
 
+            // The same link already has its window open (a browser that announces a download twice): bring that one forward.
+            NewDownloadForm already;
+            if (askWindows.TryGetValue(item.Url, out already) && !already.IsDisposed)
+            {
+                already.Activate();
+                Answer(c, id, NewDownloadResult.Cancelled);
+                return;
+            }
             var w = new NewDownloadForm(manager, null, item);
+            askWindows[item.Url] = w;
             w.FormClosed += (s, e) =>
             {
+                askWindows.Remove(item.Url);
                 if (w.Result == NewDownloadResult.Started && w.DontAskAgain)
                 {
                     var ext = Path.GetExtension(item.FileName).TrimStart('.').ToLowerInvariant();

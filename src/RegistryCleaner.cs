@@ -363,7 +363,7 @@ namespace PCManager
             var foot = new Panel { Dock = DockStyle.Bottom, Height = 48, BackColor = Theme.Panel, Padding = new Padding(14, 6, 14, 4) };
             note.AutoSize = false; note.Dock = DockStyle.Fill;
             foot.Controls.Add(note);
-            Controls.Add(list); Controls.Add(foot); Controls.Add(bar);
+            Controls.Add(Ui.Box(list, Ui.HGold)); Controls.Add(foot); Controls.Add(bar);
             Ui.Fit(list, 30, 150, 220, 330, 240);
             fix.Enabled = all.Enabled = none.Enabled = false;
             note.Text = "Finds entries left behind by programs that are gone. Nothing changes until you click Remove ticked, and a backup is saved first. " +

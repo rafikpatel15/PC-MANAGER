@@ -24,6 +24,7 @@ namespace PCManager
         static NetToolsWindow instance;
         readonly Panel host = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Panel };
         readonly Control[] pages = new Control[4];
+        readonly UiButton[] tabs = new UiButton[4];
 
         public static void ShowWindow(int page = 0)
         {
@@ -47,8 +48,10 @@ namespace PCManager
             for (int i = 0; i < 4; i++)
             {
                 int n = i;
-                var b = Ui.Btn(names[i], i == 2 ? 120 : 96);
+                var b = (UiButton)Ui.Btn(names[i], i == 2 ? 120 : 96);
+                b.Accent = new[] { Ui.HGreen, Ui.HTeal, Ui.HGold, Ui.HCyan }[i];
                 b.Click += delegate { Select(n); };
+                tabs[i] = b;
                 bar.Controls.Add(b);
             }
             pages[0] = new PingPage(); pages[1] = new DevicesPage(); pages[2] = new WifiPage(); pages[3] = new SpeedPage();
@@ -61,7 +64,7 @@ namespace PCManager
 
         void Select(int i)
         {
-            for (int k = 0; k < pages.Length; k++) pages[k].Visible = k == i;
+            for (int k = 0; k < pages.Length; k++) { pages[k].Visible = k == i; tabs[k].BackColor = k == i ? Theme.Selected : Theme.Card; }
         }
     }
 
@@ -84,7 +87,7 @@ namespace PCManager
             top.Controls.Add(Ui.Text("Ping")); top.Controls.Add(target); top.Controls.Add(go);
             var foot = new Panel { Dock = DockStyle.Bottom, Height = 30 };
             stats.Location = new Point(14, 6); foot.Controls.Add(stats);
-            Controls.Add(graph); Controls.Add(foot); Controls.Add(top);
+            Controls.Add(Ui.Box(graph, Ui.HGreen)); Controls.Add(foot); Controls.Add(top);
             typeof(Panel).GetProperty("DoubleBuffered", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(graph, true, null);
             graph.Paint += Draw;
             go.Click += delegate { if (timer.Enabled) Stop(); else { samples.Clear(); timer.Start(); go.Text = "Stop"; Probe(); } };
@@ -158,7 +161,7 @@ namespace PCManager
             note.Location = new Point(14, 6);
             note.Text = "Only the Wi-Fi networks this Windows account has joined. Windows lets you read these without extra rights.";
             foot.Controls.Add(note);
-            Controls.Add(list); Controls.Add(foot); Controls.Add(top);
+            Controls.Add(Ui.Box(list, Ui.HGold)); Controls.Add(foot); Controls.Add(top);
             Ui.Fit(list, 300, 260);
             list.MultiSelect = false;
             load.Click += delegate { Load(); };
@@ -208,7 +211,7 @@ namespace PCManager
             top.Controls.Add(go);
             var note = Ui.Text("Uses Cloudflare's public speed server (speed.cloudflare.com). Takes up to 20 seconds and uses about 40 MB.", true);
             note.Margin = new Padding(8, 7, 0, 0); top.Controls.Add(note);
-            Controls.Add(result); Controls.Add(top);
+            Controls.Add(Ui.Box(result, Ui.HCyan)); Controls.Add(top);
             result.Text = "Press Run speed test.";
             go.Click += delegate { Run(); };
         }

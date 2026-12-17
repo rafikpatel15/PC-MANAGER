@@ -12,6 +12,7 @@ PC Manager: one Windows app combining PC Monitor (widget + built-in player), Med
 - `src\Engine\`: download engine from Media Manager (namespace `PCManager.Downloads`).
 - `host\Program.cs`: PCManagerHost.exe. `extension\`: browser extension (ID `enmohcogeadpakeaccbjkeamjcckobkg`, host `com.innovationhub.pcmanager`).
 - `docs\`: PLAN.md (build order and status).
+- Window style (ManagerForm.cs Ui): UiButton (rounded, tinted by what it does via Ui.HueFor; BackColor = Theme.Selected makes it filled), UiBar (toolbar with a colour line), Ui.Box (rounded card with a coloured top line round a list or panel), Ui.List (striped rows, coloured header lines, On/Off coloured). Settings pages are CardPage: AddSection registers a section and BoxSections spaces them into cards. Each window has its own colour (Downloads blue, Library pink, Disk space red, App updates cyan, Registry gold, Context menu violet, Auto actions orange).
 
 ## Commands
 - `build.cmd [outdir]` (or `.\build.ps1 <outdir>`): build. Use a temp outdir while an installed copy runs.

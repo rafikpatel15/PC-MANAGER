@@ -566,7 +566,7 @@ namespace PCManager
             bar.Controls.AddRange(new Control[] { section, ext, toggle, refresh, restart });
             itemsNote.Text = "Turning an item off hides it; nothing is deleted. Items for \"All users\" ask for administrator permission. " +
                              "On Windows 11 most items are under \"Show more options\" (or use Menu style).";
-            page.Controls.Add(items); page.Controls.Add(Foot(itemsNote)); page.Controls.Add(bar);
+            page.Controls.Add(Ui.Box(items, Ui.HViolet)); page.Controls.Add(Foot(itemsNote)); page.Controls.Add(bar);
             Ui.Fit(items, 250, 130, 200, 160, 80);
             section.SelectedIndexChanged += delegate { ext.Visible = section.SelectedIndex == 7; FillItems(); };
             ext.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; FillItems(); } };
@@ -643,7 +643,7 @@ namespace PCManager
             bar.Controls.Add(add);
             var note = Ui.Text("Extras are added for your account only and are removed if PC Manager is uninstalled. " +
                                "On Windows 11 they appear under \"Show more options\", or straight away with the full menu (Menu style).", true);
-            page.Controls.Add(extras); page.Controls.Add(Foot(note)); page.Controls.Add(bar);
+            page.Controls.Add(Ui.Box(extras, Ui.HPink)); page.Controls.Add(Foot(note)); page.Controls.Add(bar);
             Ui.Fit(extras, 260, 90, 200, 300);
             add.Click += delegate { ToggleExtra(); };
             extras.DoubleClick += delegate { ToggleExtra(); };

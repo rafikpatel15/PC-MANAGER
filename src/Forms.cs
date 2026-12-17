@@ -19,7 +19,8 @@ namespace PCManager
         int currentTab;
         readonly List<Button> tabButtons = new List<Button>();
         readonly List<Panel> pages = new List<Panel>();
-        readonly Panel tabLine = new Panel { BackColor = Theme.Cyan, Size = new Size(10, 2) };
+        readonly Panel tabLine = new Panel { BackColor = Theme.Cyan, Size = new Size(10, 3) };
+        static readonly Color[] TabColors = { PCManager.Ui.HPink, PCManager.Ui.HGold, PCManager.Ui.HCyan, PCManager.Ui.HBlue, PCManager.Ui.HOrange, PCManager.Ui.HViolet, PCManager.Ui.HGreen };
         readonly ToolTip tips = new ToolTip();
         readonly Font tabFont = new Font("Segoe UI", 9.5F), tabFontOn = new Font("Segoe UI Semibold", 9.5F);
         readonly Button closeButton = DarkButton("Close", Point.Empty, new Size(80, 28));
@@ -75,7 +76,7 @@ namespace PCManager
 
             foreach (var t in tabs)
             {
-                var page = new Panel { Location = new Point(0, PageTop), Size = new Size(Wide, pageHeight), BackColor = Theme.Panel, Visible = false };
+                var page = new CardPage { Location = new Point(0, PageTop), Size = new Size(Wide, pageHeight), BackColor = Theme.Panel, Visible = false };
                 pages.Add(page);
                 Controls.Add(page);
             }
@@ -87,6 +88,7 @@ namespace PCManager
             BuildAlerts(pages[4]);
             BuildTools(pages[5]);
             BuildAbout(pages[6]);
+            foreach (var page in pages) BoxSections((CardPage)page);
             foreach (var page in pages) page.Height = pageHeight;
 
             int footY = PageTop + pageHeight + 8;
@@ -113,8 +115,10 @@ namespace PCManager
                 pages[i].Visible = i == index;
                 tabButtons[i].ForeColor = i == index ? Theme.Text : Theme.Muted;
                 tabButtons[i].Font = i == index ? tabFontOn : tabFont;
+                tabButtons[i].BackColor = i == index ? PCManager.Ui.Mix(TabColors[i], Theme.Panel, 0.16) : Theme.Panel;
             }
             var b = tabButtons[index];
+            tabLine.BackColor = TabColors[index];
             tabLine.SetBounds(b.Left, b.Bottom - tabLine.Height, b.Width, tabLine.Height);
         }
 
@@ -156,9 +160,9 @@ namespace PCManager
             for (int i = 0; i < Settings.SizeSteps.Length; i++)
             {
                 float v = Settings.SizeSteps[i];
-                var b = new Button
+                var b = new UiButton
                 {
-                    Text = Settings.SizeNames[i], Location = new Point(ContentX + 4 + i * 86, y + 26), Size = new Size(87, 24),
+                    Accent = PCManager.Ui.HCyan, Text = Settings.SizeNames[i], Location = new Point(ContentX + 4 + i * 88, y + 26), Size = new Size(84, 26),
                     FlatStyle = FlatStyle.Flat, BackColor = Theme.Card, ForeColor = Theme.Muted,
                 };
                 b.FlatAppearance.BorderColor = Theme.MenuHover;
@@ -228,9 +232,9 @@ namespace PCManager
             for (int i = 0; i < faces.Length; i++)
             {
                 var face = (FaceLayout)i;
-                var b = new Button
+                var b = new UiButton
                 {
-                    Text = faces[i], Location = new Point(ContentX + 302 + i * 68, y + 2), Size = new Size(69, 24),
+                    Accent = PCManager.Ui.HCyan, Text = faces[i], Location = new Point(ContentX + 302 + i * 70, y + 1), Size = new Size(66, 26),
                     FlatStyle = FlatStyle.Flat, BackColor = Theme.Card, ForeColor = Theme.Muted,
                 };
                 b.FlatAppearance.BorderColor = Theme.MenuHover;
@@ -905,8 +909,42 @@ namespace PCManager
         // ---- building blocks ----------------------------------------------
         void AddSection(string title, Color color, int y)
         {
-            target.Controls.Add(new Label { Text = title, Font = new Font("Segoe UI Semibold", 9F), ForeColor = color, AutoSize = true, Location = new Point(ContentX, y) });
-            target.Controls.Add(new Panel { BackColor = Theme.Track, Location = new Point(ContentX, y + 19), Size = new Size(ContentW, 1) });
+            var l = new Label { Text = title, Font = new Font("Segoe UI Semibold", 9F), ForeColor = PCManager.Ui.Mix(color, Color.White, 0.85), AutoSize = true, Location = new Point(ContentX + 10, y), BackColor = Color.Transparent };
+            target.Controls.Add(l);
+            var page = target as CardPage;
+            if (page != null) page.Sections.Add(new CardPage.Section { Title = l, Color = color });
+        }
+
+        // Turns each section of a page into a card: moves the sections apart enough for a gap between
+        // the cards, and lets the labels and ticks show the card through.
+        void BoxSections(CardPage page)
+        {
+            var secs = page.Sections.OrderBy(s => s.Title.Top).ToList();
+            if (secs.Count == 0) return;
+            var all = page.Controls.Cast<Control>().ToList();
+            for (int i = 0; i < secs.Count; i++)
+            {
+                int from = secs[i].Title.Top, to = i + 1 < secs.Count ? secs[i + 1].Title.Top : int.MaxValue;
+                secs[i].Members = all.Where(c => c.Top >= from && c.Top < to).ToList();
+            }
+            const int padTop = 9, padBottom = 10, gap = 10;
+            int shift = 4, prevBottom = -1;
+            foreach (var s in secs)
+            {
+                if (prevBottom >= 0) shift += Math.Max(0, padBottom + gap + padTop - (s.Title.Top - prevBottom));
+                prevBottom = s.Members.Max(c => c.Bottom);
+                foreach (var c in s.Members) c.Top += shift;
+                foreach (var c in s.Members)
+                {
+                    if (c is Label) c.BackColor = Color.Transparent;
+                    else if (c is CheckBox || c is RadioButton) c.BackColor = Theme.Card;
+                    else if (c is Panel && c.Height <= 2) c.Visible = false; // the old line under a title
+                    else if (c is TrackBar || (c is Panel && c.BackColor == Theme.Panel)) c.BackColor = Theme.Card;
+                }
+            }
+            int end = secs.Last().Members.Max(c => c.Bottom) + padBottom + 6;
+            if (page.AutoScroll) page.Controls.Add(new Label { AutoSize = false, Size = new Size(1, 1), Location = new Point(0, end + 4), BackColor = Color.Transparent }); // room under the last card
+            else pageHeight = Math.Max(pageHeight, end);
         }
 
         Label AddLabel(string text, int x, int y, Color color)
@@ -935,10 +973,7 @@ namespace PCManager
 
         public static Button DarkButton(string text, Point location, Size size)
         {
-            var b = new Button { Text = text, Location = location, Size = size, FlatStyle = FlatStyle.Flat, BackColor = Theme.Track, ForeColor = Theme.Text };
-            b.FlatAppearance.BorderColor = Theme.MenuHover;
-            b.FlatAppearance.MouseOverBackColor = Theme.MenuHover;
-            return b;
+            return new UiButton { Text = text, Location = location, Size = size };
         }
 
         [DllImport("dwmapi.dll")]

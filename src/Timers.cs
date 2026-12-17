@@ -111,7 +111,10 @@ namespace PCManager
             var bar = Ui.Bar();
             var stop = Ui.Btn("Cancel selected", 130);
             bar.Controls.AddRange(new Control[] { pomo, stop });
-            Controls.Add(list); Controls.Add(bar); Controls.Add(line2); Controls.Add(top);
+            top.BackColor = line2.BackColor = Theme.Card;
+            var setup = new Panel { Dock = DockStyle.Top, Height = top.Height + line2.Height, BackColor = Theme.Card };
+            setup.Controls.Add(line2); setup.Controls.Add(top);
+            Controls.Add(Ui.Box(list, Ui.HViolet)); Controls.Add(bar); Controls.Add(Ui.Box(setup, Ui.HGold));
             list.MultiSelect = false;
             Ui.Fit(list, 260, 100, 120);
 

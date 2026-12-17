@@ -29,3 +29,4 @@ PC Manager: one Windows app combining PC Monitor (widget + built-in player), Med
 - No hover tooltips on the widget. No compact one-line mode.
 - Edit files as UTF-8 without BOM. PowerShell 5.1 reads BOM-less .ps1 as ANSI: use \u escapes for non-ASCII in scripts.
 - Never bring back old identities (PCMonitor, SysMon, SystemMonitor) except to read old settings for first-run migration.
+- Pop-outs never repeat what their face already shows. Full monitor: CPU and Up time tiles, Battery section (laptops), blue Download / yellow Upload tiles with the local IP; the System pop-out then has only memory and drives, the Network pop-out only the public IP, ping, data used and tools, the Weather pop-out only feels-like/humidity/wind/air/sun, and the Speakers pop-out drops the cast volume. Pop-outs check `app.Face.Tall` (`OnFull` / `Slim`) to decide. `--snapshot` writes `*-full.png` for the Full versions.

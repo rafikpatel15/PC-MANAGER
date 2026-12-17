@@ -677,7 +677,7 @@ namespace PCManager
     // their own colours, with each day's chance of rain and a bar for where it sits in the week. Click for the full forecast on weather.com.
     class WeatherDrawer : Drawer
     {
-        const float W = 430, Pad = 14, CardH = 136, PillH = 30, RainH = 30, HoursH = 76, TileH = 112, TileGap = 8;
+        const float W = 430, Pad = 14, PillH = 30, RainH = 30, HoursH = 76, TileH = 112, TileGap = 8;
         const int DayCount = 5, HourCount = 12, CardPart = 1, TilePart = 10;
 
         static readonly Color Pink = Color.FromArgb(255, 60, 170), Violet = Color.FromArgb(170, 80, 255), Blue = Color.FromArgb(40, 170, 255);
@@ -695,6 +695,10 @@ namespace PCManager
         WeatherAlert Alert { get { var w = Wx; return w != null && w.Alerts.Count > 0 ? w.Alerts[0] : null; } }
         bool Rain { get { var w = Wx; return w != null && w.RainSoon != null; } }
 
+        // The Full monitor's weather card already has the temperature, conditions and high/low, so there this card
+        // keeps to what it doesn't show: how it feels, humidity, wind, air, and the sun.
+        bool Slim { get { return app.Face.Tall; } }
+        float CardH { get { return Slim ? 98 : 136; } }
         float CardTop { get { return Pad + 22 + (Alert != null ? PillH + 8 : 0); } }
         float RainTop { get { return CardTop + CardH + 8; } }
         float HoursTop { get { return RainTop + (Rain ? RainH + 8 : 0); } }
@@ -844,13 +848,16 @@ namespace PCManager
             // Left: the temperature with the sky's icon, conditions, high and low; the details sit on
             // the right as small frosted chips (DrawDetails).
             float x = r.X + 16 * k;
-            Color gc;
-            string glyph = WeatherService.Glyph(wx.Code, wx.IsDay, out gc);
-            Gfx.Symbol(g, glyph, r.X + 160 * k, r.Y + 40 * k, 28 * k, gc);
-            TempText(g, Fmt.Temp(wx.Temp), 54 * k, x - 4 * k, r.Y + 6 * k, k);
-            Shadowed(g, WeatherService.Describe(wx.Code), f.Title, Color.White, x, r.Y + 70 * k);
-            float hw = Shadowed(g, "H " + Fmt.Temp(wx.High), f.Bold, Color.FromArgb(255, 160, 215), x, r.Y + 92 * k);
-            Shadowed(g, "L " + Fmt.Temp(wx.Low), f.Bold, Color.FromArgb(150, 215, 255), x + hw + 14 * k, r.Y + 92 * k);
+            if (!Slim)
+            {
+                Color gc;
+                string glyph = WeatherService.Glyph(wx.Code, wx.IsDay, out gc);
+                Gfx.Symbol(g, glyph, r.X + 160 * k, r.Y + 40 * k, 28 * k, gc);
+                TempText(g, Fmt.Temp(wx.Temp), 54 * k, x - 4 * k, r.Y + 6 * k, k);
+                Shadowed(g, WeatherService.Describe(wx.Code), f.Title, Color.White, x, r.Y + 70 * k);
+                float hw = Shadowed(g, "H " + Fmt.Temp(wx.High), f.Bold, Color.FromArgb(255, 160, 215), x, r.Y + 92 * k);
+                Shadowed(g, "L " + Fmt.Temp(wx.Low), f.Bold, Color.FromArgb(150, 215, 255), x + hw + 14 * k, r.Y + 92 * k);
+            }
             DrawDetails(g, k, wx);
 
             // Bottom: sunrise ... sunset, with the day's progress as a glowing dot.
@@ -892,11 +899,13 @@ namespace PCManager
             chips.Add(Kv("Wind", wx.Wind.ToString("0") + (wx.Fahrenheit ? " mph " : " km/h ") + WeatherService.Compass(wx.WindDir)));
             if (wx.Aqi >= 0) chips.Add(Kv("Air", wx.Aqi.ToString(CultureInfo.InvariantCulture) + "  " + WeatherService.AqiWord(wx.Aqi)));
             var card = CardRect;
-            float x0 = card.X + 200, w = (card.Right - 12 - x0 - ChipGap) / 2;
+            float x0 = Slim ? card.X + 16 : card.X + 200;
+            int perRow = Slim ? Math.Max(1, chips.Count) : 2;
+            float w = (card.Right - 12 - x0 - (perRow - 1) * ChipGap) / perRow;
             for (int i = 0; i < chips.Count; i++)
             {
                 var c = chips[i];
-                var u = new RectangleF(x0 + i % 2 * (w + ChipGap), card.Y + 10 + i / 2 * (ChipH + ChipGap), w, ChipH);
+                var u = new RectangleF(x0 + i % perRow * (w + ChipGap), card.Y + 10 + i / perRow * (ChipH + ChipGap), w, ChipH);
                 var r = S(u, k);
                 using (var p = Gfx.Rounded(r, 9 * k))
                 {
@@ -1068,16 +1077,19 @@ namespace PCManager
         protected override CardKind? Card { get { return CardKind.Net; } }
 
         static float Half { get { return (W - 2 * Pad - Gap) / 2; } }
-        static float Row2 { get { return Row1 + SpeedH + Gap; } }
-        static float Row3 { get { return Row2 + IpH + Gap; } }
-        static RectangleF AddrRect { get { return new RectangleF(Pad, Row2, Half, IpH); } }
-        static RectangleF LinkRect { get { return new RectangleF(Pad + Half + Gap, Row2, Half, IpH); } }
-        static RectangleF UsedRect { get { return new RectangleF(Pad, Row3, W - 2 * Pad, UsedH); } }
-        static float Row4 { get { return Row3 + UsedH + Gap; } }
-        static RectangleF ToolRect(int i) { float w = (W - 2 * Pad - 3 * Gap) / 4; return new RectangleF(Pad + i * (w + Gap), Row4, w, ToolH); }
-        static float FootY { get { return Row4 + ToolH + 10; } }
-        static float H { get { return FootY + 26 + Pad; } }
-        static RectangleF ResetRect { get { return new RectangleF(W - Pad - 76, FootY, 76, 26); } }
+        // Both faces show the speeds, so there are no speed tiles here. The Full monitor also shows this PC's address
+        // (on its upload tile), so there it's the public address that gets the tile; the Mini monitor has neither.
+        bool OnFull { get { return app.Face.Tall; } }
+        float Row2 { get { return Row1; } }
+        float Row3 { get { return Row2 + IpH + Gap; } }
+        RectangleF AddrRect { get { return new RectangleF(Pad, Row2, Half, IpH); } }
+        RectangleF LinkRect { get { return new RectangleF(Pad + Half + Gap, Row2, Half, IpH); } }
+        RectangleF UsedRect { get { return new RectangleF(Pad, Row3, W - 2 * Pad, UsedH); } }
+        float Row4 { get { return Row3 + UsedH + Gap; } }
+        RectangleF ToolRect(int i) { float w = (W - 2 * Pad - 3 * Gap) / 4; return new RectangleF(Pad + i * (w + Gap), Row4, w, ToolH); }
+        float FootY { get { return Row4 + ToolH + 10; } }
+        float H { get { return FootY + 26 + Pad; } }
+        RectangleF ResetRect { get { return new RectangleF(W - Pad - 76, FootY, 76, 26); } }
 
         protected override SizeF BaseSize { get { return new SizeF(W, H); } }
 
@@ -1110,14 +1122,14 @@ namespace PCManager
         public void ShowBacks(bool on) { showPublic = showDrops = showHistory = on; flipAddr = flipLink = flipUsed = null; }
 
         // The range buttons sit left of the flip arrow.
-        static RectangleF HistoryRangeArea { get { var u = UsedRect; return new RectangleF(u.X, u.Y, u.Width - 18, u.Height); } }
+        RectangleF HistoryRangeArea { get { var u = UsedRect; return new RectangleF(u.X, u.Y, u.Width - 18, u.Height); } }
 
         protected override void ClickPart(int part, PointF u)
         {
             if (part == ResetPart) app.ConfirmResetNetworkUsage();
             else if (part >= ToolPart && part < ToolPart + ToolNames.Length) { int page = part - ToolPart; app.CloseDrawers(); NetToolsWindow.ShowWindow(page); }
             else if (part >= RangePart && part < RangePart + 3) app.SetHistoryRange(part - RangePart);
-            else if (part == AddrPart) { showPublic = !showPublic; flipAddr = Stopwatch.StartNew(); StartLive(); }
+            else if (part == AddrPart) { if (OnFull) app.LookUpPublicIp(); else { showPublic = !showPublic; flipAddr = Stopwatch.StartNew(); StartLive(); } }
             else if (part == LinkPart) { showDrops = !showDrops; flipLink = Stopwatch.StartNew(); StartLive(); }
             else if (part == UsedPart) { showHistory = !showHistory; flipUsed = Stopwatch.StartNew(); StartLive(); }
         }
@@ -1131,16 +1143,10 @@ namespace PCManager
             Gfx.Text(g, "Network", f.Title, Gfx.Ink, (Pad + 4) * k, (Pad - 3) * k);
             if (!net.Connected) Gfx.Text(g, "Not connected", f.SmallBold, TRed, (W - 44) * k, (Pad - 1) * k, StringAlignment.Far);
 
-            // Speeds now.
-            var down = new RectangleF(Pad, Row1, Half, SpeedH);
-            var up = new RectangleF(Pad + Half + Gap, Row1, Half, SpeedH);
-            Tile(g, k, down, DownTile);
-            Tile(g, k, up, UpTile);
-            Speed(g, k, down, Fmt.Down + "  Download", net.Down);
-            Speed(g, k, up, Fmt.Up + "  Upload", net.Up);
-
-            // This PC's address (or, flipped, the public one), and the ping (or, flipped, the drops).
-            Flip(g, k, AddrRect, ref flipAddr, showPublic, hotPart == AddrPart, DrawLocal, DrawPublic);
+            // Full: the public address (the local one is on the face). Mini: this PC's address, or, flipped, the public one.
+            // Beside it the ping (or, flipped, the drops).
+            if (OnFull) DrawPublic(g, k, AddrRect, hotPart == AddrPart);
+            else Flip(g, k, AddrRect, ref flipAddr, showPublic, hotPart == AddrPart, DrawLocal, DrawPublic);
             Flip(g, k, LinkRect, ref flipLink, showDrops, hotPart == LinkPart, DrawPing, DrawDrops);
 
             // Data used (or, flipped, the history), then Reset.
@@ -1309,8 +1315,12 @@ namespace PCManager
         List<SystemInfo.Drive> drives { get { return app.Data.Drives; } }
 
         static float Half { get { return (W - 2 * Pad - Gap) / 2; } }
-        static float MemTop { get { return Row1 + TopH + Gap; } }
-        static float DrivesTop { get { return MemTop + MemH + Gap; } }
+        // The face shows what it shows: the Full monitor has the CPU and up time tiles itself, the Mini monitor's CPU card
+        // shows the load only. So this keeps to memory and the drives, plus the clock speed and up time on the Mini.
+        bool OnFull { get { return app.Face.Tall; } }
+        float TopRow { get { return OnFull ? 0 : TopH + Gap; } }
+        float MemTop { get { return Row1 + TopRow; } }
+        float DrivesTop { get { return MemTop + MemH + Gap; } }
         float FootY { get { int rows = Math.Max(1, (drives.Count + 1) / 2); return DrivesTop + rows * (DriveH + Gap) + 2; } }
         float H { get { return FootY + 28 + Pad; } }
         RectangleF TaskRect { get { return new RectangleF(W - Pad - 128, FootY, 128, 28); } }
@@ -1337,18 +1347,21 @@ namespace PCManager
             DrawClose(g, k);
             Gfx.Text(g, "System", f.Title, Gfx.Ink, (Pad + 4) * k, (Pad - 3) * k);
 
-            // CPU (amber when busy, red when flat out, like the card) and up time.
-            var cpu = new RectangleF(Pad, Row1, Half, TopH);
-            var upTile = new RectangleF(Pad + Half + Gap, Row1, Half, TopH);
-            Tile(g, k, cpu, d.CpuNow >= 85 ? TRed : d.CpuNow >= 60 ? TOrange : TTeal);
-            TileLabel(g, k, cpu, "CPU");
-            Big(g, Math.Round(d.CpuNow) + "%", 32 * k, 18 * k, Color.White, (cpu.X + 10) * k, (cpu.Y + 22) * k, (cpu.Width - 20) * k);
-            if (d.Ghz > 0) Sub(g, k, cpu, "at " + d.Ghz.ToString("0.00", CultureInfo.InvariantCulture) + " GHz");
-            Tile(g, k, upTile, TViolet);
-            TileLabel(g, k, upTile, "Up time");
-            var up = d.Uptime;
-            Big(g, Uptime(up), 22 * k, 12 * k, Color.White, (upTile.X + 10) * k, (upTile.Y + 26) * k, (upTile.Width - 20) * k);
-            Sub(g, k, upTile, "since " + (DateTime.Now - up).ToString("ddd h:mm tt", CultureInfo.CurrentCulture));
+            // The clock speed and up time (Mini only: the Full monitor's CPU section already shows both).
+            if (!OnFull)
+            {
+                var cpu = new RectangleF(Pad, Row1, Half, TopH);
+                var upTile = new RectangleF(Pad + Half + Gap, Row1, Half, TopH);
+                Tile(g, k, cpu, TTeal);
+                TileLabel(g, k, cpu, "Clock speed");
+                Big(g, d.Ghz > 0 ? d.Ghz.ToString("0.00", CultureInfo.InvariantCulture) : "-", 32 * k, 18 * k, Color.White, (cpu.X + 10) * k, (cpu.Y + 22) * k, (cpu.Width - 20) * k);
+                Sub(g, k, cpu, "GHz");
+                Tile(g, k, upTile, TViolet);
+                TileLabel(g, k, upTile, "Up time");
+                var up = d.Uptime;
+                Big(g, Uptime(up), 22 * k, 12 * k, Color.White, (upTile.X + 10) * k, (upTile.Y + 26) * k, (upTile.Width - 20) * k);
+                Sub(g, k, upTile, "since " + (DateTime.Now - up).ToString("ddd h:mm tt", CultureInfo.CurrentCulture));
+            }
 
             // Memory.
             var mem = new RectangleF(Pad, MemTop, W - 2 * Pad, MemH);

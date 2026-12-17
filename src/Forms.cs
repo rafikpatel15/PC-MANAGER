@@ -291,7 +291,7 @@ namespace PCManager
 
             y += 148;
             AddSection("FULL MONITOR", Theme.Magenta, y);
-            string[] fullCards = { "System", "Weather", "Network", "Music", "Volume", "Downloads", "Calendar" };
+            string[] fullCards = { "System", "Battery", "Weather", "Network", "Music", "Volume", "Downloads", "Calendar" };
             for (int i = 0; i < fullCards.Length; i++)
             {
                 string card = fullCards[i];

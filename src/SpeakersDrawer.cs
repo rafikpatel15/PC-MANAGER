@@ -29,7 +29,8 @@ namespace PCManager
         Caster C { get { return app.Caster; } }
         List<CastDevice> Devices { get { return (Preview ?? C.Devices).Take(MaxRows).ToList(); } }
         bool Casting { get { return C.Active && C.Target != null; } }
-        bool ShowVolume { get { return C.State == CastState.Casting; } }
+        // The Full monitor's Volume card already has the speaker's volume while casting, so it isn't repeated there.
+        bool ShowVolume { get { return C.State == CastState.Casting && !(app.Face.Tall && app.Settings.FullShows("Volume")); } }
 
         // ---- layout, in units --------------------------------------------------------------
         static float StatusY { get { return 44; } }

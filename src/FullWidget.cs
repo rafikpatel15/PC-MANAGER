@@ -31,7 +31,7 @@ namespace PCManager
         // glass; Top before the first section, Gap between sections, Bottom after the last.
         const float W = 200, BandH = 38, X0 = 10, TopGap = 7, Gap = 14, BottomGap = 8;
         const float BeadD = 32, BeadGap = 4;
-        const float WeatherH = 60, CpuH = 40, DialGap = 5, BarH = 17, BarStep = 20, NetworkH = 62, MusicH = 66, VolumeH = 37, DownloadsH = 37;
+        const float WeatherH = 60, SysH = 58, BatteryH = 40, NetworkH = 64, MusicH = 66, VolumeH = 37, DownloadsH = 37;
         const float CalHead = 27, CalWeek = 15, CalRow = 18, CalFoot = 29, CalPad = 7;
         // The music card stays this long after the music stops, then the column closes up.
         static readonly TimeSpan MusicLinger = TimeSpan.FromMinutes(5);
@@ -39,7 +39,7 @@ namespace PCManager
 
         // System: the CPU graph with a usage bar under it for RAM, each drive and the battery.
         // Downloads: one slim line (how many, how far, how fast; or today's tally), "+" to add a link.
-        enum Sec { System, Weather, Network, Music, Volume, Downloads, Calendar }
+        enum Sec { System, Battery, Weather, Network, Music, Volume, Downloads, Calendar }
 
         // What the mouse can be over: a few fixed parts, or a section's body (SectionPart + Sec).
         const int PNone = -1, PHeader = 0, PTitle = 1, PMusicBead = 2, PPowerBead = 3, PRestart = 4, PShutDown = 5,
@@ -54,6 +54,7 @@ namespace PCManager
             {
                 case Sec.System: return C(64, 156, 255);    // azure
                 case Sec.Network: return C(16, 98, 166);    // deep ocean blue
+                case Sec.Battery: return C(60, 168, 96);    // green
                 case Sec.Music: return C(245, 92, 178);     // pink
                 case Sec.Downloads: return C(40, 205, 135); // green
                 case Sec.Volume: return C(160, 108, 255);   // violet
@@ -67,6 +68,7 @@ namespace PCManager
             {
                 case Sec.System: return C(118, 98, 255);    // into indigo
                 case Sec.Network: return C(24, 152, 172);   // into teal
+                case Sec.Battery: return C(150, 205, 90);   // into lime
                 case Sec.Music: return C(255, 140, 110);    // into peach
                 case Sec.Downloads: return C(40, 185, 220); // into sky blue
                 case Sec.Volume: return C(225, 105, 230);   // into magenta
@@ -142,7 +144,8 @@ namespace PCManager
         {
             switch (s)
             {
-                case Sec.System: return CpuH + DialGap + DialRowH;
+                case Sec.System: return SysH;
+                case Sec.Battery: return BatteryH;
                 case Sec.Weather: return WeatherH;
                 case Sec.Network: return NetworkH;
                 case Sec.Downloads: { int rows = ActiveDownloads().Count; return rows > 0 ? DlHeadH + rows * DlRowH - 2 : DownloadsIdleH; }
@@ -190,6 +193,7 @@ namespace PCManager
             foreach (Sec s in Enum.GetValues(typeof(Sec)))
             {
                 if (s == Sec.Music && !music) continue;
+                if (s == Sec.Battery && !app.Data.HasBattery) continue; // a battery section only on laptops
                 if (!app.Settings.FullShows(s.ToString())) continue; // turned off in Settings > General
                 if (items.Count > 0) y += Gap;
                 float h = SecHeight(s);
@@ -226,27 +230,18 @@ namespace PCManager
         }
         RectangleF GripRect { get { return new RectangleF(W - 13, baseH - 13, 12, 12); } }
 
-        // The system section's parts: the CPU graph across the top, the dials' row under it.
-        RectangleF CpuRect { get { var b = Box(Sec.System); return new RectangleF(b.X, b.Y, b.Width, CpuH); } }
-        // The usage bars under the CPU graph: RAM, each drive, the battery (laptops).
-        float DialRowH
-        {
-            get
-            {
-                int count = 1 + app.Data.Drives.Count + (app.Data.HasBattery ? 1 : 0);
-                return count * BarStep - (BarStep - BarH);
-            }
-        }
-        RectangleF DialRow { get { var b = Box(Sec.System); return new RectangleF(b.X, b.Y + CpuH + DialGap, b.Width, DialRowH); } }
+        // The system section: the CPU tile and the up time tile side by side, as in the System pop-out.
+        const float TileGap = 5;
+        RectangleF CpuTile { get { var b = Box(Sec.System); return new RectangleF(b.X, b.Y, (b.Width - TileGap) / 2, SysH); } }
+        RectangleF UpTile { get { var b = Box(Sec.System); float w = (b.Width - TileGap) / 2; return new RectangleF(b.X + w + TileGap, b.Y, w, SysH); } }
 
-        // The CPU graph's Restart and Shut down icons (v3's), at its top right.
+        // Restart and Shut down icons, at the CPU tile's top right.
         RectangleF PowerIcon(int i)
         {
-            var b = CpuRect;
-            float size = 20, gap = 3, right = b.Right - 3, top = b.Y + 3;
+            var b = CpuTile;
+            float size = 16, gap = 2, right = b.Right - 4, top = b.Y + 4;
             return i == 0 ? new RectangleF(right - 2 * size - gap, top, size, size) : new RectangleF(right - size, top, size, size);
         }
-
         // The music section's parts.
         RectangleF MusicButton(int i) // 0 previous, 1 play/pause, 2 next, 3 the library
         {
@@ -266,8 +261,6 @@ namespace PCManager
         RectangleF VolBar { get { var t = VolTrack; var s = VolSpeaker; return new RectangleF(s.Right + 6, t.Y + 5, t.Right - s.Right - 12, t.Height - 8); } }
 
         // The downloads section's parts: the "+" (add a link) at the heading's right, the bar under it.
-        // The network card's small reset button, at the right of its Today line.
-        RectangleF NetResetRect { get { var b = Box(Sec.Network); return new RectangleF(b.Right - 16, b.Y + 44, 15, 15); } }
 
         RectangleF AddLinkRect { get { var b = Box(Sec.Downloads); return new RectangleF(b.Right - 18, b.Y - 1, 18, 18); } }
 
@@ -290,9 +283,6 @@ namespace PCManager
                     case Sec.System:
                         if (app.Settings.PowerButton)
                             for (int i = 0; i < 2; i++) if (PowerIcon(i).Contains(u)) return i == 0 ? PRestart : PShutDown;
-                        break;
-                    case Sec.Network:
-                        if (RectangleF.Inflate(NetResetRect, 2, 2).Contains(u)) return PNetReset;
                         break;
                     case Sec.Downloads:
                         if (RectangleF.Inflate(AddLinkRect, 2, 2).Contains(u)) return PAddLink;
@@ -354,6 +344,7 @@ namespace PCManager
             {
                 if (fonts != null) fonts.Dispose();
                 fonts = new FullFonts(k);
+                sized.Clear();
             }
             var size = PixelSize;
             bool resized = size != pixelSize;
@@ -451,7 +442,7 @@ namespace PCManager
             switch (s)
             {
                 case Sec.Weather: return app.WeatherOpen;
-                case Sec.System: return false;    // opens Task Manager, no pop-out
+                case Sec.System: return app.SystemOpen;
                 case Sec.Network: return app.NetworkOpen;
                 case Sec.Volume: return app.SpeakersOpen;
                 case Sec.Downloads: return false; // opens the Downloads window
@@ -465,7 +456,7 @@ namespace PCManager
         // the bottom right, light enough for dark text, with a gloss over its top half, a soft shadow
         // under it and a bevel. Lit (under the mouse or its pop-out open), a glow of its colour round
         // it and a white rim.
-        readonly float[] glowLevel = new float[7];
+        readonly float[] glowLevel = new float[8];
         float PanelPad { get { return 2 + 6 * K; } } // the room kept round a panel for its glow and shadow
 
         void Panel(Graphics g, RectangleF r, float k, Sec s, bool lit)
@@ -596,25 +587,31 @@ namespace PCManager
                     break;
                 case Sec.System:
                     {
-                        // The panel and the dials change rarely (kept); the CPU graph moves each second.
-                        var dials = Dials();
-                        string key = lit + "|" + string.Join(";", dials.Select(x => x.Label + x.Value + x.Sub + Math.Round(x.Share * 200) + (float.IsNaN(x.Activity) ? "" : "a" + Math.Round(x.Activity / 4))));
+                        // The two tiles change a little each second; drawn again only when what they show changes.
+                        string key = lit + "|" + (d.Ready ? Math.Round(d.CpuNow).ToString() : "-") + "|" + d.Ghz.ToString("0.00", CultureInfo.InvariantCulture) + "|" +
+                                     (int)d.Uptime.TotalMinutes + "|" + hot + "|" + pressing + downPart + "|" + app.Settings.PowerButton;
                         Cached(g, "system", panel, PanelPad, key + gk, cg =>
                         {
                             Panel(cg, panel, k, it.Kind, lit);
-                            DrawBars(cg, k, S(DialRow, k), dials);
+                            DrawSystem(cg, k);
                         });
-                        DrawCpu(g, k, S(CpuRect, k));
+                    }
+                    break;
+                case Sec.Battery:
+                    {
+                        string key = lit + "|" + Math.Round(d.Battery * 100) + "|" + d.OnAc + d.Charging + "|" + d.BatteryLeft / 60;
+                        Cached(g, "battery", panel, PanelPad, key + gk, cg =>
+                        {
+                            Panel(cg, panel, k, it.Kind, lit);
+                            DrawBattery(cg, k, box);
+                        });
                     }
                     break;
                 case Sec.Network:
                     {
                         var n = d.Net;
-                        string key = lit + "|" + n.AdapterName + "|" + n.Ip + "|" + n.Connected + d.Ready + "|" + n.LinkBitsPerSec + "|" + Fmt.Rate(NetDown) + "|" + Fmt.Rate(NetUp) + "|" +
-                                     Fmt.Bytes(app.Settings.NetTotalDown) + "|" + Fmt.Bytes(app.Settings.NetTotalUp) + "|" +
-                                     Math.Round(d.DownHistory.Sum() + d.UpHistory.Sum()) + "|" + d.DownHistory.Count + "|" + // the graph
-                                     (hot == PNetReset) + "|" + pressing + downPart + "|" +
-                                     Fmt.Bytes(app.Settings.NetTodayDown) + Fmt.Bytes(app.Settings.NetTodayUp);
+                        string key = lit + "|" + n.Ip + "|" + n.Connected + d.Ready + "|" + Fmt.Rate(NetDown) + "|" + Fmt.Rate(NetUp) + "|" +
+                                     Math.Round(d.DownHistory.Sum()) + "|" + d.DownHistory.Count; // the graph
                         Cached(g, "network", panel, PanelPad, key + gk, cg =>
                         {
                             Panel(cg, panel, k, it.Kind, lit);
@@ -813,101 +810,85 @@ namespace PCManager
             PushArea(pixelSize, skyArea);
         }
 
-        // ---- CPU: one graph with the usage and the up time over it (v3's) --------------------
-        void DrawCpu(Graphics g, float k, RectangleF r)
+        // ---- system: the System pop-out's CPU and Up time tiles --------------------------------
+        // Solid colours deep enough for white text: teal, turning amber when busy and red when flat out.
+        static readonly Color TTeal = C(0, 140, 122), TOrange = C(214, 104, 26), TRed = C(206, 58, 64), TViolet = C(124, 72, 214), TGreen = C(36, 146, 82),
+                              TBlue = C(38, 104, 226), TGold = C(204, 142, 10);
+
+        // Semibold text made once per pixel size.
+        readonly Dictionary<int, Font> sized = new Dictionary<int, Font>();
+        Font Sized(float px)
+        {
+            int key = Math.Max(4, (int)Math.Round(px * 4));
+            Font f;
+            if (!sized.TryGetValue(key, out f)) sized[key] = f = new Font("Segoe UI Semibold", key / 4f, FontStyle.Regular, GraphicsUnit.Pixel);
+            return f;
+        }
+
+        // A reading as large as fits (px down to minPx), with a soft shadow; returns its width.
+        float BigText(Graphics g, string s, float px, float minPx, Color c, float x, float y, float width, StringAlignment align = StringAlignment.Near)
+        {
+            var f = Sized(px);
+            float w = Gfx.Measure(g, s, f);
+            if (w > width && px > minPx) { f = Sized(Math.Max(minPx, px * width / w)); w = Gfx.Measure(g, s, f); }
+            Gfx.Text(g, s, f, Color.FromArgb(c.A / 3, 0, 0, 0), x, y + Math.Max(1, f.Size / 16), align);
+            Gfx.Text(g, s, f, c, x, y, align);
+            return w;
+        }
+
+        void TileLabel(Graphics g, float k, RectangleF r, string text, float width)
+        {
+            Gfx.TextFit(g, text.ToUpper(CultureInfo.CurrentCulture), fonts.Tiny, Color.FromArgb(230, 255, 255, 255), r.X + 8 * k, r.Y + 5 * k, width);
+        }
+
+        static string UpText(TimeSpan t)
+        {
+            if (t.TotalDays >= 1) return (int)t.TotalDays + "d " + t.Hours + "h " + t.Minutes + "m";
+            if (t.TotalHours >= 1) return t.Hours + " h " + t.Minutes + " min";
+            return t.Minutes + " min";
+        }
+
+        void DrawSystem(Graphics g, float k)
         {
             var d = app.Data;
-            float pad = 6 * k;
-            Track(g, r, k, Sec.System);
-            using (var grid = new Pen(Grid, 1f))
-                for (int i = 1; i < 4; i++)
-                {
-                    float gy = r.Y + r.Height * i / 4;
-                    g.DrawLine(grid, r.X + 2 * k, gy, r.Right - 2 * k, gy);
-                }
-            // Scaled in 25% steps so light loads still fill the panel.
-            double peak = d.CpuHistory.DefaultIfEmpty(0).Max();
-            AreaGraph(g, k, r, d.CpuHistory, Math.Min(100, Math.Max(25, Math.Ceiling(peak * 1.15 / 25) * 25)), CpuBar);
-            // "CPU" small, the reading large beside it (bottoms lined up), so the load reads at a glance.
-            const float LabelPx = 11.5f, ValuePx = 22f;
-            GlowCached(g, k, "CPU", r.X + pad, r.Y + 13 * k, LabelPx * k, Cyan);
-            float valueX = r.X + pad + Gfx.Measure(g, "CPU", fonts.Bold) + 5 * k;
-            GlowCached(g, k, d.Ready ? d.CpuNow.ToString("0") + "%" : "…", valueX, r.Y + 1 * k, ValuePx * k, Cyan);
-            Overlay(g, "Up " + (d.Ready ? Fmt.Uptime(d.Uptime) : "…"), fonts.Uptime, UptimeColor, r.Right - pad, r.Bottom - 11.5f * 1.39f * k, true, Halo, k);
-            // The clock speed now, bottom left (the System pop-out's "at 3.42 GHz").
+            var cpu = S(CpuTile, k);
+            var up = S(UpTile, k);
+            Gfx.SolidCard(g, cpu, 10 * k, k, d.CpuNow >= 85 ? TRed : d.CpuNow >= 60 ? TOrange : TTeal, false);
+            TileLabel(g, k, cpu, "CPU", 30 * k);
+            BigText(g, d.Ready ? Math.Round(d.CpuNow) + "%" : "\u2026", 25 * k, 14 * k, Color.White, cpu.X + 8 * k, cpu.Y + 15 * k, cpu.Width - 16 * k);
             if (d.Ready && d.Ghz > 0)
-                Overlay(g, d.Ghz.ToString("0.00", CultureInfo.InvariantCulture) + " GHz", fonts.Uptime, C(150, 225, 255), r.X + pad, r.Bottom - 11.5f * 1.39f * k, false, Halo, k);
+                Gfx.TextFit(g, "at " + d.Ghz.ToString("0.00", CultureInfo.InvariantCulture) + " GHz", fonts.Tiny, Color.FromArgb(230, 255, 255, 255), cpu.X + 8 * k, cpu.Bottom - 15 * k, cpu.Width - 16 * k);
+
+            Gfx.SolidCard(g, up, 10 * k, k, TViolet, false);
+            TileLabel(g, k, up, "Up time", up.Width - 16 * k);
+            BigText(g, d.Ready ? UpText(d.Uptime) : "\u2026", 17 * k, 9 * k, Color.White, up.X + 8 * k, up.Y + 19 * k, up.Width - 16 * k);
+            if (d.Ready)
+                Gfx.TextFit(g, (DateTime.Now - d.Uptime).ToString("ddd h:mm tt", CultureInfo.CurrentCulture), fonts.Tiny, Color.FromArgb(230, 255, 255, 255), up.X + 8 * k, up.Bottom - 15 * k, up.Width - 16 * k);
             if (app.Settings.PowerButton)
-            {
                 for (int i = 0; i < 2; i++)
                 {
                     int part = i == 0 ? PRestart : PShutDown;
                     bool isHot = hot == part;
-                    IconButton(g, k, S(PowerIcon(i), k), i == 0 ? "" : "", i == 0 ? C(120, 200, 255) : C(255, 110, 100), isHot, isHot && pressing && downPart == part);
+                    IconButton(g, k, S(PowerIcon(i), k), i == 0 ? "" : "", i == 0 ? C(200, 230, 255) : C(255, 190, 180), isHot, isHot && pressing && downPart == part);
                 }
-            }
         }
 
-        // ---- the usage bars under the CPU graph: RAM, each drive, the battery (laptops) -----------
-        // Each: the share used, its percent, a size line ("10/48 GB", "40 GB free"); red from 90%
-        // (battery: at 20% or less while unplugged).
-        struct Dial { public string Label, Value; public double Share; public Color Light, Dark; public float Activity; public string Sub, SubShort; }
-        // Activity: a drive's disk busy 0..100 (NaN: no bar). Sub: a line of detail under the label
-        // ("6.8/32 GB", "120 GB free"), SubShort when that doesn't fit.
-
-        // Gigabytes for the RAM line: "6.8" under 10, else whole ("32").
-        static string Gb(long bytes)
-        {
-            double gb = bytes / 1073741824.0;
-            return gb.ToString(gb < 10 ? "0.0" : "0", CultureInfo.InvariantCulture);
-        }
-
-        List<Dial> Dials()
+        // ---- battery (laptops): its own section ----------------------------------------------------
+        void DrawBattery(Graphics g, float k, RectangleF box)
         {
             var d = app.Data;
-            var list = new List<Dial>();
-            bool ramFull = d.MemFraction >= 0.9;
-            list.Add(new Dial { Label = "RAM", Share = d.MemTotal > 0 ? d.MemFraction : 0, Value = d.MemTotal > 0 ? Fmt.Percent(d.MemFraction) : "…",
-                                Light = ramFull ? HotLight : TealLight, Dark = ramFull ? Hot : Teal, Activity = float.NaN,
-                                Sub = d.MemTotal > 0 ? Gb(d.MemUsed) + "/" + Gb(d.MemTotal) + " GB" : "", SubShort = d.MemTotal > 0 ? Gb(d.MemUsed) + " GB" : "" });
-            foreach (var dr in d.Drives)
-            {
-                double used = dr.Total > 0 ? dr.Used / (double)dr.Total : 0;
-                bool full = used >= 0.9;
-                list.Add(new Dial { Label = dr.Name.TrimEnd('\\'), Share = used, Value = Fmt.Percent(used), Light = full ? HotLight : DriveLight, Dark = full ? Hot : DriveDark,
-                                    Activity = d.Hw.DiskBusy(dr.Name), Sub = Fmt.Bytes(dr.Free) + " free", SubShort = Fmt.Bytes(dr.Free).Replace(" GB", "G").Replace(" TB", "T").Replace(" MB", "M") + " free" });
-            }
-            if (d.HasBattery)
-            {
-                bool low = !d.OnAc && d.Battery <= 0.2;
-                string left = d.BatteryLeft > 0 && !d.OnAc ? (d.BatteryLeft / 3600) + "h " + (d.BatteryLeft / 60 % 60) + "m left" : "";
-                list.Add(new Dial { Label = d.Charging ? "Charging" : "Battery", Share = d.Battery, Value = Fmt.Percent(d.Battery),
-                                    Light = low ? HotLight : C(190, 240, 110), Dark = low ? Hot : C(110, 180, 40), Activity = float.NaN,
-                                    Sub = left, SubShort = left });
-            }
-            return list;
+            bool low = !d.OnAc && d.Battery <= 0.2;
+            Gfx.SolidCard(g, box, 10 * k, k, low ? TRed : TGreen, false);
+            TileLabel(g, k, box, d.Charging ? "Charging" : "Battery", 60 * k);
+            BigText(g, Math.Round(d.Battery * 100) + "%", 21 * k, 12 * k, Color.White, box.X + 8 * k, box.Y + 14 * k, 62 * k);
+            string line = d.OnAc ? (d.Charging ? "Charging" : "Plugged in") : d.BatteryLeft > 0 ? (d.BatteryLeft / 3600) + "h " + (d.BatteryLeft / 60 % 60) + "m left" : "On battery";
+            float x = box.X + 76 * k, w = box.Right - 8 * k - x;
+            Gfx.TextFit(g, line, fonts.Small, Color.White, x, box.Y + 6 * k, w);
+            var track = new RectangleF(x, box.Y + 26 * k, w, 7 * k);
+            using (var p = Gfx.Rounded(track, track.Height / 2)) using (var b = new SolidBrush(Color.FromArgb(70, 0, 0, 0))) g.FillPath(b, p);
+            var fill = new RectangleF(track.X, track.Y, (float)Math.Max(track.Height, track.Width * Math.Min(1, Math.Max(0, d.Battery))), track.Height);
+            using (var p = Gfx.Rounded(fill, fill.Height / 2)) using (var b = new SolidBrush(Color.FromArgb(240, 255, 255, 255))) g.FillPath(b, p);
         }
-
-        // v3's usage bars, one under another: a white bar filled to the share used (red from 90%),
-        // the name and size on its left, the percent on its right. A drive's disk activity is a thin
-        // blue line along the bottom of its bar (amber from 80% busy).
-        void DrawBars(Graphics g, float k, RectangleF row, List<Dial> dials)
-        {
-            for (int i = 0; i < dials.Count; i++)
-            {
-                var dl = dials[i];
-                var r = new RectangleF(row.X, row.Y + i * BarStep * k, row.Width, BarH * k);
-                UsageBar(g, k, r, dl.Share, string.IsNullOrEmpty(dl.Sub) ? dl.Label : dl.Label + "   " + dl.Sub, dl.Value, null, null, dl.Light, dl.Dark);
-                if (float.IsNaN(dl.Activity) || dl.Activity < 0.5f) continue;
-                var clip = g.Save();
-                using (var path = Gfx.Rounded(r, 4 * k)) g.SetClip(path, CombineMode.Intersect);
-                float share = Math.Min(1, dl.Activity / 100), lh = 2 * k;
-                using (var b = new SolidBrush(dl.Activity >= 80 ? C(235, 140, 30) : C(30, 120, 220)))
-                    g.FillRectangle(b, r.X, r.Bottom - lh, Math.Max(lh, r.Width * share), lh);
-                g.Restore(clip);
-            }
-        }
-
         // A filled line graph across the track, newest sample at the right edge.
         static void AreaGraph(Graphics g, float k, RectangleF r, List<double> values, double max, Color color)
         {
@@ -927,75 +908,43 @@ namespace PCManager
             using (var pen = new Pen(Gfx.Lighten(color, 0.4f), 2f * k) { LineJoin = LineJoin.Round }) g.DrawLines(pen, pts);
         }
 
-        // ---- network: a deep ocean-blue panel, download in mint and upload in amber (numbers and graph alike) --------------------------
+        // ---- network: tiles as in the Network pop-out: download blue and large, upload yellow and smaller,
+        // with this PC's address on top of the upload.
         void DrawNetwork(Graphics g, float k, RectangleF box)
         {
-            var f = fonts;
             var d = app.Data;
             var n = d.Net;
-            Track(g, box, k, Sec.Network);
-            float pad = 6 * k, x = box.X + pad, w = box.Width - 2 * pad, ry = box.Y + 2 * k;
+            float gap = 5 * k, wd = box.Width * 0.58f;
+            var down = new RectangleF(box.X, box.Y, wd, box.Height);
+            var up = new RectangleF(box.X + wd + gap, box.Y, box.Width - wd - gap, box.Height);
 
-            // The last minute's speeds, faint behind the speeds.
-            var graph = new RectangleF(box.X + 1 * k, box.Y + 4 * k, box.Width - 2 * k, 34 * k);
-            double top = Math.Max(8 * 1024, Math.Max(d.DownHistory.DefaultIfEmpty(0).Max(), d.UpHistory.DefaultIfEmpty(0).Max()) * 1.1);
-            Sparkline(g, k, graph, d.UpHistory, top, UpColor);      // the graph: upload amber,
-            Sparkline(g, k, graph, d.DownHistory, top, DownColor);  // download mint (as the numbers)
+            // Download: the last minute behind the speed.
+            Gfx.SolidCard(g, down, 10 * k, k, TBlue, false);
+            var clip = g.Save();
+            using (var path = Gfx.Rounded(down, 10 * k)) g.SetClip(path, CombineMode.Intersect);
+            double top = Math.Max(8 * 1024, d.DownHistory.DefaultIfEmpty(0).Max() * 1.1);
+            Sparkline(g, k, new RectangleF(down.X + 2 * k, down.Y + down.Height * 0.5f, down.Width - 4 * k, down.Height * 0.5f - 2 * k), d.DownHistory, top, C(190, 220, 255));
+            g.Restore(clip);
+            TileLabel(g, k, down, Fmt.Down + "  Download", down.Width - 16 * k);
+            string dn, du;
+            Fmt.RateParts(NetDown, out dn, out du);
+            float uw = Gfx.Measure(g, du, fonts.Tiny);
+            float nw = BigText(g, dn, 30 * k, 16 * k, Color.White, down.X + 8 * k, down.Y + 15 * k, down.Width - 16 * k - uw - 4 * k);
+            Gfx.Text(g, du, fonts.Tiny, Color.FromArgb(235, 255, 255, 255), down.X + 8 * k + nw + 4 * k, down.Y + 36 * k);
 
-            // The download speed large (red), the upload beside it (amber), their bottoms lined up.
-            // Each number ends at a fixed place, so the arrows and units hold still as it changes.
-            Speed(g, k, f.NetBig, Fmt.Down, NetDown, DownColor, x, ry, false);
-            float lift = f.NetBig.GetHeight(g) - f.Body.GetHeight(g) - 2 * k;
-            Speed(g, k, f.Body, Fmt.Up, NetUp, UpColor, x + w, ry + lift, true);
-
-            // This PC's address on the network, and the link speed.
-            ry += 27 * k;
-            Gfx.Text(g, "IP", f.Small, TrackSoft, x, ry + 1 * k);
+            // Upload: the address across its top, the speed under it.
+            Gfx.SolidCard(g, up, 10 * k, k, TGold, false);
             string ip = !n.Connected && d.Ready ? "Offline" : string.IsNullOrEmpty(n.Ip) ? "-" : n.Ip;
-            float ipX = x + Gfx.Measure(g, "IP", f.Small) + 5 * k;
-            Shade(g, ip, f.Body, Color.White, ipX, ry, false, k);
-            string link = n.LinkBitsPerSec > 0 ? Fmt.BitRate(n.LinkBitsPerSec) : "";
-            if (link.Length > 0 && ipX + Gfx.Measure(g, ip, f.Body) + 6 * k < x + w - Gfx.Measure(g, link, f.Small))
-                Shade(g, link, f.Small, C(205, 225, 248), x + w, ry + 1 * k, true, k);
-
-            // The data used today (from midnight), and the small button that resets the count (its
-            // question says what was used since the last reset).
-            var s = app.Settings;
-            ry += 16 * k;
-            var reset = S(NetResetRect, k);
-            DataRow(g, k, "Today", s.NetToday == DateTime.Today ? s.NetTodayDown : 0, s.NetToday == DateTime.Today ? s.NetTodayUp : 0, x, reset.X - 4 * k, ry);
-            bool rHot = hot == PNetReset;
-            IconButton(g, k, reset, "\uE72C", C(185, 205, 230), rHot, rHot && pressing && downPart == PNetReset);
+            Gfx.TextFit(g, ip, fonts.Tiny, Color.White, up.X + 7 * k, up.Y + 5 * k, up.Width - 14 * k);
+            string un, uu;
+            Fmt.RateParts(NetUp, out un, out uu);
+            float uuw = Gfx.Measure(g, uu, fonts.Tiny);
+            float unw = BigText(g, un, 19 * k, 11 * k, Color.White, up.X + 7 * k, up.Y + 19 * k, up.Width - 14 * k - uuw - 3 * k);
+            Gfx.Text(g, uu, fonts.Tiny, Color.FromArgb(235, 255, 255, 255), up.X + 7 * k + unw + 3 * k, up.Y + 28 * k);
+            Gfx.TextFit(g, Fmt.Up + "  Upload", fonts.Tiny, Color.FromArgb(230, 255, 255, 255), up.X + 7 * k, up.Bottom - 15 * k, up.Width - 14 * k);
         }
-
         double NetDown { get { return app.Data.Net.Down; } }
         double NetUp { get { return app.Data.Net.Up; } }
-
-        // "Today      ↓ 1.2 GB     ↑ 80 MB": the label, then the two amounts in fixed columns.
-        void DataRow(Graphics g, float k, string label, long down, long up, float left, float right, float y)
-        {
-            var f = fonts;
-            Gfx.Text(g, label, f.Small, TrackSoft, left, y + 1 * k);
-            float upCol = right - Gfx.Measure(g, Fmt.Up + " 88.8 MB", f.Body);
-            Shade(g, Fmt.Down + " " + Fmt.Bytes(down), f.Body, Color.White, upCol - 6 * k, y, true, k);
-            Shade(g, Fmt.Up + " " + Fmt.Bytes(up), f.Body, Color.White, right, y, true, k);
-        }
-
-        // "↓ 12.4 MB/s": the number ends at a fixed place (its digits are all one width, so the
-        // decimal point holds still too) and the unit has a slot of its own after it, so neither
-        // moves as the speed changes; the arrow sits just before the number. From x (or, alignRight,
-        // ending at x).
-        void Speed(Graphics g, float k, Font f, string arrow, double rate, Color c, float x, float y, bool alignRight)
-        {
-            string num, unit;
-            Fmt.RateParts(rate, out num, out unit);
-            float gap = 3 * k * f.Size / fonts.Bold.Size, aw = Gfx.Measure(g, arrow, f), nw = Gfx.Measure(g, "88.8", f);
-            float uw = new[] { "KB/s", "MB/s", "GB/s" }.Max(u => Gfx.Measure(g, u, f));
-            float numEnd = alignRight ? x - uw - gap : x + aw + gap + nw;
-            Shade(g, num, f, c, numEnd, y, true, k);
-            Shade(g, arrow, f, c, numEnd - Gfx.Measure(g, num, f) - gap - aw, y, false, k);
-            Shade(g, unit, f, c, numEnd + gap, y, false, k);
-        }
 
         // A faint line graph with a soft fill, newest at the right, for behind text.
         static void Sparkline(Graphics g, float k, RectangleF r, List<double> values, double max, Color color)
@@ -1762,7 +1711,6 @@ namespace PCManager
                     break;
                 case PSpeaker: app.ToggleMute(); break;
                 case PAddLink: Render(); app.NewDownload(); break;
-                case PNetReset: Render(); app.ConfirmResetNetworkUsage(); break;
                 default:
                     if (part < SectionPart) { Render(); break; }
                     var s = (Sec)(part - SectionPart);
@@ -1775,7 +1723,9 @@ namespace PCManager
                         case Sec.Calendar: app.ToggleCalendar(); break;
                         case Sec.Volume: app.ToggleSpeakers(); break;
                         case Sec.Downloads: app.CloseDrawers(); app.OpenManager(ManagerTab.Downloads); break;
-                        default: app.CloseDrawers(); MonitorApp.Open("taskmgr.exe"); break; // CPU, RAM, drives: the details are on the card
+                        case Sec.System: app.ToggleSystem(); break; // memory and the drives, which the card leaves out
+                        case Sec.Battery: app.CloseDrawers(); MonitorApp.Open("ms-settings:batterysaver"); break;
+                        default: app.CloseDrawers(); MonitorApp.Open("taskmgr.exe"); break;
                     }
                     break;
             }

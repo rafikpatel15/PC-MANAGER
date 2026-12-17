@@ -1691,6 +1691,13 @@ namespace PCManager
                     Save(netDrawer.DrawForSnapshot(PopupK), "network-flipped.png");
                     netDrawer.ShowBacks(false);
                     Save(sysDrawer.DrawForSnapshot(PopupK), "system.png");
+                    // The same pop-outs as the Full monitor opens them (they leave out what its cards already show).
+                    var layoutWas = Settings.Layout;
+                    Settings.Layout = FaceLayout.Full;
+                    Save(sysDrawer.DrawForSnapshot(PopupK), "system-full.png");
+                    Save(netDrawer.DrawForSnapshot(PopupK), "network-full.png");
+                    Save(wxDrawer.DrawForSnapshot(PopupK), "weather-full.png");
+                    Settings.Layout = layoutWas;
                     toolsDrawer.Preview();
                     Save(toolsDrawer.DrawForSnapshot(PopupK), "tools.png");
                     todayDrawer.Preview = SampleDay();

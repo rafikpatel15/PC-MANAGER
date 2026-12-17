@@ -63,6 +63,7 @@ namespace PCManager
             HeaderStyle = ColumnHeaderStyle.Clickable, OwnerDraw = true,
         };
         readonly TextBox search = new TextBox { Width = 180, BackColor = Theme.Card, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(12, 5, 0, 0) };
+        Panel details;
         readonly Label detailName = new Label { AutoSize = false, AutoEllipsis = true, Font = new Font("Segoe UI Semibold", 10F), ForeColor = Theme.Text, UseMnemonic = false };
         readonly Label detailText = new Label { AutoSize = false, AutoEllipsis = true, ForeColor = Theme.Muted, UseMnemonic = false };
         readonly Label status = new Label { AutoSize = false, AutoEllipsis = true, ForeColor = Theme.Muted, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false };
@@ -71,7 +72,7 @@ namespace PCManager
         int sortColumn = 6;   // date added
         bool sortDown = true; // newest first
         bool dirty = true;
-        string lastStates = "";
+        string lastStates = "", lastCounts = "";
         string note;          // a message in the status line for a while (refresh link, errors)
         DateTime noteUntil;
 
@@ -136,12 +137,12 @@ namespace PCManager
                 dirty = true;
                 Sync();
             };
-            list.SelectedIndexChanged += delegate { ShowDetails(); UpdateButtons(); };
+            list.SelectedIndexChanged += delegate { ShowDetails(); UpdateButtons(); if (details != null) details.Invalidate(); };
             list.DoubleClick += delegate { var d = Picked().FirstOrDefault(); if (d != null) app.OpenDownload(d); };
             list.ContextMenuStrip = RowMenu();
 
             // ---- the details of the picked download, and the status line ----
-            var details = new Panel { Dock = DockStyle.Bottom, Height = 112, BackColor = Theme.Panel };
+            details = new Panel { Dock = DockStyle.Bottom, Height = 112, BackColor = Theme.Panel };
             typeof(Control).GetProperty("DoubleBuffered", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(details, true, null);
             detailName.SetBounds(30, 14, 900, 22);
             detailText.SetBounds(30, 38, 900, 62);
@@ -301,35 +302,42 @@ namespace PCManager
                 list.EndUpdate();
                 filters.Invalidate();
             }
+            // Only what changed is written: each change redraws just its row, so the window stays still
+            // between the twice-a-second ticks (writing the same text again would redraw every row).
             foreach (ListViewItem it in list.Items)
             {
                 var d = (DownloadItem)it.Tag;
-                it.Text = d.FileName ?? "";
-                it.SubItems[1].Text = d.SizeText;
-                it.SubItems[2].Text = StatusText(d);
-                it.SubItems[3].Text = d.SpeedText;
-                it.SubItems[4].Text = d.LeftText;
-                it.SubItems[5].Text = d.Site;
-                it.SubItems[6].Text = d.AddedUtc.ToLocalTime().ToString("MMM d, h:mm tt");
+                if (it.Text != (d.FileName ?? "")) it.Text = d.FileName ?? "";
+                SetCell(it, 1, d.SizeText);
+                SetCell(it, 2, StatusText(d));
+                SetCell(it, 3, d.SpeedText);
+                SetCell(it, 4, d.LeftText);
+                SetCell(it, 5, d.Site);
+                SetCell(it, 6, d.AddedUtc.ToLocalTime().ToString("MMM d, h:mm tt"));
             }
-            list.Invalidate();
-            filters.Invalidate();
+            // The left column only when a count changes.
+            string counts = string.Join(",", all.Select(f => f.Heading ? 0 : M.Items.Count(f.Has)));
+            if (counts != lastCounts) { lastCounts = counts; filters.Invalidate(); }
             ShowDetails();
             UpdateButtons();
 
             var waiting = BrowserLink.Refreshing;
             int running = M.Items.Count(i => i.Status == Status.Downloading), queued = M.Items.Count(i => i.Status == Status.Queued);
             if (waiting != null)
-                status.Text = "Waiting for a new link for " + waiting.FileName + ": click its download link on the page again.";
-            else if (note != null && DateTime.Now < noteUntil) status.Text = note;
+                SetText(status, "Waiting for a new link for " + waiting.FileName + ": click its download link on the page again.");
+            else if (note != null && DateTime.Now < noteUntil) SetText(status, note);
             else
-                status.Text = M.Items.Count == 0
+                SetText(status, M.Items.Count == 0
                     ? "No downloads yet. Download something in your browser (with the PC Manager extension), or press Add URL."
                     : M.Items.Count + " downloads · " + running + " downloading" + (queued > 0 ? " · " + queued + " waiting" : "") +
                       (M.TotalSpeed > 0 ? " · " + Format.Bytes((long)M.TotalSpeed) + "/s" : "") +
-                      (SpeedLimit.BytesPerSecond > 0 ? " (limit " + Format.Bytes(SpeedLimit.BytesPerSecond) + "/s)" : "");
-            status.ForeColor = waiting != null ? Theme.Amber : Theme.Muted;
+                      (SpeedLimit.BytesPerSecond > 0 ? " (limit " + Format.Bytes(SpeedLimit.BytesPerSecond) + "/s)" : ""));
+            var fc = waiting != null ? Theme.Amber : Theme.Muted;
+            if (status.ForeColor != fc) status.ForeColor = fc;
         }
+
+        static void SetCell(ListViewItem it, int i, string s) { if (it.SubItems[i].Text != (s ?? "")) it.SubItems[i].Text = s ?? ""; }
+        static void SetText(Control c, string s) { if (c.Text != s) c.Text = s; }
 
         static string StatusText(DownloadItem d)
         {
@@ -357,18 +365,18 @@ namespace PCManager
             var p = Picked();
             if (p.Count == 0)
             {
-                detailName.Text = "";
-                detailText.Text = "Pick a download to see where it came from.";
+                SetText(detailName, "");
+                SetText(detailText, "Pick a download to see where it came from.");
                 return;
             }
             if (p.Count > 1)
             {
-                detailName.Text = p.Count + " downloads picked";
-                detailText.Text = Format.Bytes(p.Where(d => d.Size > 0).Sum(d => d.Size)) + " in all";
+                SetText(detailName, p.Count + " downloads picked");
+                SetText(detailText, Format.Bytes(p.Where(d => d.Size > 0).Sum(d => d.Size)) + " in all");
                 return;
             }
             var x = p[0];
-            detailName.Text = x.FileName;
+            SetText(detailName, x.FileName ?? "");
             var lines = new List<string>();
             lines.Add("From " + (x.Site.Length > 0 ? x.Site : "?") + (string.IsNullOrEmpty(x.PageUrl) ? "" : "  ·  Page: " + x.PageUrl));
             lines.Add((x.Status == Status.Completed ? "Saved to " + x.FilePath : "Saving to " + x.Folder) + "  ·  " + x.Category);
@@ -378,7 +386,7 @@ namespace PCManager
             if (x.Status == Status.Failed && !string.IsNullOrEmpty(x.Error)) when += "  ·  " + Friendly.Error(x.Error);
             else if (x.Status == Status.Downloading && x.Connections > 0) when += "  ·  " + x.Connections + " connections";
             lines.Add(when);
-            detailText.Text = string.Join("\n", lines);
+            SetText(detailText, string.Join("\n", lines));
         }
 
         // ---- Refresh link: the address expired or moved, so get a new one from the page ----

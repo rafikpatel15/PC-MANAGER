@@ -296,7 +296,7 @@ namespace PCManager
             tray = new NotifyIcon { Icon = trayIcon ?? SystemIcons.Application, Text = TrayPrefix, ContextMenuStrip = menu, Visible = true };
             tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ToggleHidden(); };
             tray.MouseDoubleClick += (s, e) => { if (e.Button == MouseButtons.Left) OpenManager(ManagerTab.Downloads); };
-            tray.BalloonTipClicked += delegate { if (balloonClick != null) { var go = balloonClick; balloonClick = null; go(); return; } if (Data.Weather != null) { ShowWidget(); if (!WeatherOpen) { full.AnchorWeather(); ToggleWeather(); } } };
+            tray.BalloonTipClicked += delegate { if (balloonClick != null) { var go = balloonClick; balloonClick = null; go(); } };
             menu.Opening += (s, e) => { BuildMenu(); e.Cancel = false; };
             menu.Closed += delegate { menuCard = null; };
 
@@ -529,7 +529,7 @@ namespace PCManager
 
         void Alert(string title, string text)
         {
-            if (tray != null) tray.ShowBalloonTip(8000, title, text, ToolTipIcon.Warning);
+            if (tray != null) { balloonClick = null; tray.ShowBalloonTip(8000, title, text, ToolTipIcon.Warning); }
         }
 
         // The pop-outs' graphs: the last minute, hour or day.
@@ -676,7 +676,7 @@ namespace PCManager
         // A quiet note from the tray (not a warning).
         public void Inform(string title, string text)
         {
-            if (tray != null) tray.ShowBalloonTip(5000, title, text, ToolTipIcon.Info);
+            if (tray != null) { balloonClick = null; tray.ShowBalloonTip(5000, title, text, ToolTipIcon.Info); }
         }
 
         // Stop by the user: casting will not resume at the next start.
@@ -850,12 +850,23 @@ namespace PCManager
             {
                 if (a.Level < 2 && !a.Official) continue; // forecast heads-ups show on the widget only
                 if (!told.Add("alert:" + a.Id + ":" + DateTime.Today.ToString("yyyyMMdd"))) continue;
+                balloonClick = OpenWeatherFromTray;
                 tray.ShowBalloonTip(8000, "⚠ " + a.Title, Settings.WeatherName + (a.Expires > DateTime.Now ? " · until " + a.Expires.ToString("ddd h:mm tt", CultureInfo.CurrentCulture) : ""),
                     a.Level >= 2 ? ToolTipIcon.Warning : ToolTipIcon.Info);
                 return; // one at a time; the next fetch tells the next
             }
             if (w.RainAt > DateTime.Now && w.RainAt <= DateTime.Now.AddMinutes(70) && told.Add("rain:" + w.RainAt.ToString("yyyyMMddHH")))
+            {
+                balloonClick = OpenWeatherFromTray;
                 tray.ShowBalloonTip(6000, "☂ " + w.RainSoon, "Take an umbrella if you're heading out.", ToolTipIcon.Info);
+            }
+        }
+
+        void OpenWeatherFromTray()
+        {
+            if (Data.Weather == null) return;
+            ShowWidget();
+            if (!WeatherOpen) { full.AnchorWeather(); ToggleWeather(); }
         }
 
         public void OpenWeatherSite()
@@ -1540,6 +1551,7 @@ namespace PCManager
             if (Downloads.Settings.PlaySounds) Chime.Done();
             if (Downloads.Settings.ShowToasts && tray != null)
             {
+                balloonClick = delegate { OpenManager(ManagerTab.Downloads); };
                 tray.BalloonTipTitle = "Download finished";
                 tray.BalloonTipText = d.FileName;
                 tray.ShowBalloonTip(4000);
@@ -1552,6 +1564,7 @@ namespace PCManager
             if (Downloads.Settings.PlaySounds) Chime.Failed();
             if (Downloads.Settings.ShowToasts && tray != null)
             {
+                balloonClick = delegate { OpenManager(ManagerTab.Downloads); };
                 tray.BalloonTipTitle = "Download failed";
                 tray.BalloonTipText = d.FileName + " - " + PCManager.Downloads.Friendly.Error(d.Error);
                 tray.ShowBalloonTip(5000);

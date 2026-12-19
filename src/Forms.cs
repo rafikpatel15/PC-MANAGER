@@ -137,7 +137,7 @@ namespace PCManager
             target = page;
             int y = 10;
             AddSection("STARTUP && WINDOW", Theme.Magenta, y);
-            var startup = AddCheck("Run when Windows starts", Startup.Enabled, ContentX + 4, y + 28, null);
+            var startup = AddCheck("Run when Windows starts (after 2 minutes)", Startup.Enabled, ContentX + 4, y + 28, null);
             startup.CheckedChanged += delegate
             {
                 if (loading) return;

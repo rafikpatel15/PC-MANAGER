@@ -655,6 +655,24 @@ namespace PCManager
     {
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         const string ValueName = "PCManager";
+        // Started by Windows with this flag, the app waits a while first, so it does not slow the sign-in.
+        public const string Flag = "--startup";
+        public const int DelaySeconds = 120;
+        static string Command { get { return "\"" + Application.ExecutablePath + "\" " + Flag; } }
+
+        // An older entry for this same copy (without the flag) is brought up to date; the entry of another copy is left alone.
+        public static void Refresh()
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.OpenSubKey(RunKey, true))
+                {
+                    var v = k == null ? null : k.GetValue(ValueName) as string;
+                    if (v != null && v != Command && v.IndexOf(Application.ExecutablePath, StringComparison.OrdinalIgnoreCase) >= 0) k.SetValue(ValueName, Command);
+                }
+            }
+            catch (Exception) { }
+        }
 
         public static bool Enabled
         {
@@ -671,7 +689,7 @@ namespace PCManager
             {
                 using (var k = Registry.CurrentUser.CreateSubKey(RunKey))
                 {
-                    if (value) k.SetValue(ValueName, "\"" + Application.ExecutablePath + "\"");
+                    if (value) k.SetValue(ValueName, Command);
                     else k.DeleteValue(ValueName, false);
                 }
             }
@@ -825,11 +843,16 @@ namespace PCManager
             if (args.Contains("--toggle-extensions", StringComparer.OrdinalIgnoreCase)) { RegTools.ToggleExplorerSetting("ext"); return; }
             if (args.Contains("--restart-explorer", StringComparer.OrdinalIgnoreCase)) { RegTools.RestartExplorer(); return; }
 
+            // Started with Windows: wait two minutes, so the PC settles first. Opened by hand meanwhile,
+            // that copy runs at once and this one then finds it running and leaves.
+            if (args.Contains(Startup.Flag, StringComparer.OrdinalIgnoreCase)) Thread.Sleep(Startup.DelaySeconds * 1000);
+
             bool first;
             using (var mutex = new Mutex(true, MutexName, out first))
             {
                 SetupBrowserOnStart = args.Contains("--browser-setup", StringComparer.OrdinalIgnoreCase);
                 if (!first) return; // already running; its tray icon is the way in
+                Startup.Refresh();
                 // "PCManager.exe --settings" opens the settings window on launch.
                 Application.Run(new MonitorApp(args.Contains("--settings", StringComparer.OrdinalIgnoreCase), null));
                 GC.KeepAlive(mutex);

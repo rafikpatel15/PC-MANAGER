@@ -91,14 +91,14 @@ namespace PCManager.Downloads
                 Settings.YtDlpCheckedUtc = DateTime.UtcNow;
                 Settings.Save();
             }
-            catch (Exception) { /* offline: try again later */ }
+            catch (Exception logEx) { Log.Error(logEx); /* offline: try again later */ }
             finally { updating = false; }
         }
 
         public void Save()
         {
             try { Json.Save(AppPaths.Downloads, Items.Select(Snapshot).ToList()); }
-            catch (Exception) { /* next save will try again */ }
+            catch (Exception logEx) { Log.Error(logEx); /* next save will try again */ }
         }
 
         static DownloadItem Snapshot(DownloadItem i)
@@ -434,6 +434,6 @@ namespace PCManager.Downloads
             Save();
         }
 
-        static void TryDelete(string path) { try { if (File.Exists(path)) File.Delete(path); } catch (Exception) { } }
+        static void TryDelete(string path) { try { if (File.Exists(path)) File.Delete(path); } catch (Exception logEx) { Log.Error(logEx); } }
     }
 }

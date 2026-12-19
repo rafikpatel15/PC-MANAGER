@@ -51,7 +51,7 @@ namespace PCManager
                 var sb = new StringBuilder(512);
                 if (SHLoadIndirectString(s, sb, sb.Capacity, IntPtr.Zero) == 0) return sb.ToString();
             }
-            catch (Exception) { }
+            catch (Exception logEx) { Log.Error(logEx); }
             return null;
         }
 
@@ -152,7 +152,7 @@ namespace PCManager
                     if (!string.IsNullOrWhiteSpace(v.ProductName)) return v.ProductName.Trim();
                 }
             }
-            catch (Exception) { }
+            catch (Exception logEx) { Log.Error(logEx); }
             return Path.GetFileName(file);
         }
 
@@ -179,7 +179,7 @@ namespace PCManager
                             }
                     }
                 }
-                catch (Exception) { }
+                catch (Exception logEx) { Log.Error(logEx); }
             return null;
         }
 
@@ -229,7 +229,7 @@ namespace PCManager
             string file = Path.Combine(Path.GetTempPath(), "PCManager-" + Guid.NewGuid().ToString("N") + ".reg");
             File.WriteAllText(file, "Windows Registry Editor Version 5.00\r\n\r\n" + body, Encoding.Unicode);
             try { return ImportFile(file, admin); }
-            finally { try { File.Delete(file); } catch (Exception) { } }
+            finally { try { File.Delete(file); } catch (Exception logEx) { Log.Error(logEx); } }
         }
 
         public static string ImportFile(string file, bool admin)
@@ -289,7 +289,7 @@ namespace PCManager
                 return start < 0 ? "" : text.Substring(start + 4);
             }
             catch (Exception) { return null; }
-            finally { try { File.Delete(tmp); } catch (Exception) { } }
+            finally { try { File.Delete(tmp); } catch (Exception logEx) { Log.Error(logEx); } }
         }
 
         public static bool KeyExists(string fullKey)
@@ -323,14 +323,14 @@ namespace PCManager
         {
             int session = Process.GetCurrentProcess().SessionId;
             foreach (var p in Process.GetProcessesByName("explorer"))
-                try { if (p.SessionId == session) { p.Kill(); p.WaitForExit(5000); } } catch (Exception) { }
+                try { if (p.SessionId == session) { p.Kill(); p.WaitForExit(5000); } } catch (Exception logEx) { Log.Error(logEx); }
             // Windows usually restarts the shell by itself; start it if it hasn't.
             for (int i = 0; i < 30; i++)
             {
                 System.Threading.Thread.Sleep(100);
                 if (Process.GetProcessesByName("explorer").Any(p => { try { return p.SessionId == session; } catch (Exception) { return false; } })) return;
             }
-            try { Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe")) { UseShellExecute = true }); } catch (Exception) { }
+            try { Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe")) { UseShellExecute = true }); } catch (Exception logEx) { Log.Error(logEx); }
         }
 
         [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);

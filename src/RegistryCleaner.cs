@@ -57,7 +57,7 @@ namespace PCManager
             foreach (var s in steps)
             {
                 progress?.Invoke("Checking " + s.Item1.ToLowerInvariant() + "...");
-                try { s.Item2(all); } catch (Exception) { }
+                try { s.Item2(all); } catch (Exception logEx) { Log.Error(logEx); }
             }
             return all;
         }
@@ -70,7 +70,7 @@ namespace PCManager
             {
                 if (k == null) return;
                 foreach (var name in k.GetSubKeyNames())
-                    try { using (var s = k.OpenSubKey(name)) if (s != null) act(s, name); } catch (Exception) { }
+                    try { using (var s = k.OpenSubKey(name)) if (s != null) act(s, name); } catch (Exception logEx) { Log.Error(logEx); }
             }
         }
 
@@ -80,7 +80,7 @@ namespace PCManager
             {
                 if (k == null) return;
                 foreach (var name in k.GetValueNames())
-                    try { act(name, RegTools.Str(k, name)); } catch (Exception) { }
+                    try { act(name, RegTools.Str(k, name)); } catch (Exception logEx) { Log.Error(logEx); }
             }
         }
 
@@ -218,7 +218,7 @@ namespace PCManager
                             list.Add(new Finding { Category = "File type", Title = string.IsNullOrWhiteSpace(title) ? name : title + " (" + name + ")", Detail = "Opens with a program that's gone: " + exe, Key = Full(hive, @"Software\Classes\" + name), Deep = deep });
                         }
                     }
-                    catch (Exception) { }
+                    catch (Exception logEx) { Log.Error(logEx); }
                 }
             }
         }
@@ -357,7 +357,7 @@ namespace PCManager
             StartPosition = FormStartPosition.CenterScreen;
             ClientSize = new Size(980, 560);
             MinimumSize = new Size(720, 360);
-            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception logEx) { Log.Error(logEx); }
             var bar = Ui.Bar();
             bar.Controls.AddRange(new Control[] { scan, deep, fix, all, none, undo, folder });
             var foot = new Panel { Dock = DockStyle.Bottom, Height = 48, BackColor = Theme.Panel, Padding = new Padding(14, 6, 14, 4) };
@@ -479,7 +479,7 @@ namespace PCManager
                     k.SetValue("LastKey", "Computer\\" + key);
                 Process.Start(new ProcessStartInfo("regedit.exe") { UseShellExecute = true });
             }
-            catch (Exception) { }
+            catch (Exception logEx) { Log.Error(logEx); }
         }
     }
 }

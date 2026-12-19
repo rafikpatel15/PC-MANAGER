@@ -292,7 +292,7 @@ namespace PCManager
                             Array.Sort(subs, StringComparer.OrdinalIgnoreCase);
                             for (int i = subs.Length - 1; i >= 0; i--) dirs.Push(subs[i]);
                         }
-                        catch (Exception) { }
+                        catch (Exception logEx) { Log.Error(logEx); }
                     }
                     app.Post(() => { Scanning = false; Add(found); });
                 }) { IsBackground = true, Priority = ThreadPriority.BelowNormal }.Start();
@@ -350,8 +350,8 @@ namespace PCManager
                 Index = index >= 0 && index < Queue.Count ? index : Queue.Count > 0 ? 0 : -1;
                 Reorder();
             }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            catch (IOException logEx) { Log.Error(logEx); }
+            catch (UnauthorizedAccessException logEx) { Log.Error(logEx); }
         }
 
         public void SaveQueue()
@@ -364,8 +364,8 @@ namespace PCManager
                 Directory.CreateDirectory(Settings.Folder);
                 File.WriteAllLines(QueueFile, lines, new UTF8Encoding(false));
             }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            catch (IOException logEx) { Log.Error(logEx); }
+            catch (UnauthorizedAccessException logEx) { Log.Error(logEx); }
         }
 
         public void Dispose()

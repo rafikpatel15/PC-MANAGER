@@ -82,9 +82,9 @@ namespace PCManager
                     post(() => { var h = Message; if (h != null) h(c, msg); });
                 }
             }
-            catch (Exception) { }
+            catch (Exception logEx) { Log.Error(logEx); }
             lock (clients) clients.Remove(c);
-            try { c.Pipe.Dispose(); } catch (Exception) { }
+            try { c.Pipe.Dispose(); } catch (Exception logEx) { Log.Error(logEx); }
             post(() => { var h = Changed; if (h != null) h(); });
         }
 
@@ -108,7 +108,7 @@ namespace PCManager
             var d = body as Dictionary<string, object> ?? new Dictionary<string, object>();
             if (id != null) d["id"] = id;
             var line = json.Serialize(d);
-            try { lock (c) c.Writer.WriteLine(line); } catch (Exception) { /* that browser went away */ }
+            try { lock (c) c.Writer.WriteLine(line); } catch (Exception logEx) { Log.Error(logEx); /* that browser went away */ }
         }
 
         public static string Str(Dictionary<string, object> m, string key)
@@ -165,14 +165,14 @@ namespace PCManager
                         if (!string.Equals(k.GetValue("") as string, AppPaths.HostManifest, StringComparison.OrdinalIgnoreCase))
                             k.SetValue("", AppPaths.HostManifest);
             }
-            catch (Exception) { /* the browsers just won't find us; the app still works */ }
+            catch (Exception logEx) { Log.Error(logEx); /* the browsers just won't find us; the app still works */ }
         }
 
         public static void Unregister()
         {
             foreach (var b in BrowserKeys)
-                try { Registry.CurrentUser.DeleteSubKeyTree(b + @"\NativeMessagingHosts\" + HostName, false); } catch (Exception) { }
-            try { File.Delete(AppPaths.HostManifest); } catch (Exception) { }
+                try { Registry.CurrentUser.DeleteSubKeyTree(b + @"\NativeMessagingHosts\" + HostName, false); } catch (Exception logEx) { Log.Error(logEx); }
+            try { File.Delete(AppPaths.HostManifest); } catch (Exception logEx) { Log.Error(logEx); }
         }
     }
 
@@ -215,7 +215,7 @@ namespace PCManager
                                     using (var cmd = k.OpenSubKey(name + @"\shell\open\command"))
                                         exes.Add(ExeOf(cmd == null ? null : cmd.GetValue("") as string));
                     }
-                    catch (Exception) { }
+                    catch (Exception logEx) { Log.Error(logEx); }
             foreach (var b in Browsers)
                 foreach (var e in b.Exes)
                     foreach (var root in new[] { Registry.CurrentUser, Registry.LocalMachine })
@@ -224,7 +224,7 @@ namespace PCManager
                             using (var k = root.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\" + e))
                                 exes.Add(ExeOf(k == null ? null : k.GetValue("") as string));
                         }
-                        catch (Exception) { }
+                        catch (Exception logEx) { Log.Error(logEx); }
 
             var list = new List<Info>();
             foreach (var b in Browsers)
@@ -252,7 +252,7 @@ namespace PCManager
         /// by another program, so the page address goes to the clipboard instead.
         public static void Open(Info b)
         {
-            try { Process.Start(new ProcessStartInfo(b.Exe, "--new-window") { UseShellExecute = false }); } catch (Exception) { }
+            try { Process.Start(new ProcessStartInfo(b.Exe, "--new-window") { UseShellExecute = false }); } catch (Exception logEx) { Log.Error(logEx); }
         }
 
         /// The extension folder: beside the app when installed, the project's extension\ in a dev build.
@@ -617,7 +617,7 @@ namespace PCManager
                             if (!string.IsNullOrEmpty(p.FileName)) item.FileName = p.FileName;
                         }
                     }
-                    catch (Exception) { }
+                    catch (Exception logEx) { Log.Error(logEx); }
                 }
                 item.Size = -1;
                 manager.Add(item, true);
@@ -669,12 +669,12 @@ namespace PCManager
                     if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir)) Process.Start("explorer.exe", "\"" + dir + "\"");
                 }
             }
-            catch (Exception) { }
+            catch (Exception logEx) { Log.Error(logEx); }
         }
 
         public static void Open(string path)
         {
-            try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); } catch (Exception) { }
+            try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); } catch (Exception logEx) { Log.Error(logEx); }
         }
     }
 }

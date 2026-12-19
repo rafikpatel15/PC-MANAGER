@@ -31,7 +31,7 @@ namespace PCManager
                     foreach (ManagementObject o in q.Get())
                         maxMhz = Math.Max(maxMhz, Convert.ToDouble(o["MaxClockSpeed"]));
             }
-            catch (Exception) { }
+            catch (Exception logEx) { Log.Error(logEx); }
             // "% Processor Utility" matches Task Manager; older systems only have "% Processor Time".
             util = Counter("Processor Information", "% Processor Utility", "_Total")
                 ?? Counter("Processor", "% Processor Time", "_Total");
@@ -106,7 +106,7 @@ namespace PCManager
                             idle.Add(new KeyValuePair<string[], PerformanceCounter>(letters, pc));
                         }
                     }
-                    catch (Exception) { }
+                    catch (Exception logEx) { Log.Error(logEx); }
                 }
                 var busy = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
                 foreach (var c in idle)
@@ -116,7 +116,7 @@ namespace PCManager
                         float v = Math.Max(0, Math.Min(100, 100 - c.Value.NextValue()));
                         foreach (var l in c.Key) busy[l] = v;
                     }
-                    catch (Exception) { }
+                    catch (Exception logEx) { Log.Error(logEx); }
                 }
                 disk = busy;
 
@@ -181,7 +181,7 @@ namespace PCManager
                 }
                 catch (Exception)
                 {
-                    if (o != null && Marshal.IsComObject(o)) try { Marshal.ReleaseComObject(o); } catch (Exception) { }
+                    if (o != null && Marshal.IsComObject(o)) try { Marshal.ReleaseComObject(o); } catch (Exception logEx) { Log.Error(logEx); }
                     meter = null;
                 }
                 deviceId = id;
@@ -198,7 +198,7 @@ namespace PCManager
                 // drops this class's own reference; the engine holds its own.
                 if (enumerator != null && ex.HResult != unchecked((int)0x80070490) /* E_NOTFOUND */)
                 {
-                    try { Marshal.ReleaseComObject(enumerator); } catch (Exception) { }
+                    try { Marshal.ReleaseComObject(enumerator); } catch (Exception logEx) { Log.Error(logEx); }
                     enumerator = null;
                 }
                 return had;
@@ -354,7 +354,7 @@ namespace PCManager
                 volume.SetMasterVolumeLevelScalar(v, ref context);
                 if (Muted && v > 0) volume.SetMute(false, ref context); // as Windows' own volume slider does
             }
-            catch (Exception) { }
+            catch (Exception logEx) { Log.Error(logEx); }
             ReadVolume();
         }
 
@@ -362,7 +362,7 @@ namespace PCManager
         {
             if (volume == null) return;
             try { volume.SetMute(!Muted, ref context); }
-            catch (Exception) { }
+            catch (Exception logEx) { Log.Error(logEx); }
             ReadVolume();
         }
 
@@ -469,7 +469,7 @@ namespace PCManager
                     finally { Marshal.FreeHGlobal(row); }
                 }
             }
-            catch (Exception) { }
+            catch (Exception logEx) { Log.Error(logEx); }
             try
             {
                 var st = ni.GetIPStatistics();
@@ -632,10 +632,10 @@ namespace PCManager
                         if (d.DriveType != DriveType.Fixed || !d.IsReady || d.TotalSize <= 0) continue;
                         list.Add(new Drive { Name = d.Name.TrimEnd('\\'), Label = d.VolumeLabel, Total = d.TotalSize, Free = d.TotalFreeSpace });
                     }
-                    catch (Exception) { } // a drive that went away or can't be read
+                    catch (Exception logEx) { Log.Error(logEx); } // a drive that went away or can't be read
                 }
             }
-            catch (Exception) { }
+            catch (Exception logEx) { Log.Error(logEx); }
             return list;
         }
     }
@@ -766,7 +766,7 @@ namespace PCManager
                     return new Place { Name = Str(j, "city"), Text = Str(j, "city"), Lat = Num(j["latitude"]), Lon = Num(j["longitude"]),
                                        Country = Str(j, "country_code").ToUpperInvariant(), Region = Str(j, "region_code").ToUpperInvariant() };
             }
-            catch (Exception) { }
+            catch (Exception logEx) { Log.Error(logEx); }
             try
             {
                 var j = GetJson("https://ipinfo.io/json");
@@ -778,7 +778,7 @@ namespace PCManager
                                        Country = country, Region = RegionCode(country, Str(j, "region")) };
                 }
             }
-            catch (Exception) { }
+            catch (Exception logEx) { Log.Error(logEx); }
             return null;
         }
 
@@ -877,7 +877,7 @@ namespace PCManager
                     var uv = (Dictionary<string, object>)GetJson("https://api.open-meteo.com/v1/forecast?" + at0 + "&current=uv_index&timezone=auto")["current"];
                     now.Uv = NumOr(uv, "uv_index", double.NaN);
                 }
-                catch (Exception) { }
+                catch (Exception logEx) { Log.Error(logEx); }
             }
 
             try
@@ -886,10 +886,10 @@ namespace PCManager
                 var aq = (Dictionary<string, object>)air["current"];
                 if (aq["us_aqi"] != null) now.Aqi = (int)Math.Round(Num(aq["us_aqi"]));
             }
-            catch (Exception) { } // air quality is a nicety; the weather stands without it
+            catch (Exception logEx) { Log.Error(logEx); } // air quality is a nicety; the weather stands without it
 
             try { now.Alerts.AddRange(OfficialAlerts(lat, lon, country)); }
-            catch (Exception) { }
+            catch (Exception logEx) { Log.Error(logEx); }
             if (now.Alerts.Count == 0) now.Alerts.AddRange(ForecastAlerts(now, ahead));
             now.Alerts.Sort((a, b) => b.Level.CompareTo(a.Level));
             return now;
@@ -1121,7 +1121,7 @@ namespace PCManager
                     });
                 }
             }
-            catch (Exception) { } // unreadable or badly hand-edited: nothing rather than not start
+            catch (Exception logEx) { Log.Error(logEx); } // unreadable or badly hand-edited: nothing rather than not start
             return list;
         }
 
@@ -1166,8 +1166,8 @@ namespace PCManager
                     if (File.Exists(FilePath)) File.Replace(tmp, FilePath, null);
                     else File.Move(tmp, FilePath);
                 }
-                catch (IOException) { }
-                catch (UnauthorizedAccessException) { }
+                catch (IOException logEx) { Log.Error(logEx); }
+                catch (UnauthorizedAccessException logEx) { Log.Error(logEx); }
             }
             if (Changed != null) Changed();
         }
@@ -1257,7 +1257,7 @@ namespace PCManager
                     }
                 }
             }
-            catch (Exception) { try { if (File.Exists(file)) text = File.ReadAllText(file); } catch (Exception) { } }
+            catch (Exception) { try { if (File.Exists(file)) text = File.ReadAllText(file); } catch (Exception logEx) { Log.Error(logEx); } }
             if (string.IsNullOrEmpty(text)) return null;
             object[] rows;
             try { rows = new JavaScriptSerializer().DeserializeObject(text) as object[]; }
@@ -1387,7 +1387,7 @@ namespace PCManager
             if (m.Success)
             {
                 var zone = Zone(m.Groups[1].Value);
-                if (zone != null) try { t = TimeZoneInfo.ConvertTime(DateTime.SpecifyKind(t, DateTimeKind.Unspecified), zone, TimeZoneInfo.Local); } catch (Exception) { }
+                if (zone != null) try { t = TimeZoneInfo.ConvertTime(DateTime.SpecifyKind(t, DateTimeKind.Unspecified), zone, TimeZoneInfo.Local); } catch (Exception logEx) { Log.Error(logEx); }
             }
             return true;
         }
@@ -1395,7 +1395,7 @@ namespace PCManager
         // A time zone by its Windows name, or the common IANA names calendars use.
         static TimeZoneInfo Zone(string id)
         {
-            try { return TimeZoneInfo.FindSystemTimeZoneById(id); } catch (Exception) { }
+            try { return TimeZoneInfo.FindSystemTimeZoneById(id); } catch (Exception logEx) { Log.Error(logEx); }
             var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
                 { "America/Toronto", "Eastern Standard Time" }, { "America/New_York", "Eastern Standard Time" }, { "America/Montreal", "Eastern Standard Time" },
@@ -1408,7 +1408,7 @@ namespace PCManager
                 { "Asia/Tokyo", "Tokyo Standard Time" }, { "Australia/Sydney", "AUS Eastern Standard Time" }, { "UTC", "UTC" }, { "Etc/UTC", "UTC" }, { "Etc/GMT", "UTC" },
             };
             string win;
-            if (map.TryGetValue(id, out win)) try { return TimeZoneInfo.FindSystemTimeZoneById(win); } catch (Exception) { }
+            if (map.TryGetValue(id, out win)) try { return TimeZoneInfo.FindSystemTimeZoneById(win); } catch (Exception logEx) { Log.Error(logEx); }
             return null;
         }
 

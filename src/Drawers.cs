@@ -1190,6 +1190,7 @@ namespace PCManager
             Tile(g, k, u, TBlue, hot);
             TileLabel(g, k, u, "Local IP");
             Big(g, net.Connected && net.Ip.Length > 0 ? net.Ip : "—", 19 * k, 11 * k, Color.White, (u.X + 10) * k, (u.Y + 30) * k, (u.Width - 20) * k);
+            LinkLine(g, k, u);
         }
 
         void DrawPublic(Graphics g, float k, RectangleF u, bool hot)
@@ -1197,6 +1198,17 @@ namespace PCManager
             Tile(g, k, u, TViolet, hot);
             TileLabel(g, k, u, "Public IP");
             Big(g, PublicAddress ?? (LookingUp ? "Looking up…" : "—"), 19 * k, 11 * k, Color.White, (u.X + 10) * k, (u.Y + 30) * k, (u.Width - 20) * k);
+            LinkLine(g, k, u);
+        }
+
+        // The connection under the address: its name and link speed (e.g. "Ethernet  \u00b7  702 Mbps").
+        void LinkLine(Graphics g, float k, RectangleF u)
+        {
+            var net = app.Data.Net;
+            if (!net.Connected) return;
+            string speed = net.LinkBitsPerSec > 0 ? Fmt.BitRate(net.LinkBitsPerSec) : "";
+            string line = string.IsNullOrEmpty(net.AdapterName) ? speed : speed.Length > 0 ? net.AdapterName + "  \u00b7  " + speed : net.AdapterName;
+            if (line.Length > 0) Gfx.TextFit(g, line, fonts.Tiny, Color.FromArgb(225, 255, 255, 255), (u.X + 10) * k, (u.Bottom - 17) * k, (u.Width - 20) * k);
         }
 
         // The ping to the internet: the last answer, coloured by how quick it is, with its graph.

@@ -61,8 +61,9 @@ namespace PCManager
         // ---- layout, in units --------------------------------------------------------------
         int RowCount { get { return Math.Max(1, Shown().Count); } }
         static float SummaryY { get { return 44; } }
-        static float ListLabelY { get { return SummaryY + SummaryH + Gap; } }
-        static float RowsY { get { return ListLabelY + LabelH; } }
+        float SumH { get { return app.Face.Tall ? 0 : SummaryH + Gap; } }
+        float ListLabelY { get { return SummaryY + SumH; } }
+        float RowsY { get { return ListLabelY + LabelH; } }
         float FootY { get { return RowsY + RowCount * RowH + 2; } }
         float SetY { get { return FootY + FootH + Gap; } }
         float H { get { return SetY + OptH + Pad; } }

@@ -342,7 +342,7 @@ namespace PCManager
         public void Post(Action a)
         {
             try { if (invoker.IsHandleCreated && !invoker.IsDisposed) invoker.BeginInvoke(a); }
-            catch (InvalidOperationException) { } // exiting
+            catch (InvalidOperationException logEx) { Log.Error(logEx); } // exiting
         }
 
         // ---- ping and alerts -------------------------------------------------
@@ -404,7 +404,7 @@ namespace PCManager
                         if (reply.Status == IPStatus.Success) ms = reply.RoundtripTime;
                     }
                 }
-                catch (Exception) { } // no network at all
+                catch (Exception logEx) { Log.Error(logEx); } // no network at all
                 Post(() =>
                 {
                     pinging = false;
@@ -659,7 +659,7 @@ namespace PCManager
                             tray.ShowBalloonTip(10000, AppInfo.Name + " " + r.Version + " is available", "Click here, then Settings > About > Update now.", ToolTipIcon.Info);
                         }));
                 }
-                catch (Exception) { }
+                catch (Exception logEx) { Log.Error(logEx); }
             });
         }
 
@@ -800,7 +800,7 @@ namespace PCManager
             {
                 WeatherNow now = null;
                 try { now = WeatherService.Fetch(lat, lon, fahrenheit, country); }
-                catch (Exception) { } // offline, service down or unexpected reply: keep what we have
+                catch (Exception logEx) { Log.Error(logEx); } // offline, service down or unexpected reply: keep what we have
                 Interlocked.Exchange(ref weatherRunning, 0);
                 Post(() =>
                 {
@@ -1475,7 +1475,7 @@ namespace PCManager
         // ---- downloads --------------------------------------------------------
         void StartDownloads()
         {
-            try { File.Delete(PCManager.Downloads.AppPaths.ExitedFlag); } catch (Exception) { }
+            try { File.Delete(PCManager.Downloads.AppPaths.ExitedFlag); } catch (Exception logEx) { Log.Error(logEx); }
             // The engine posts its news back to this thread: make sure a UI context exists before it is built.
             if (System.Threading.SynchronizationContext.Current == null)
                 System.Threading.SynchronizationContext.SetSynchronizationContext(new System.Windows.Forms.WindowsFormsSynchronizationContext());
@@ -1527,7 +1527,7 @@ namespace PCManager
             {
                 t.Stop(); t.Dispose();
                 if (!asked && Bridge.Browsers.Count > 0) return; // already linked
-                try { Directory.CreateDirectory(Path.GetDirectoryName(flag)); File.WriteAllText(flag, DateTime.Now.ToString("s")); } catch (Exception) { }
+                try { Directory.CreateDirectory(Path.GetDirectoryName(flag)); File.WriteAllText(flag, DateTime.Now.ToString("s")); } catch (Exception logEx) { Log.Error(logEx); }
                 OpenBrowserSetup();
             };
             t.Start();
@@ -2209,7 +2209,7 @@ namespace PCManager
             s.Apps["File Explorer"] = 21 * 60;
             s.Apps["Microsoft Teams"] = 17 * 60;
             s.Apps["Notepad"] = 6 * 60;
-            try { System.IO.File.WriteAllText(System.IO.Path.Combine(snapshotDir, "report.html"), DayLog.ReportHtml(s), new System.Text.UTF8Encoding(false)); } catch (Exception) { }
+            try { System.IO.File.WriteAllText(System.IO.Path.Combine(snapshotDir, "report.html"), DayLog.ReportHtml(s), new System.Text.UTF8Encoding(false)); } catch (Exception logEx) { Log.Error(logEx); }
             return s;
         }
 
@@ -2246,7 +2246,7 @@ namespace PCManager
             if (clipWatch != null) clipWatch.Dispose();
             if (Downloads != null)
             {
-                try { Directory.CreateDirectory(PCManager.Downloads.AppPaths.Data); File.WriteAllText(PCManager.Downloads.AppPaths.ExitedFlag, ""); } catch (Exception) { }
+                try { Directory.CreateDirectory(PCManager.Downloads.AppPaths.Data); File.WriteAllText(PCManager.Downloads.AppPaths.ExitedFlag, ""); } catch (Exception logEx) { Log.Error(logEx); }
                 Downloads.Shutdown();
             }
             Player.Dispose();

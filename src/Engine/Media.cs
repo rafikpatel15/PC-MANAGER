@@ -51,7 +51,7 @@ namespace PCManager.Downloads
                 if (!err && keepStdout) lock (stdout) stdout.AppendLine(l);
                 if (l.StartsWith("ERROR:")) result.Error = l.Substring(6).Trim();
                 else if (err && l.Trim().Length > 0 && !l.StartsWith("WARNING")) result.Error = result.Error.Length == 0 ? l.Trim() : result.Error;
-                try { onLine?.Invoke(l.Trim()); } catch (Exception) { }
+                try { onLine?.Invoke(l.Trim()); } catch (Exception logEx) { Log.Error(logEx); }
             }
             void Done()
             {
@@ -82,7 +82,7 @@ namespace PCManager.Downloads
                 var k = Process.Start(new ProcessStartInfo("taskkill", $"/PID {pid} /T /F") { CreateNoWindow = true, UseShellExecute = false });
                 k?.WaitForExit(5000);
             }
-            catch (Exception) { }
+            catch (Exception logEx) { Log.Error(logEx); }
         }
 
         // Windows command-line quoting (the rules CommandLineToArgvW reads back).
@@ -373,7 +373,7 @@ namespace PCManager.Downloads
             foreach (var p in old) TryDeleteDir(p.Dir);
         }
 
-        public static void TryDeleteDir(string dir) { try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch (Exception) { } }
+        public static void TryDeleteDir(string dir) { try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch (Exception logEx) { Log.Error(logEx); } }
 
         // Netscape cookies.txt (what yt-dlp's --cookies reads) from the extension's cookie list.
         // Google/YouTube cookies never come here: the extension leaves them out.

@@ -51,7 +51,7 @@ namespace PCManager
             return list;
         }
 
-        public static void Delete(string name) { try { File.Delete(PathOf(name)); } catch (IOException) { } }
+        public static void Delete(string name) { try { File.Delete(PathOf(name)); } catch (IOException logEx) { Log.Error(logEx); } }
     }
 
     // The cover of a song, as Windows shows it in Explorer. Null when the file has none.

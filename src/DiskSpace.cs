@@ -139,14 +139,14 @@ namespace PCManager
             StartPosition = FormStartPosition.CenterScreen;
             ClientSize = new Size(820, 520);
             MinimumSize = new Size(620, 320);
-            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception logEx) { Log.Error(logEx); }
 
             var bar = Ui.Bar();
             where.Margin = new Padding(0, 3, 8, 0);
             foreach (var d in DriveInfo.GetDrives())
             {
                 try { if (d.IsReady && (d.DriveType == DriveType.Fixed || d.DriveType == DriveType.Removable)) where.Items.Add(DriveText(d)); }
-                catch (Exception) { }
+                catch (Exception logEx) { Log.Error(logEx); }
             }
             where.Items.Add("Choose a folder...");
             if (where.Items.Count > 1) where.SelectedIndex = 0;
@@ -207,7 +207,7 @@ namespace PCManager
             {
                 var n = Selected() ?? here;
                 if (n == null) return;
-                try { if (n.Small) Process.Start("explorer.exe", "\"" + n.Path + "\""); else Process.Start("explorer.exe", "/select,\"" + n.Path + "\""); } catch (Exception) { }
+                try { if (n.Small) Process.Start("explorer.exe", "\"" + n.Path + "\""); else Process.Start("explorer.exe", "/select,\"" + n.Path + "\""); } catch (Exception logEx) { Log.Error(logEx); }
             };
             del.Click += delegate { DeleteSelected(); };
             tick.Tick += delegate { ShowProgress(); };
@@ -221,7 +221,7 @@ namespace PCManager
         static string DriveText(DriveInfo d)
         {
             string label = "";
-            try { label = d.VolumeLabel; } catch (Exception) { }
+            try { label = d.VolumeLabel; } catch (Exception logEx) { Log.Error(logEx); }
             return d.Name.TrimEnd('\\') + (label.Length > 0 ? " " + label : "") + "  (" + Fmt.Bytes(d.AvailableFreeSpace) + " free)";
         }
 
@@ -267,7 +267,7 @@ namespace PCManager
                             Math.Max(1, (int)(DateTime.UtcNow - started).TotalSeconds) + " s. Double-click a folder to go in.";
                     }));
                 }
-                catch (InvalidOperationException) { }
+                catch (InvalidOperationException logEx) { Log.Error(logEx); }
             });
         }
 

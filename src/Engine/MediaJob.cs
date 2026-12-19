@@ -83,7 +83,7 @@ namespace PCManager.Downloads
             var spec = item.Media;
             item.Resumable = false;
             Directory.CreateDirectory(WorkDir);
-            try { File.SetAttributes(WorkDir, FileAttributes.Directory | FileAttributes.Hidden); } catch (Exception) { }
+            try { File.SetAttributes(WorkDir, FileAttributes.Directory | FileAttributes.Hidden); } catch (Exception logEx) { Log.Error(logEx); }
 
             // 1. info
             Say("info", "Finding the media…");

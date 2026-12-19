@@ -42,7 +42,7 @@ namespace PCManager
             StartPosition = FormStartPosition.CenterScreen;
             ClientSize = new Size(680, 460);
             MinimumSize = new Size(600, 380);
-            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception logEx) { Log.Error(logEx); }
             var bar = Ui.Bar();
             string[] names = { "Ping", "Devices", "Wi-Fi passwords", "Speed test" };
             for (int i = 0; i < 4; i++)
@@ -109,7 +109,7 @@ namespace PCManager
                     if (r.Status == IPStatus.Success) ms = r.RoundtripTime;
                 }
             }
-            catch (Exception) { }
+            catch (Exception logEx) { Log.Error(logEx); }
             busy = false;
             samples.Add(ms);
             if (samples.Count > 120) samples.RemoveAt(0);

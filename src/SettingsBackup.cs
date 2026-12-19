@@ -23,7 +23,7 @@ namespace PCManager
                     string rel = file.Substring(Root.Length).TrimStart(Path.DirectorySeparatorChar, '/');
                     if (rel.EndsWith(".log", StringComparison.OrdinalIgnoreCase) || rel.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)) continue;
                     try { zip.CreateEntryFromFile(file, rel.Replace(Path.DirectorySeparatorChar, '/')); n++; }
-                    catch (IOException) { } // a file in use is skipped, the rest still go in
+                    catch (IOException logEx) { Log.Error(logEx); } // a file in use is skipped, the rest still go in
                 }
                 var mark = zip.CreateEntry("pcmanager-backup.txt");
                 using (var w = new StreamWriter(mark.Open())) w.Write("PC Manager " + AppInfo.Version + " settings backup, " + DateTime.Now.ToString("s"));

@@ -47,7 +47,7 @@ namespace PCManager
                     }
                 }
             }
-            catch (Exception) { }
+            catch (Exception logEx) { Log.Error(logEx); }
         }
 
         // "AA-BB-CC-..." or "aa:bb:cc..." -> the maker, or null.
@@ -123,14 +123,14 @@ namespace PCManager
         public static void Load()
         {
             try { if (File.Exists(FilePath)) Items = new JavaScriptSerializer().Deserialize<Dictionary<string, Memo>>(File.ReadAllText(FilePath, Encoding.UTF8)) ?? Items; }
-            catch (Exception) { }
+            catch (Exception logEx) { Log.Error(logEx); }
         }
 
         public static void Save()
         {
             if (Settings.ReadOnly) return;
             try { Directory.CreateDirectory(Settings.Folder); File.WriteAllText(FilePath, new JavaScriptSerializer().Serialize(Items), new UTF8Encoding(false)); }
-            catch (IOException) { }
+            catch (IOException logEx) { Log.Error(logEx); }
         }
     }
 
@@ -160,7 +160,7 @@ namespace PCManager
                     }
                 }
             }
-            catch (Exception) { }
+            catch (Exception logEx) { Log.Error(logEx); }
             return null;
         }
 
@@ -196,7 +196,7 @@ namespace PCManager
                     }
                 }
             }
-            catch (Exception) { }
+            catch (Exception logEx) { Log.Error(logEx); }
             return null;
         }
 
@@ -260,7 +260,7 @@ namespace PCManager
                     }
                 }
             }
-            catch (Exception) { }
+            catch (Exception logEx) { Log.Error(logEx); }
             var result = new Dictionary<string, Upnp>();
             Parallel.ForEach(found, new ParallelOptions { MaxDegreeOfParallelism = 8 }, kv =>
             {
@@ -312,7 +312,7 @@ namespace PCManager
                         if (t.Wait(500) && c.Connected) lock (open) open.Add(p);
                     }
                 }
-                catch (Exception) { }
+                catch (Exception logEx) { Log.Error(logEx); }
             });
             open.Sort();
             return open;
@@ -380,7 +380,7 @@ namespace PCManager
                 var d = Selected();
                 if (d == null) return;
                 string scheme = d.Ports.Contains(443) && !d.Ports.Contains(80) ? "https" : "http";
-                try { Process.Start(scheme + "://" + d.Ip + "/"); } catch (Exception) { }
+                try { Process.Start(scheme + "://" + d.Ip + "/"); } catch (Exception logEx) { Log.Error(logEx); }
             };
         }
 
@@ -434,7 +434,7 @@ namespace PCManager
             ShowDetail();
         }
 
-        void Post(Action a) { try { BeginInvoke(a); } catch (Exception) { } }
+        void Post(Action a) { try { BeginInvoke(a); } catch (Exception logEx) { Log.Error(logEx); } }
 
         async void Scan()
         {
@@ -472,7 +472,7 @@ namespace PCManager
                             if (r.Status == IPStatus.Success) lock (rtt) rtt[prefix + i] = r.RoundtripTime;
                         }
                     }
-                    catch (Exception) { }
+                    catch (Exception logEx) { Log.Error(logEx); }
                     finally { gate.Release(); }
                 }));
                 var arp = await Task.Run(() => ReadArp());

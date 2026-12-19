@@ -150,7 +150,7 @@ namespace PCManager
             int task = 0;
             IntPtr mmcss = AvSetMmThreadCharacteristics("Audio", ref task);
             bool mf = false;
-            try { MFStartup(0x20070, 1 /* MFSTARTUP_LITE: no network */); mf = true; } catch (Exception) { }
+            try { MFStartup(0x20070, 1 /* MFSTARTUP_LITE: no network */); mf = true; } catch (Exception logEx) { Log.Error(logEx); }
             while (!quit)
             {
                 wake.WaitOne(running ? WakeMs : client != null ? 1000 : Timeout.Infinite);
@@ -172,7 +172,7 @@ namespace PCManager
             }
             ReleaseDevice();
             ReleaseReader();
-            if (mf) try { MFShutdown(); } catch (Exception) { }
+            if (mf) try { MFShutdown(); } catch (Exception logEx) { Log.Error(logEx); }
             if (mmcss != IntPtr.Zero) AvRevertMmThreadCharacteristics(mmcss);
         }
 
@@ -741,7 +741,7 @@ namespace PCManager
         void ReleaseDevice()
         {
             running = false;
-            if (client != null) try { client.Stop(); } catch (Exception) { }
+            if (client != null) try { client.Stop(); } catch (Exception logEx) { Log.Error(logEx); }
             if (render != null) Marshal.ReleaseComObject(render);
             if (client != null) Marshal.ReleaseComObject(client);
             render = null;
@@ -878,7 +878,7 @@ namespace PCManager
                 if (v.vt == 21 /* VT_UI8, in 100 ns */) seconds = (IntPtr.Size == 8 ? v.p.ToInt64() : v.p2.ToInt64() << 32 | (uint)v.p.ToInt32()) / 1e7;
                 PropVariantClear(ref v);
             }
-            catch (Exception) { }
+            catch (Exception logEx) { Log.Error(logEx); }
             finally { if (store != null) Marshal.ReleaseComObject(store); }
         }
 

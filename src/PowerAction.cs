@@ -33,7 +33,7 @@ namespace PCManager
                 else if (action == "hibernate") SetSuspendState(true, false, false);
                 else if (action == "sleep") SetSuspendState(false, false, false);
             }
-            catch (Exception) { }
+            catch (Exception logEx) { Log.Error(logEx); }
         }
 
         // A small window counting down; returns when it ran the action or was cancelled.

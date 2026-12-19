@@ -235,7 +235,7 @@ namespace PCManager
                 if (dev.Activate(ref iid, 23 /* CLSCTX_ALL */, IntPtr.Zero, out o) < 0 || o == null) return;
                 act((IEndpointVolume)o);
             }
-            catch (Exception) { }
+            catch (Exception logEx) { Log.Error(logEx); }
             finally
             {
                 if (o != null) Marshal.ReleaseComObject(o);

@@ -67,7 +67,7 @@ namespace PCManager
                 Directory.CreateDirectory(Settings.Folder);
                 File.WriteAllText(FilePath, new JavaScriptSerializer().Serialize(Rules), new UTF8Encoding(false));
             }
-            catch (Exception) { }
+            catch (Exception logEx) { Log.Error(logEx); }
         }
 
         // ---- the engine
@@ -96,7 +96,7 @@ namespace PCManager
             {
                 var now = new HashSet<string>();
                 foreach (var p in Process.GetProcesses())
-                    using (p) { try { now.Add(p.ProcessName.ToLowerInvariant()); } catch (Exception) { } }
+                    using (p) { try { now.Add(p.ProcessName.ToLowerInvariant()); } catch (Exception logEx) { Log.Error(logEx); } }
                 if (wasApps != null)
                 {
                     foreach (var n in now.Except(wasApps)) fired.Add("appstart|" + n);
@@ -167,7 +167,7 @@ namespace PCManager
             StartPosition = FormStartPosition.CenterScreen;
             ClientSize = new Size(700, 400);
             MinimumSize = new Size(560, 300);
-            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception logEx) { Log.Error(logEx); }
             var bar = Ui.Bar();
             var add = Ui.Btn("Add rule", 90); var edit = Ui.Btn("Edit", 70); var on = Ui.Btn("On / off", 80); var del = Ui.Btn("Delete", 76);
             bar.Controls.AddRange(new Control[] { add, edit, on, del });

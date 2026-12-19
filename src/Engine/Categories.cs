@@ -59,7 +59,7 @@ namespace PCManager.Downloads
                     if (!string.IsNullOrEmpty(s)) return s;
                 }
             }
-            catch (Exception) { }
+            catch (Exception logEx) { Log.Error(logEx); }
             return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
         }
 

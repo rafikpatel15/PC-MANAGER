@@ -24,7 +24,7 @@ namespace PCManager
                     System.IO.File.AppendAllText(path, DateTime.Now.ToString("HH:mm:ss.fff") + " " + text + "\r\n");
                 }
             }
-            catch (Exception) { }
+            catch (Exception logEx) { Log.Error(logEx); }
         }
     }
 
@@ -121,13 +121,13 @@ namespace PCManager
             }
             finally
             {
-                if (client != null) { try { client.Stop(); } catch (Exception) { } }
+                if (client != null) { try { client.Stop(); } catch (Exception logEx) { Log.Error(logEx); } }
                 if (fmt != IntPtr.Zero) Marshal.FreeCoTaskMem(fmt);
                 Release(cap); Release(client); Release(device); Release(en);
             }
         }
 
-        static void Release(object com) { if (com != null) { try { Marshal.ReleaseComObject(com); } catch (Exception) { } } }
+        static void Release(object com) { if (com != null) { try { Marshal.ReleaseComObject(com); } catch (Exception logEx) { Log.Error(logEx); } } }
 
         static void Check(int hr)
         {

@@ -158,7 +158,7 @@ namespace PCManager
             StartPosition = FormStartPosition.CenterScreen;
             ClientSize = new Size(780, 520);
             MinimumSize = new Size(560, 340);
-            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception logEx) { PCManager.Log.Error(logEx); }
 
             var bar = Ui.Bar();
             stop.Visible = false;
@@ -192,12 +192,12 @@ namespace PCManager
         void Log(string line)
         {
             if (IsDisposed) return;
-            if (InvokeRequired) { try { BeginInvoke(new Action<string>(Log), line); } catch (InvalidOperationException) { } return; }
+            if (InvokeRequired) { try { BeginInvoke(new Action<string>(Log), line); } catch (InvalidOperationException logEx) { PCManager.Log.Error(logEx); } return; }
             if (log.TextLength > 60000) log.Text = log.Text.Substring(log.TextLength - 30000);
             log.AppendText((log.TextLength > 0 ? Environment.NewLine : "") + line);
         }
 
-        void UI(Action a) { if (IsDisposed) return; try { BeginInvoke(a); } catch (InvalidOperationException) { } }
+        void UI(Action a) { if (IsDisposed) return; try { BeginInvoke(a); } catch (InvalidOperationException logEx) { PCManager.Log.Error(logEx); } }
 
         void UpdateButtons()
         {

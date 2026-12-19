@@ -22,8 +22,10 @@ namespace PCManager.Downloads
 
         const string YtDlpUrl = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe";
         const string FfmpegUrl = "https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl-shared.zip";
-        const string QuickJsUrl = "https://github.com/quickjs-ng/quickjs/releases/latest/download/qjs-windows-x86_64.exe";
-        // Checksums published beside each release; downloads are checked against them. (QuickJS publishes none.)
+        // QuickJS publishes no checksum file, so one release is pinned: its SHA-256 (also what GitHub lists for it) is checked.
+        const string QuickJsUrl = "https://github.com/quickjs-ng/quickjs/releases/download/v0.18.0/qjs-windows-x86_64.exe";
+        const string QuickJsSha256 = "ff03398d74ea6e6bd3a8e58058f7003225abcac229d7d57775b7aaae812a49c7";
+        // Checksums published beside each release; downloads are checked against them.
         const string YtDlpSums = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS";
         const string FfmpegSums = "https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest/checksums.sha256";
 
@@ -36,7 +38,7 @@ namespace PCManager.Downloads
         public static async Task EnsureYtDlp(Action<string, double> progress, CancellationToken ct)
         {
             var u = update; // yt-dlp swaps its own exe while updating: wait for that
-            if (u != null) try { await u.ConfigureAwait(false); } catch (Exception) { }
+            if (u != null) try { await u.ConfigureAwait(false); } catch (Exception logEx) { Log.Error(logEx); }
             await Ensure(() => HaveYtDlp, async () => await Fetch(YtDlpUrl, YtDlp, "Getting yt-dlp (first time only)", progress, ct, YtDlpSums, "yt-dlp.exe"), ct).ConfigureAwait(false);
         }
 
@@ -113,7 +115,7 @@ namespace PCManager.Downloads
                 var node = OnPath("node.exe");
                 if (node != null) return "node:" + node;
             }
-            await Ensure(() => File.Exists(QuickJs), async () => await Fetch(QuickJsUrl, QuickJs, "Getting QuickJS (first time only)", progress, ct), ct);
+            await Ensure(() => File.Exists(QuickJs), async () => await Fetch(QuickJsUrl, QuickJs, "Getting QuickJS (first time only)", progress, ct, null, "qjs.exe", QuickJsSha256), ct);
             return "quickjs:" + QuickJs;
         }
 
@@ -126,7 +128,7 @@ namespace PCManager.Downloads
                     var p = Path.Combine(dir.Trim().Trim('"'), exe);
                     if (dir.Trim().Length > 0 && File.Exists(p)) return p;
                 }
-                catch (ArgumentException) { }
+                catch (ArgumentException logEx) { Log.Error(logEx); }
             }
             return null;
         }
@@ -141,7 +143,7 @@ namespace PCManager.Downloads
 
         // Downloads url to dest. When sumsUrl is given, the file's SHA-256 must match the entry for sumName in
         // that checksums file (published with the release); a mismatch, or no entry, deletes the download.
-        static async Task Fetch(string url, string dest, string what, Action<string, double> progress, CancellationToken ct, string sumsUrl = null, string sumName = null)
+        static async Task Fetch(string url, string dest, string what, Action<string, double> progress, CancellationToken ct, string sumsUrl = null, string sumName = null, string pinnedSha = null)
         {
             progress(what, 0);
             var part = dest + ".part";
@@ -172,10 +174,10 @@ namespace PCManager.Downloads
                         }
                     }
                 }
-                if (sumsUrl != null)
+                if (sumsUrl != null || pinnedSha != null)
                 {
                     progress("Checking the download", -1);
-                    var expected = await ExpectedHash(sumsUrl, sumName, ct).ConfigureAwait(false);
+                    var expected = pinnedSha ?? await ExpectedHash(sumsUrl, sumName, ct).ConfigureAwait(false);
                     string actual;
                     using (var sha = System.Security.Cryptography.SHA256.Create())
                     using (var f = File.OpenRead(part))
@@ -188,7 +190,7 @@ namespace PCManager.Downloads
             }
             catch
             {
-                try { File.Delete(part); } catch (IOException) { }
+                try { File.Delete(part); } catch (IOException logEx) { Log.Error(logEx); }
                 throw;
             }
         }

@@ -162,7 +162,7 @@ namespace PCManager.Downloads
             var star = Regex.Match(cd, @"filename\*\s*=\s*([^']*)'[^']*'([^;]+)", RegexOptions.IgnoreCase);
             if (star.Success)
             {
-                try { return Uri.UnescapeDataString(star.Groups[2].Value.Trim().Trim('"')); } catch (Exception) { }
+                try { return Uri.UnescapeDataString(star.Groups[2].Value.Trim().Trim('"')); } catch (Exception logEx) { Log.Error(logEx); }
             }
             var plain = Regex.Match(cd, "filename\\s*=\\s*(?:\"([^\"]*)\"|([^;]+))", RegexOptions.IgnoreCase);
             if (!plain.Success) return null;
@@ -174,7 +174,7 @@ namespace PCManager.Downloads
                 var utf = new System.Text.UTF8Encoding(false, true).GetString(bytes);
                 if (utf != v) v = utf;
             }
-            catch (Exception) { }
+            catch (Exception logEx) { Log.Error(logEx); }
             return v;
         }
 

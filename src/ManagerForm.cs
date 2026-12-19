@@ -548,7 +548,7 @@ namespace PCManager
             StartPosition = FormStartPosition.CenterScreen;
             ClientSize = new Size(520, 250);
             TopMost = true;
-            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception logEx) { Log.Error(logEx); }
 
             AddRow("Link", url, 14, 0);
             AddRow("Save as", name, 62, 0);
@@ -684,7 +684,7 @@ namespace PCManager
             MaximizeBox = MinimizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
             ClientSize = new Size(600, 440);
-            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception logEx) { Log.Error(logEx); }
 
             var title = new Label { Text = "Send your browser's downloads to PC Manager", Font = new Font("Segoe UI Semibold", 12F), AutoSize = true, Location = new Point(14, 12), ForeColor = Theme.Text };
             var intro = Ui.Text("One-time setup, about a minute. The PC Manager extension takes over your downloads and adds a Download button to videos and music.", true);
@@ -733,7 +733,7 @@ namespace PCManager
             var dir = BrowserList.ExtensionDir;
             var folder = new TextBox { Text = dir, ReadOnly = true, Width = 360, Location = new Point(14, fy), BackColor = Theme.Card, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle };
             var copy = Ui.Btn("Copy folder", 96); copy.Location = new Point(382, fy - 3);
-            copy.Click += delegate { try { Clipboard.SetText(dir); } catch (Exception) { } };
+            copy.Click += delegate { try { Clipboard.SetText(dir); } catch (Exception logEx) { Log.Error(logEx); } };
             var show = Ui.Btn("Open folder", 96); show.Location = new Point(484, fy - 3);
             show.Click += delegate { DlShell.Open(dir); };
             Controls.AddRange(new Control[] { folder, copy, show });
@@ -758,7 +758,7 @@ namespace PCManager
 
         void Choose(BrowserList.Info b)
         {
-            try { Clipboard.SetText(b.ExtensionsPage); } catch (Exception) { }
+            try { Clipboard.SetText(b.ExtensionsPage); } catch (Exception logEx) { Log.Error(logEx); }
             BrowserList.Open(b);
             ShowSteps(b);
         }

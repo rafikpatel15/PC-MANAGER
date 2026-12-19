@@ -554,8 +554,8 @@ namespace PCManager
                 }
                 if (buttonsSaved) s.Buttons = buttons.Values.ToList();
             }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            catch (IOException logEx) { Log.Error(logEx); }
+            catch (UnauthorizedAccessException logEx) { Log.Error(logEx); }
             return s;
         }
 
@@ -645,8 +645,8 @@ namespace PCManager
                 if (File.Exists(FilePath)) File.Replace(tmp, FilePath, null);
                 else File.Move(tmp, FilePath);
             }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            catch (IOException logEx) { Log.Error(logEx); }
+            catch (UnauthorizedAccessException logEx) { Log.Error(logEx); }
         }
     }
 
@@ -775,7 +775,7 @@ namespace PCManager
                     if (!File.Exists(dest)) File.Copy(f, dest);
                 }
             }
-            catch (Exception) { } // only a cache: they're downloaded again when missing
+            catch (Exception logEx) { Log.Error(logEx); } // only a cache: they're downloaded again when missing
         }
 
         static Dictionary<string, string> ReadIni(string path)
@@ -813,6 +813,9 @@ namespace PCManager
         [STAThread]
         static void Main(string[] args)
         {
+            // What nobody caught goes to the log too (these don't change how the app crashes or carries on).
+            AppDomain.CurrentDomain.UnhandledException += (s, e) => Log.Fatal(e.ExceptionObject as Exception, "unhandled");
+            System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (s, e) => Log.Fatal(e.Exception, "task");
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 
@@ -835,7 +838,7 @@ namespace PCManager
 
             // "--profile=<folder>": a separate data folder (tests); "--register"/"--unregister": the browser link, no window.
             string prof = args.Where(a => a.StartsWith("--profile=", StringComparison.OrdinalIgnoreCase)).Select(a => a.Substring(10).Trim('"')).FirstOrDefault();
-            if (prof != null) { try { PCManager.Downloads.AppPaths.Data = Path.GetFullPath(prof); } catch (Exception) { } }
+            if (prof != null) { try { PCManager.Downloads.AppPaths.Data = Path.GetFullPath(prof); } catch (Exception logEx) { Log.Error(logEx); } }
             if (args.Contains("--register", StringComparer.OrdinalIgnoreCase)) { BrowserRegistration.Register(); return; }
             if (args.Contains("--unregister", StringComparer.OrdinalIgnoreCase)) { BrowserRegistration.Unregister(); ContextMenus.RemoveAllExtras(); return; }
             // Right-click extras (PC tools > Context menu > Extras) run these and exit.

@@ -145,7 +145,7 @@ namespace PCManager.Downloads
         {
             lock (fileLock)
             {
-                try { file?.Flush(); } catch (Exception) { }
+                try { file?.Flush(); } catch (Exception logEx) { Log.Error(logEx); }
                 item.Done = Done;
             }
         }
@@ -170,7 +170,7 @@ namespace PCManager.Downloads
                     workers.Add(Task.Run(async () =>
                     {
                         try { await Pump(seg, res, RequestSpan).ConfigureAwait(false); }
-                        catch (Exception) { /* RunSegment carries on from wherever it stopped */ }
+                        catch (Exception logEx) { Log.Error(logEx); /* RunSegment carries on from wherever it stopped */ }
                         await RunSegment(seg, true).ConfigureAwait(false);
                     }));
                 }
@@ -352,11 +352,11 @@ namespace PCManager.Downloads
                 if (failure != null || finished.Task.IsCompleted) return;
                 failure = ex;
             }
-            try { cts.Cancel(); } catch (ObjectDisposedException) { }
+            try { cts.Cancel(); } catch (ObjectDisposedException logEx) { Log.Error(logEx); }
             finished.TrySetResult(false);
         }
 
-        static void TryDelete(string path) { try { File.Delete(path); } catch (Exception) { } }
+        static void TryDelete(string path) { try { File.Delete(path); } catch (Exception logEx) { Log.Error(logEx); } }
 
         // Without this, the first write far into a new file makes Windows fill everything before it
         // with zeros first (gigabytes, for a big file), stalling that connection. Sparse files skip
@@ -364,7 +364,7 @@ namespace PCManager.Downloads
         static void MakeSparse(FileStream f)
         {
             try { DeviceIoControl(f.SafeFileHandle, 0x000900C4 /* FSCTL_SET_SPARSE */, IntPtr.Zero, 0, IntPtr.Zero, 0, out _, IntPtr.Zero); }
-            catch (Exception) { }
+            catch (Exception logEx) { Log.Error(logEx); }
         }
 
         [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]

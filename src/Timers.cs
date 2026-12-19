@@ -96,7 +96,7 @@ namespace PCManager
             StartPosition = FormStartPosition.CenterScreen;
             ClientSize = new Size(560, 400);
             MinimumSize = new Size(520, 360);
-            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception logEx) { Log.Error(logEx); }
             then.Items.AddRange(Names); then.SelectedIndex = 0;
             atPower.Items.AddRange(new object[] { "shut down", "sleep", "hibernate" }); atPower.SelectedIndex = 0;
             at.Value = DateTime.Today.AddHours(23);

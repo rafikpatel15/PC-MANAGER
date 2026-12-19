@@ -32,7 +32,7 @@ namespace PCManager
                 player = new SoundPlayer(new MemoryStream(wav));
                 player.Play(); // on its own thread
             }
-            catch (Exception) { } // no sound device: stay quiet
+            catch (Exception logEx) { Log.Error(logEx); } // no sound device: stay quiet
         }
 
         // Each note starts step seconds after the last and fades with time constant tau. A bell adds a

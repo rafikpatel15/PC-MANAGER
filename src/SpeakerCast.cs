@@ -83,7 +83,7 @@ namespace PCManager
                         {
                             EndPoint from = new IPEndPoint(IPAddress.Any, 0);
                             int n = s.ReceiveFrom(buf, ref from);
-                            try { Parse(buf, n, ((IPEndPoint)from).Address, entries, hosts); } catch (Exception) { /* malformed packet */ }
+                            try { Parse(buf, n, ((IPEndPoint)from).Address, entries, hosts); } catch (Exception logEx) { Log.Error(logEx); /* malformed packet */ }
                         }
                     }
                     catch (SocketException) { }
@@ -354,9 +354,9 @@ namespace PCManager
                     if (seek) Seek(edge - target);
                 }
             }
-            catch (IOException) { }
+            catch (IOException logEx) { Log.Error(logEx); }
             catch (TimeoutException) { }
-            catch (ObjectDisposedException) { }
+            catch (ObjectDisposedException logEx) { Log.Error(logEx); }
         }
 
         public void Seek(double seconds)
@@ -384,7 +384,7 @@ namespace PCManager
             if (sessionId != null && !dead)
             {
                 try { Request(Platform, NsReceiver, Obj("type", "STOP", "sessionId", sessionId), 2500); }
-                catch (Exception) { }
+                catch (Exception logEx) { Log.Error(logEx); }
             }
             Dispose();
         }
@@ -394,7 +394,7 @@ namespace PCManager
             Interlocked.Exchange(ref ended, 1);
             dead = true;
             FailPending();
-            try { if (ssl != null) ssl.Dispose(); } catch (Exception) { }
+            try { if (ssl != null) ssl.Dispose(); } catch (Exception logEx) { Log.Error(logEx); }
             tcp.Close();
         }
 
@@ -404,7 +404,7 @@ namespace PCManager
             CastLog.Write("session ended: " + reason);
             dead = true;
             FailPending();
-            try { if (ssl != null) ssl.Dispose(); } catch (Exception) { }
+            try { if (ssl != null) ssl.Dispose(); } catch (Exception logEx) { Log.Error(logEx); }
             var h = Ended;
             if (h != null) h(reason);
         }
@@ -438,7 +438,7 @@ namespace PCManager
 
         void SendQuietly(string dst, string ns, Dictionary<string, object> payload)
         {
-            try { Send(dst, ns, payload); } catch (Exception) { }
+            try { Send(dst, ns, payload); } catch (Exception logEx) { Log.Error(logEx); }
         }
 
         void Send(string dst, string ns, Dictionary<string, object> payload)
@@ -765,7 +765,7 @@ namespace PCManager
 
         public void Dispose()
         {
-            try { if (tcp != null) tcp.Stop(); } catch (Exception) { }
+            try { if (tcp != null) tcp.Stop(); } catch (Exception logEx) { Log.Error(logEx); }
             lock (listeners)
                 foreach (var l in listeners) lock (l) { l.Closed = true; Monitor.PulseAll(l); }
         }
@@ -779,7 +779,7 @@ namespace PCManager
                 catch (Exception) { return; }
                 // A speaker (or its group) needs a few connections at most: refuse a crowd, so a stray
                 // device on the network cannot pile up threads or take over the sound.
-                if (ListenerCount >= 4) { try { client.Close(); } catch (Exception) { } continue; }
+                if (ListenerCount >= 4) { try { client.Close(); } catch (Exception logEx) { Log.Error(logEx); } continue; }
                 new Thread(() => Serve(client)) { IsBackground = true, Name = "cast serve" }.Start();
             }
         }
@@ -833,7 +833,7 @@ namespace PCManager
                         Interlocked.Add(ref listener.SentBytes, chunk.Length);
                     }
                 }
-                catch (Exception) { /* the speaker hung up */ }
+                catch (Exception logEx) { Log.Error(logEx); /* the speaker hung up */ }
                 finally
                 {
                     lock (listeners) listeners.Remove(listener);
@@ -877,7 +877,7 @@ namespace PCManager
                     if (end >= 0) { s.ReadTimeout = Timeout.Infinite; return text.Substring(0, text.IndexOf("\r\n", StringComparison.Ordinal)); }
                 }
             }
-            catch (Exception) { }
+            catch (Exception logEx) { Log.Error(logEx); }
             return null;
         }
     }

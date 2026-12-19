@@ -31,7 +31,7 @@ namespace PCManager.Downloads
 
         static void TryBackup(string path)
         {
-            try { File.Copy(path, path + ".broken", true); } catch (Exception) { }
+            try { File.Copy(path, path + ".broken", true); } catch (Exception logEx) { Log.Error(logEx); }
         }
     }
 
@@ -124,6 +124,6 @@ namespace PCManager.Downloads
             return r;
         }
 
-        public void Save() { try { Json.Save(AppPaths.Hosts, this); } catch (Exception) { } }
+        public void Save() { try { Json.Save(AppPaths.Hosts, this); } catch (Exception logEx) { Log.Error(logEx); } }
     }
 }

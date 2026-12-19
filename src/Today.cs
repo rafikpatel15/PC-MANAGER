@@ -145,7 +145,7 @@ namespace PCManager
         {
             if (Settings.ReadOnly) return;
             // A first look at the processes, so the first 5 seconds can name a busy app too.
-            try { Processes.TopSince(); } catch (Exception) { }
+            try { Processes.TopSince(); } catch (Exception logEx) { Log.Error(logEx); }
             try
             {
                 if (!Directory.Exists(HistoryFolder)) return;
@@ -153,19 +153,19 @@ namespace PCManager
                 {
                     DateTime day;
                     if (!DateTime.TryParseExact(Path.GetFileNameWithoutExtension(f), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out day)) continue;
-                    if (day < DateTime.Today.AddDays(-KeepDays)) { try { File.Delete(f); } catch (Exception) { } continue; }
+                    if (day < DateTime.Today.AddDays(-KeepDays)) { try { File.Delete(f); } catch (Exception logEx) { Log.Error(logEx); } continue; }
                     if (day < DateTime.Today && settings.DailyReport && !File.Exists(ReportFile(day)))
-                        try { WriteReport(DayStats.Load(f)); } catch (Exception) { }
+                        try { WriteReport(DayStats.Load(f)); } catch (Exception logEx) { Log.Error(logEx); }
                 }
                 if (Directory.Exists(ReportFolder))
                     foreach (var f in Directory.GetFiles(ReportFolder, "????-??-??.html"))
                     {
                         DateTime day;
                         if (DateTime.TryParseExact(Path.GetFileNameWithoutExtension(f), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out day) && day < DateTime.Today.AddDays(-KeepDays))
-                            try { File.Delete(f); } catch (Exception) { }
+                            try { File.Delete(f); } catch (Exception logEx) { Log.Error(logEx); }
                     }
             }
-            catch (Exception) { }
+            catch (Exception logEx) { Log.Error(logEx); }
         }
 
         public void Tick(MonitorData d, bool locked)
@@ -206,14 +206,14 @@ namespace PCManager
         public void Save()
         {
             if (Settings.ReadOnly) return;
-            try { Today.Save(DayFile(Today.Day)); } catch (Exception) { }
+            try { Today.Save(DayFile(Today.Day)); } catch (Exception logEx) { Log.Error(logEx); }
         }
 
         // Midnight: yesterday is saved and reported, and today starts empty.
         void Roll()
         {
             Save();
-            if (settings.DailyReport && !Settings.ReadOnly && !Today.Empty) try { WriteReport(Today); } catch (Exception) { }
+            if (settings.DailyReport && !Settings.ReadOnly && !Today.Empty) try { WriteReport(Today); } catch (Exception logEx) { Log.Error(logEx); }
             Today = LoadDay(DateTime.Today) ?? new DayStats();
             Startup();
         }

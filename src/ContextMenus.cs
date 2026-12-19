@@ -108,7 +108,7 @@ namespace PCManager
                             Handlers(list, k, full, hive, where, Off, false);
                         }
                     }
-                    catch (Exception) { }
+                    catch (Exception logEx) { Log.Error(logEx); }
             }
             return list.OrderBy(e => e.Windows).ThenBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         }
@@ -129,7 +129,7 @@ namespace PCManager
                     kind = RegTools.Str(k, "PerceivedType");
                 }
             }
-            catch (Exception) { }
+            catch (Exception logEx) { Log.Error(logEx); }
             if (!string.IsNullOrEmpty(progid)) yield return progid + "|" + ext + " (" + progid + ")";
             if (!string.IsNullOrEmpty(kind)) yield return @"SystemFileAssociations\" + kind + "|All " + kind + " files";
         }
@@ -166,7 +166,7 @@ namespace PCManager
                             list.Add(e);
                         }
                     }
-                    catch (Exception) { }
+                    catch (Exception logEx) { Log.Error(logEx); }
             }
         }
 
@@ -196,7 +196,7 @@ namespace PCManager
                             list.Add(e);
                         }
                     }
-                    catch (Exception) { }
+                    catch (Exception logEx) { Log.Error(logEx); }
             }
         }
 
@@ -288,7 +288,7 @@ namespace PCManager
                     if (!string.IsNullOrEmpty(n)) d[line.Substring(0, eq).Trim()] = n;
                 }
             }
-            catch (Exception) { }
+            catch (Exception logEx) { Log.Error(logEx); }
             return d;
         }
 
@@ -452,7 +452,7 @@ namespace PCManager
         // Called when PC Manager is uninstalled.
         public static void RemoveAllExtras()
         {
-            foreach (var x in Extras) try { SetExtra(x, false); } catch (Exception) { }
+            foreach (var x in Extras) try { SetExtra(x, false); } catch (Exception logEx) { Log.Error(logEx); }
         }
 
         // ---- menu style (Windows 11) ----
@@ -516,7 +516,7 @@ namespace PCManager
             StartPosition = FormStartPosition.CenterScreen;
             ClientSize = new Size(900, 540);
             MinimumSize = new Size(700, 380);
-            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception logEx) { Log.Error(logEx); }
             var bar = Ui.Bar();
             string[] names = { "Menu items", "Extras", "Menu style" };
             for (int i = 0; i < 3; i++)

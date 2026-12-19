@@ -141,7 +141,7 @@ namespace PCManager
                 hash = BitConverter.ToString(sha.ComputeHash(f)).Replace("-", "").ToLowerInvariant();
             if (hash != expected)
             {
-                try { Directory.Delete(dir, true); } catch (IOException) { }
+                try { Directory.Delete(dir, true); } catch (IOException logEx) { Log.Error(logEx); }
                 throw new InvalidDataException("The download was damaged (its checksum doesn't match). Try again.");
             }
             return path;

@@ -92,7 +92,7 @@ namespace PCManager
             ClientSize = new Size(1060, 620);
             MinimumSize = new Size(720, 420);
             KeyPreview = true;
-            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception logEx) { Log.Error(logEx); }
 
             // ---- the toolbar ----
             var bar = new UiBar { Dock = DockStyle.Top, Height = 52, Padding = new Padding(10, 11, 8, 6), BackColor = Theme.Panel, WrapContents = false };
@@ -187,7 +187,7 @@ namespace PCManager
             {
                 var d = Picked().FirstOrDefault();
                 if (d != null) DlShell.ShowInFolder(d.Status == Status.Completed ? d.FilePath : d.Folder);
-                else { try { Directory.CreateDirectory(M.Settings.Root); MonitorApp.Open(M.Settings.Root); } catch (Exception) { } }
+                else { try { Directory.CreateDirectory(M.Settings.Root); MonitorApp.Open(M.Settings.Root); } catch (Exception logEx) { Log.Error(logEx); } }
             };
             clear.Click += delegate { int n = M.ClearFinished(); Note(n == 0 ? "Nothing finished to clear." : n + " cleared from the list (the files stay on disk)."); };
             settings.Click += delegate { app.OpenSettings(SettingsForm.DownloadsTab); };
@@ -434,7 +434,7 @@ namespace PCManager
             var pause = add("Pause", () => pauseBtn.PerformClick());
             var refresh = add("Refresh link…", () => refreshBtn.PerformClick());
             m.Items.Add(new ToolStripSeparator());
-            var copy = add("Copy link", () => { var d = Picked().FirstOrDefault(); if (d != null) try { ClipboardWatch.Ignore(d.Url); Clipboard.SetText(d.Url); } catch (Exception) { } });
+            var copy = add("Copy link", () => { var d = Picked().FirstOrDefault(); if (d != null) try { ClipboardWatch.Ignore(d.Url); Clipboard.SetText(d.Url); } catch (Exception logEx) { Log.Error(logEx); } });
             var delete = add("Delete", () => deleteBtn.PerformClick());
             m.Opening += (s, e) =>
             {
@@ -692,7 +692,7 @@ namespace PCManager
             StartPosition = FormStartPosition.CenterScreen;
             ClientSize = new Size(760, 500);
             MinimumSize = new Size(560, 360);
-            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception logEx) { Log.Error(logEx); }
             var page = new LibraryPage(app) { Dock = DockStyle.Fill };
             Controls.Add(page);
             Shown += delegate { page.Shown(); };

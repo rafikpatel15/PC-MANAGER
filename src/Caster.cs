@@ -96,7 +96,7 @@ namespace PCManager
             var sv = server; server = null;
             if (a != null) a.Stop();
             if (sv != null) sv.Dispose();
-            if (s != null) Task.Run(() => { try { s.Stop(); } catch (Exception) { } });
+            if (s != null) Task.Run(() => { try { s.Stop(); } catch (Exception logEx) { Log.Error(logEx); } });
         }
 
         public void SetVolume(double level)
@@ -116,7 +116,7 @@ namespace PCManager
         /// The speaker reports it's actually playing (not just connected or buffering).
         public bool SpeakerPlaying { get { var s = session; return s != null && State == CastState.Casting && s.PlayerState == "PLAYING"; } }
         /// Mutes or unmutes the Google speaker itself (fullscreen video plays on the PC meanwhile).
-        public void SetSpeakerMuted(bool muted) { var s = session; if (s != null) try { s.SetMuted(muted); } catch (Exception) { } }
+        public void SetSpeakerMuted(bool muted) { var s = session; if (s != null) try { s.SetMuted(muted); } catch (Exception logEx) { Log.Error(logEx); } }
 
         // For --snapshot only: shows a state without casting anything.
         public void FakeForSnapshot(string speaker, CastState state, string note)

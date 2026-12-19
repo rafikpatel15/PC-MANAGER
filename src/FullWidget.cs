@@ -1188,7 +1188,7 @@ namespace PCManager
         {
             foreach (var n in names)
                 try { using (new FontFamily(n)) return n; }
-                catch (ArgumentException) { }
+                catch (ArgumentException logEx) { Log.Error(logEx); }
             return "Segoe UI";
         }
 

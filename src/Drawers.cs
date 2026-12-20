@@ -1054,11 +1054,11 @@ namespace PCManager
     class NetworkDrawer : Drawer
     {
         const float W = 300, Pad = 14, Gap = 8, Row1 = 44, SpeedH = 78, IpH = 72, UsedH = 124, ToolH = 40;
-        const int ResetPart = 1, AddrPart = 2, UsedPart = 3, LinkPart = 4, ToolPart = 10; // ToolPart + 0..3
+        const int ResetPart = 1, AddrPart = 2, UsedPart = 3, LinkPart = 4, ToolPart = 10; // ToolPart + 0..4 (0 = Network monitor)
 
-        // The network tools, a row of buttons under Data used; each opens its page of the Network tools window.
-        static readonly string[] ToolNames = { "Ping", "Devices", "Wi-Fi", "Speed" };
-        static readonly Color[] ToolColors = { TTeal, TBlue, TViolet, TOrange };
+        // The network tools, a row of buttons under Data used: Live opens the Network monitor, the others their page of the Network tools window.
+        static readonly string[] ToolNames = { "Live", "Ping", "Devices", "Wi-Fi", "Speed" };
+        static readonly Color[] ToolColors = { TCyan, TTeal, TBlue, TViolet, TOrange };
         const double FlipSeconds = 0.4;
 
         // Download is mint/ocean and upload amber everywhere (the widget's Network card too).
@@ -1086,7 +1086,7 @@ namespace PCManager
         RectangleF LinkRect { get { return new RectangleF(Pad + Half + Gap, Row2, Half, IpH); } }
         RectangleF UsedRect { get { return new RectangleF(Pad, Row3, W - 2 * Pad, UsedH); } }
         float Row4 { get { return Row3 + UsedH + Gap; } }
-        RectangleF ToolRect(int i) { float w = (W - 2 * Pad - 3 * Gap) / 4; return new RectangleF(Pad + i * (w + Gap), Row4, w, ToolH); }
+        RectangleF ToolRect(int i) { int n = ToolNames.Length; float w = (W - 2 * Pad - (n - 1) * Gap) / n; return new RectangleF(Pad + i * (w + Gap), Row4, w, ToolH); }
         float FootY { get { return Row4 + ToolH + 10; } }
         float H { get { return FootY + 26 + Pad; } }
         RectangleF ResetRect { get { return new RectangleF(W - Pad - 76, FootY, 76, 26); } }
@@ -1127,7 +1127,7 @@ namespace PCManager
         protected override void ClickPart(int part, PointF u)
         {
             if (part == ResetPart) app.ConfirmResetNetworkUsage();
-            else if (part >= ToolPart && part < ToolPart + ToolNames.Length) { int page = part - ToolPart; app.CloseDrawers(); NetToolsWindow.ShowWindow(page); }
+            else if (part >= ToolPart && part < ToolPart + ToolNames.Length) { int page = part - ToolPart; app.CloseDrawers(); if (page == 0) NetMonitorWindow.ShowWindow(); else NetToolsWindow.ShowWindow(page - 1); }
             else if (part >= RangePart && part < RangePart + 3) app.SetHistoryRange(part - RangePart);
             else if (part == AddrPart) { if (OnFull) app.LookUpPublicIp(); else { showPublic = !showPublic; flipAddr = Stopwatch.StartNew(); StartLive(); } }
             else if (part == LinkPart) { showDrops = !showDrops; flipLink = Stopwatch.StartNew(); StartLive(); }
@@ -1158,7 +1158,8 @@ namespace PCManager
                 var u = ToolRect(i);
                 Tile(g, k, u, ToolColors[i], hotPart == ToolPart + i);
                 var r = S(u, k);
-                Gfx.TextFit(g, ToolNames[i], f.SmallBold, Color.White, r.X + 4 * k, r.Y + (r.Height - f.SmallBold.GetHeight(g)) / 2, r.Width - 8 * k, StringAlignment.Center);
+                var tf = g.MeasureString(ToolNames[i], f.SmallBold).Width > r.Width - 6 * k ? f.Tiny : f.SmallBold; // five buttons: a long name drops a size
+                Gfx.TextFit(g, ToolNames[i], tf, Color.White, r.X + 3 * k, r.Y + (r.Height - tf.GetHeight(g)) / 2, r.Width - 6 * k, StringAlignment.Center);
             }
             Gfx.Text(g, "Counted while PC Manager runs.", f.Tiny, Gfx.InkSoft, (Pad + 2) * k, (FootY + 6) * k);
             PillButton(g, k, ResetRect, "Reset", TRed, hotPart == ResetPart);

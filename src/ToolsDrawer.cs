@@ -1,5 +1,5 @@
 // PC Manager - the PC tools widget: a pop-out from the Tools card with a button for each tool;
-// each opens a window (Auto actions, Context menu, Registry cleaner, Disk space, App updates). The weekly
+// each opens a window (Junk cleaner, Uninstaller, Duplicates, Privacy, Auto actions, Context menu, Registry cleaner, Disk space, App updates). The weekly
 // report is the Week tab of the Today pop-out. (Network tools are in the Network pop-out, timers in the Calendar pop-out.)
 
 using System;
@@ -37,6 +37,10 @@ namespace PCManager
         void Rebuild()
         {
             var list = new List<Btn>();
+            list.Add(new Btn { Label = "Junk cleaner", Sub = "temp files, caches", Color = TGreen, Do = Win(JunkCleanerWindow.ShowWindow) });
+            list.Add(new Btn { Label = "Uninstaller", Sub = "apps and leftovers", Color = TBlue, Do = Win(UninstallerWindow.ShowWindow) });
+            list.Add(new Btn { Label = "Duplicates", Sub = "same file twice", Color = TPink, Do = Win(DuplicatesWindow.ShowWindow) });
+            list.Add(new Btn { Label = "Privacy", Sub = "ads, Copilot, tracking", Color = TTeal, Do = Win(PrivacyWindow.ShowWindow) });
             list.Add(new Btn { Label = "Auto actions", Sub = AutoActions.Rules.Count + " rules", Color = TOrange, Do = Win(AutoActionsWindow.ShowWindow) });
             list.Add(new Btn { Label = "Context menu", Sub = "right-click items, style", Color = TViolet, Do = Win(ContextMenuWindow.ShowWindow) });
             list.Add(new Btn { Label = "Registry cleaner", Sub = "leftovers, with undo", Color = TGold, Do = Win(RegistryCleanerWindow.ShowWindow) });

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PC Manager",
-  "version": "2.2.12",
+  "version": "2.2.13",
   "description": "Sends your downloads to the PC Manager app on this PC, and adds a Download button to video and audio players on any site.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlteGZK6y0WopJDXt9qLB79OZSYlItbEMod8iuQ3bphY8cmgkTN48WXRTebhxx+HQ2B/0oUvrWy0Mu+25ovspaikRxaG+D7Pg3Q3mZKhbRDYHpQOgfsGH8+tZ1tnnDtUvNNj3FnVowg9+Ll/h6eKrPihOP8dDWeJiTZX4hqiuEqhSnj12GpBbjlSI6bSniq+LoMhuYbAKF+dRMW4OwqW4W5iuOndmabQhKAgFHbzmra46V8WzJ4nsWx0GOyRAcy3iJZ8/8psyS9e5+Vbubou3bsNtGXQr3SyIRUxeePyKufylx7I65sLJjRnUgxNqek8OvS3TNkeCTbti8ee76bhhMQIDAQAB",
   "permissions": [

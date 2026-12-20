@@ -145,7 +145,8 @@ namespace PCManager
                     DrawTick(e.Graphics, e.Bounds, e.SubItem.Text.Length > 0);
                     return;
                 }
-                Color fore = e.ColumnIndex == 0 ? (e.Item.ForeColor != l.ForeColor ? e.Item.ForeColor : Theme.Text) : Theme.Muted;
+                Color fore = e.ColumnIndex == 0 ? (e.Item.ForeColor != l.ForeColor ? e.Item.ForeColor : Theme.Text)
+                    : !e.Item.UseItemStyleForSubItems && e.SubItem.ForeColor != l.ForeColor ? e.SubItem.ForeColor : Theme.Muted; // a cell may carry its own colour
                 if (e.ColumnIndex > 0 && e.SubItem.Text == "On") fore = Mix(Theme.Green, Theme.Text, 0.75);
                 else if (e.ColumnIndex > 0 && e.SubItem.Text == "Off") fore = Mix(Theme.Red, Theme.Text, 0.75);
                 else if (sel) fore = e.ColumnIndex == 0 ? Color.White : Color.FromArgb(214, 222, 236);

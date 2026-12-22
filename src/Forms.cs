@@ -52,8 +52,8 @@ namespace PCManager
             TopMost = true; // stay above the always-on-top widget
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception logEx) { Log.Error(logEx); }
 
-            string[] tabs = { "General", "Mini", "Weather & Calendar", "Downloads", "Alerts", "Tools", "About" };
-            int[] widths = { 70, 50, 136, 86, 60, 56, 60 };
+            string[] tabs = { "General", "Widgets", "Weather & Calendar", "Downloads", "Alerts", "Tools", "About" };
+            int[] widths = { 66, 66, 128, 82, 56, 54, 60 };
             int tx = 8;
             for (int i = 0; i < tabs.Length; i++)
             {
@@ -324,7 +324,49 @@ namespace PCManager
                 ShowTab(1);
             };
             page.Controls.Add(resetCards);
-            pageHeight = Math.Max(pageHeight, y + 120);
+
+            // The taskbar monitor (Layout: Taskbar): its own cards and one of three sizes.
+            y += 124;
+            AddSection("TASKBAR MONITOR", Theme.Green, y);
+            AddLabel("Each tick is a card in the taskbar (General > Layout > Taskbar).", ContentX + 4, y + 26, Theme.Muted);
+            var choices = TaskbarStrip.Choices;
+            for (int i = 0; i < choices.Length; i++)
+            {
+                var kind = choices[i];
+                AddCheck(CardSetting.Title(kind), settings.TaskbarShows(kind), ContentX + 4 + i % 3 * 146, y + 50 + i / 3 * 26, v => settings.SetTaskbarCard(kind, v));
+            }
+            int sy = y + 50 + (choices.Length + 2) / 3 * 26 + 6;
+            AddLabel("Size", ContentX + 4, sy + 6, Theme.Muted);
+            var sizeSeg = new List<Button>();
+            Action markSeg = delegate
+            {
+                for (int i = 0; i < sizeSeg.Count; i++)
+                {
+                    bool on = settings.TaskbarSize == i;
+                    sizeSeg[i].BackColor = on ? Theme.Selected : Theme.Card;
+                    sizeSeg[i].ForeColor = on ? Color.White : Theme.Muted;
+                }
+            };
+            for (int i = 0; i < TaskbarStrip.SizeNames.Length; i++)
+            {
+                int size = i;
+                var b = new UiButton
+                {
+                    Accent = PCManager.Ui.HCyan, Text = TaskbarStrip.SizeNames[i], Location = new Point(ContentX + 44 + i * 74, sy + 1), Size = new Size(70, 26),
+                    FlatStyle = FlatStyle.Flat, BackColor = Theme.Card, ForeColor = Theme.Muted,
+                };
+                b.FlatAppearance.BorderColor = Theme.MenuHover;
+                b.Click += delegate
+                {
+                    settings.TaskbarSize = size;
+                    markSeg();
+                    app.ApplySettings();
+                };
+                page.Controls.Add(b);
+                sizeSeg.Add(b);
+            }
+            markSeg();
+            pageHeight = Math.Max(pageHeight, sy + 44);
         }
 
         List<Button> layoutSeg;

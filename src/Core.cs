@@ -20,9 +20,9 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyDescription("PC Manager")]
 [assembly: System.Reflection.AssemblyCompany("INNOVATION HUB")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (c) 2026 Rafik Patel. MIT License.")]
-[assembly: System.Reflection.AssemblyVersion("2.2.16.0")]
-[assembly: System.Reflection.AssemblyFileVersion("2.2.16.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("2.2.16")] // shown by the installer and About
+[assembly: System.Reflection.AssemblyVersion("2.2.17.0")]
+[assembly: System.Reflection.AssemblyFileVersion("2.2.17.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("2.2.17")] // shown by the installer and About
 
 namespace PCManager
 {
@@ -237,7 +237,7 @@ namespace PCManager
 
         public static List<CardSetting> Defaults()
         {
-            // The four monitor cards and PC tools show at first; the others are one tick away in Settings > Mini.
+            // The four monitor cards and PC tools show at first; the others are one tick away in Settings > Widgets.
             return Enum.GetValues(typeof(CardKind)).Cast<CardKind>()
                 .Select(k => new CardSetting { Kind = k, Width = DefaultWidth(k), Show = k <= CardKind.Net || k == CardKind.Tools }).ToList();
         }
@@ -288,6 +288,14 @@ namespace PCManager
         // Mini's music strip above the cards (song, prev/play/next, library).
         public bool MusicStrip = true;
         public bool TaskbarOnly;                            // the third view: only the strip in the taskbar, no widget
+        public string TaskbarCards = "Cpu,Memory,Net";      // the cards the taskbar monitor shows (CardKind names)
+        public int TaskbarSize = 1;                         // taskbar cards: 0 Small, 1 Medium, 2 Large
+        public bool TaskbarShows(CardKind k) { return (TaskbarCards ?? "").Split(',').Contains(k.ToString()); }
+        public void SetTaskbarCard(CardKind k, bool on)
+        {
+            var set = TaskbarStrip.Choices.Where(c => c == k ? on : TaskbarShows(c));
+            TaskbarCards = string.Join(",", set.Select(c => c.ToString()));
+        }
         // Speakers: the last speaker (to pick it first and resume at start), whether casting was on when the app closed,
         // each speaker's volume (id:level;...), and whether the PC's own speakers go quiet while casting.
         public string CastLastId = "", CastLastName = "";
@@ -523,6 +531,8 @@ namespace PCManager
                         case "PowerButton": if (bool.TryParse(v, out b)) s.PowerButton = b; break;
                         case "MusicStrip": if (bool.TryParse(v, out b)) s.MusicStrip = b; break;
                     case "TaskbarOnly": if (bool.TryParse(v, out b)) s.TaskbarOnly = b; break;
+                    case "TaskbarCards": s.TaskbarCards = v; break;
+                    case "TaskbarSize": { int tsz; if (int.TryParse(v, out tsz)) s.TaskbarSize = Math.Max(0, Math.Min(2, tsz)); } break;
                         case "CastLastId": s.CastLastId = v; break;
                         case "CastLastName": s.CastLastName = v; break;
                         case "CastWas": if (bool.TryParse(v, out b)) s.CastWas = b; break;
@@ -615,6 +625,8 @@ namespace PCManager
             lines.Add("PowerButton=" + PowerButton);
             lines.Add("MusicStrip=" + MusicStrip);
             lines.Add("TaskbarOnly=" + TaskbarOnly);
+            lines.Add("TaskbarCards=" + TaskbarCards);
+            lines.Add("TaskbarSize=" + TaskbarSize);
             lines.Add("CastLastId=" + CastLastId);
             lines.Add("CastLastName=" + CastLastName);
             lines.Add("CastWas=" + CastWas);

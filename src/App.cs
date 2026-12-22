@@ -1300,6 +1300,7 @@ namespace PCManager
                 taskbarStrip.Render();
             }
             else if (!want && taskbarStrip != null && !taskbarStrip.IsDisposed) { taskbarStrip.AllowClose = true; taskbarStrip.Close(); taskbarStrip = null; }
+            else if (want) taskbarStrip.Render(); // new cards or size from Settings > Widgets show at once
         }
 
         public void ToggleWidget() { ToggleHidden(); }

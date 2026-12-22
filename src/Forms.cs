@@ -282,18 +282,19 @@ namespace PCManager
             compact.CheckedChanged += delegate { if (!loading) app.SetCompact(compact.Checked); };
             AddCheck("Music strip above the cards (song, play, previous / next, library)", settings.MusicStrip, ContentX + 4, y + 54, v => settings.MusicStrip = v);
             AddCheck("Power button (sleep, restart, shut down)", settings.PowerButton, ContentX + 4, y + 80, v => settings.PowerButton = v);
-            AddLabel("Text size", ContentX + 4, y + 112, Theme.Muted);
+            AddCheck("Show in the taskbar (CPU, memory, download and upload next to the tray)", settings.TaskbarStrip, ContentX + 4, y + 106, v => settings.TaskbarStrip = v);
+            AddLabel("Text size", ContentX + 4, y + 138, Theme.Muted);
             var textSize = new ComboBox
             {
                 DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat,
-                BackColor = Theme.Track, ForeColor = Theme.Text, Location = new Point(ContentX + 64, y + 108), Width = 100,
+                BackColor = Theme.Track, ForeColor = Theme.Text, Location = new Point(ContentX + 64, y + 134), Width = 100,
             };
             foreach (var n in Settings.TextSizeNames) textSize.Items.Add(n);
             textSize.SelectedIndex = settings.TextSize;
             textSize.SelectedIndexChanged += delegate { if (!loading) app.SetTextSize(textSize.SelectedIndex); };
             page.Controls.Add(textSize);
 
-            y += 148;
+            y += 174;
             AddSection("FULL MONITOR", Theme.Magenta, y);
             string[] fullCards = { "System", "Battery", "Weather", "Network", "Music", "Volume", "Downloads" };
             for (int i = 0; i < fullCards.Length; i++)

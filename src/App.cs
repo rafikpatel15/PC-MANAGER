@@ -299,6 +299,7 @@ namespace PCManager
             tray.BalloonTipClicked += delegate { if (balloonClick != null) { var go = balloonClick; balloonClick = null; go(); } };
             menu.Opening += (s, e) => { BuildMenu(); e.Cancel = false; };
             menu.Closed += delegate { menuCard = null; };
+            UpdateTaskbarStrip();
 
             main.TopMost = full.TopMost = Settings.TopMost;
             ShowFace();
@@ -581,6 +582,7 @@ namespace PCManager
                 calDrawer.Render();
             }
             if (tray != null) tray.Text = CastTrayText() ?? TrayText(d.CpuNow, d.Net.Down, d.Net.Up);
+            if (taskbarStrip != null && !taskbarStrip.IsDisposed && !locked) taskbarStrip.Render();
             CheckReminders();
             if (DateTime.Now.Minute != upcomingMinute) { upcomingMinute = DateTime.Now.Minute; RefreshUpcoming(); }
             if (!hidden) Face.Render();
@@ -1249,6 +1251,23 @@ namespace PCManager
             ShowWidget();
         }
 
+        // The taskbar strip (Settings > Mini): made, shown or closed to match the setting.
+        TaskbarStrip taskbarStrip;
+        void UpdateTaskbarStrip()
+        {
+            if (snapshotDir != null) return;
+            bool want = Settings.TaskbarStrip;
+            if (want && (taskbarStrip == null || taskbarStrip.IsDisposed))
+            {
+                taskbarStrip = new TaskbarStrip(this);
+                taskbarStrip.Show();
+                taskbarStrip.Render();
+            }
+            else if (!want && taskbarStrip != null && !taskbarStrip.IsDisposed) { taskbarStrip.AllowClose = true; taskbarStrip.Close(); taskbarStrip = null; }
+        }
+
+        public void ToggleWidget() { ToggleHidden(); }
+
         void ToggleHidden()
         {
             if (hidden) ShowWidget();
@@ -1377,6 +1396,7 @@ namespace PCManager
             Add(isFull ? "Mini monitor" : "Full monitor", () => SetLayout(isFull ? FaceLayout.Mini : FaceLayout.Full));
 
             Add("Always on top", () => { Settings.TopMost = !Settings.TopMost; ApplyTopMost(); }).Checked = Settings.TopMost;
+            Add("Show in the taskbar", () => { Settings.TaskbarStrip = !Settings.TaskbarStrip; ApplySettings(); }).Checked = Settings.TaskbarStrip;
             var text = new ToolStripMenuItem("Text size");
             var texts = (ToolStripDropDownMenu)text.DropDown;
             texts.Renderer = menu.Renderer;
@@ -1602,6 +1622,7 @@ namespace PCManager
         {
             Settings.Save();
             ApplyTopMost();
+            UpdateTaskbarStrip();
             if (hidden) return;
             if (Face == full) FitFull();
             KeepOnScreen(Face);
@@ -2238,6 +2259,7 @@ namespace PCManager
                 tray.Dispose();
             }
             if (trayIcon != null) trayIcon.Dispose();
+            if (taskbarStrip != null && !taskbarStrip.IsDisposed) { taskbarStrip.AllowClose = true; taskbarStrip.Close(); }
             if (settingsForm != null && !settingsForm.IsDisposed) settingsForm.Close();
             if (calendarForm != null && !calendarForm.IsDisposed) calendarForm.Close();
             if (reminderPopup != null && !reminderPopup.IsDisposed) reminderPopup.Close();

@@ -151,8 +151,8 @@ namespace PCManager
                 loading = false;
             };
             AddCheck("Always on top", settings.TopMost, ContentX + 4, y + 52, v => settings.TopMost = v);
-            AddCheck("Power button on the widget", settings.PowerButton, ContentX + 200, y + 28, v => settings.PowerButton = v);
-            AddLabel("Sleep, Restart, Shut down; each asks first.", ContentX + 216, y + 52, Theme.Muted);
+            AddCheck("Power button on the widget", settings.PowerButton, ContentX + 290, y + 28, v => settings.PowerButton = v);
+            AddLabel("Sleep, restart, shut down: asks first.", ContentX + 306, y + 52, Theme.Muted);
 
             y = 96;
             AddSection("POP-OUT SIZE", Theme.Cyan, y);
@@ -225,22 +225,22 @@ namespace PCManager
             var reset = DarkButton("Move the widget back to the top right", new Point(ContentX + 4, y), new Size(236, 28));
             reset.Click += delegate { app.ResetPosition(); };
             page.Controls.Add(reset);
-            // Which face shows: Mini (the card row) or Full (the tall column).
-            AddLabel("Layout", ContentX + 254, y + 6, Theme.Muted);
+            // Which view: Mini (the card row), Full (the tall column) or Taskbar only (the strip by the tray).
+            AddLabel("Layout", ContentX + 250, y + 6, Theme.Muted);
             layoutSeg = new List<Button>();
-            string[] faces = { "Mini", "Full" };
+            string[] faces = { "Mini", "Full", "Taskbar" };
             for (int i = 0; i < faces.Length; i++)
             {
-                var face = (FaceLayout)i;
+                int view = i;
                 var b = new UiButton
                 {
-                    Accent = PCManager.Ui.HCyan, Text = faces[i], Location = new Point(ContentX + 302 + i * 70, y + 1), Size = new Size(66, 26),
+                    Accent = PCManager.Ui.HCyan, Text = faces[i], Location = new Point(ContentX + 296 + i * 62, y + 1), Size = new Size(58, 26),
                     FlatStyle = FlatStyle.Flat, BackColor = Theme.Card, ForeColor = Theme.Muted,
                 };
                 b.FlatAppearance.BorderColor = Theme.MenuHover;
                 b.Click += delegate
                 {
-                    app.SetLayout(face);
+                    app.SetView(view);
                     MarkLayout();
                 };
                 page.Controls.Add(b);
@@ -282,19 +282,18 @@ namespace PCManager
             compact.CheckedChanged += delegate { if (!loading) app.SetCompact(compact.Checked); };
             AddCheck("Music strip above the cards (song, play, previous / next, library)", settings.MusicStrip, ContentX + 4, y + 54, v => settings.MusicStrip = v);
             AddCheck("Power button (sleep, restart, shut down)", settings.PowerButton, ContentX + 4, y + 80, v => settings.PowerButton = v);
-            AddCheck("Show in the taskbar (CPU, memory, download and upload next to the tray)", settings.TaskbarStrip, ContentX + 4, y + 106, v => settings.TaskbarStrip = v);
-            AddLabel("Text size", ContentX + 4, y + 138, Theme.Muted);
+            AddLabel("Text size", ContentX + 4, y + 112, Theme.Muted);
             var textSize = new ComboBox
             {
                 DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat,
-                BackColor = Theme.Track, ForeColor = Theme.Text, Location = new Point(ContentX + 64, y + 134), Width = 100,
+                BackColor = Theme.Track, ForeColor = Theme.Text, Location = new Point(ContentX + 64, y + 108), Width = 100,
             };
             foreach (var n in Settings.TextSizeNames) textSize.Items.Add(n);
             textSize.SelectedIndex = settings.TextSize;
             textSize.SelectedIndexChanged += delegate { if (!loading) app.SetTextSize(textSize.SelectedIndex); };
             page.Controls.Add(textSize);
 
-            y += 174;
+            y += 148;
             AddSection("FULL MONITOR", Theme.Magenta, y);
             string[] fullCards = { "System", "Battery", "Weather", "Network", "Music", "Volume", "Downloads" };
             for (int i = 0; i < fullCards.Length; i++)
@@ -336,7 +335,7 @@ namespace PCManager
             if (layoutSeg == null) return;
             for (int i = 0; i < layoutSeg.Count; i++)
             {
-                bool on = (int)settings.Layout == i;
+                bool on = app.View == i;
                 layoutSeg[i].BackColor = on ? Theme.Selected : Theme.Card;
                 layoutSeg[i].ForeColor = on ? Color.White : Theme.Muted;
             }

@@ -302,7 +302,15 @@ namespace PCManager
             UpdateTaskbarStrip();
 
             main.TopMost = full.TopMost = Settings.TopMost;
-            ShowFace();
+            if (Settings.TaskbarOnly)
+            {
+                // Taskbar only: the face is placed, ready for when it's asked for, but not shown.
+                var f = Face;
+                f.Size = f.PixelSize;
+                PlaceFace(f);
+                hidden = true;
+            }
+            else ShowFace();
 
             SystemEvents.SessionEnding += delegate { Settings.Save(); DayLog.Save(); };
             SystemEvents.PowerModeChanged += OnPowerMode;
@@ -1251,12 +1259,40 @@ namespace PCManager
             ShowWidget();
         }
 
-        // The taskbar strip (Settings > Mini): made, shown or closed to match the setting.
+        // The three views (Settings > General > Layout, and the widget menu): 0 Mini, 1 Full (the widget
+        // faces) or 2 Taskbar only (the strip in the taskbar; the widget stays away until the strip or the
+        // tray icon is clicked). Full or Mini stays chosen underneath, for when the widget comes back.
+        public int View { get { return Settings.TaskbarOnly ? 2 : (int)Settings.Layout; } }
+
+        public void SetView(int view)
+        {
+            if (view == 2)
+            {
+                if (!Settings.TaskbarOnly)
+                {
+                    Settings.TaskbarOnly = true;
+                    Settings.Save();
+                    if (!hidden) ToggleHidden();
+                    UpdateTaskbarStrip();
+                }
+            }
+            else
+            {
+                Settings.TaskbarOnly = false;
+                Settings.Save();
+                UpdateTaskbarStrip();
+                SetLayout((FaceLayout)view);
+                if (hidden) ShowWidget();
+            }
+            if (settingsForm != null && !settingsForm.IsDisposed) settingsForm.MarkLayout();
+        }
+
+        // The taskbar strip: shown only in the Taskbar only view.
         TaskbarStrip taskbarStrip;
         void UpdateTaskbarStrip()
         {
             if (snapshotDir != null) return;
-            bool want = Settings.TaskbarStrip;
+            bool want = Settings.TaskbarOnly;
             if (want && (taskbarStrip == null || taskbarStrip.IsDisposed))
             {
                 taskbarStrip = new TaskbarStrip(this);
@@ -1393,10 +1429,12 @@ namespace PCManager
 
             // The other face, one click away: Mini (the card row) or Full (the tall column).
             bool isFull = Settings.Layout == FaceLayout.Full;
-            Add(isFull ? "Mini monitor" : "Full monitor", () => SetLayout(isFull ? FaceLayout.Mini : FaceLayout.Full));
+            Add("Mini monitor", () => SetView(0)).Checked = View == 0;
+            Add("Full monitor", () => SetView(1)).Checked = View == 1;
+            Add("Taskbar only", () => SetView(2)).Checked = View == 2;
+            menu.Items.Add(new ToolStripSeparator());
 
             Add("Always on top", () => { Settings.TopMost = !Settings.TopMost; ApplyTopMost(); }).Checked = Settings.TopMost;
-            Add("Show in the taskbar", () => { Settings.TaskbarStrip = !Settings.TaskbarStrip; ApplySettings(); }).Checked = Settings.TaskbarStrip;
             var text = new ToolStripMenuItem("Text size");
             var texts = (ToolStripDropDownMenu)text.DropDown;
             texts.Renderer = menu.Renderer;

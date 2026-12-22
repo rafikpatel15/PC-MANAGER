@@ -91,6 +91,12 @@ namespace PCManager
 
         // ---- layout, in units
         List<CardSetting> Cards { get { return app.Settings.Cards.Where(c => c.Show).ToList(); } }
+        // Bare: with a single card on, the widget is just that card in its glass (no band and beads, music
+        // strip, casting/downloads rows or volume meter), as small as the card. Dragging the card moves it;
+        // right-click still opens the menu.
+        bool Bare { get { return app.Settings.Cards.Count(c => c.Show) == 1; } }
+        const float BarePad = V3Glass.Bezel + 3;
+        float Left0 { get { return Bare ? BarePad : X0; } }
         // The text size scales the cards (and so their text) as a whole; compact cards are short
         // and show just the reading.
         float TS { get { return app.Settings.TextScale; } }
@@ -131,21 +137,21 @@ namespace PCManager
         // cards still on share out the room it leaves.
         float FullRowW { get { var c = Cards; return c.Sum(x => WidthOf(x)) + Gap * Math.Max(0, c.Count - 1); } }
         // How much wider than its own width each shown card is drawn, to fill the row.
-        float Stretch { get { int n = Cards.Count; return n == 0 ? 0 : Math.Max(0, (X1 - X0 - RowW) / n); } }
-        public float BaseW { get { return Math.Max(Math.Max(HeaderNeed, 2 * X0 + FullRowW), 220); } }
-        public float BaseH { get { return (Cards.Count == 0 ? RowTop + 18 : RowTop + RowH) + FootH; } }
+        float Stretch { get { int n = Cards.Count; return n == 0 ? 0 : Math.Max(0, (X1 - Left0 - RowW) / n); } }
+        public float BaseW { get { return Bare ? 2 * BarePad + FullRowW : Math.Max(Math.Max(HeaderNeed, 2 * X0 + FullRowW), 220); } }
+        public float BaseH { get { return Bare ? 2 * BarePad + RowH : (Cards.Count == 0 ? RowTop + 18 : RowTop + RowH) + FootH; } }
 
         // The music strip (when on) sits under the band, and the cards under it.
         const float StripH = 28;
-        bool HasStrip { get { return app.Settings.MusicStrip; } }
+        bool HasStrip { get { return app.Settings.MusicStrip && !Bare; } }
         // The casting row sits under the music strip and exists only while PC audio goes to a speaker.
         const float CastH = 24;
-        bool HasCast { get { return app.Caster.Active; } }
+        bool HasCast { get { return app.Caster.Active && !Bare; } }
         float CastTop { get { return RowY + (HasStrip ? StripH + Gap : 0); } }
         // The downloads row, under the casting row, exists only while something downloads.
-        bool HasDl { get { return app.DownloadsActive; } }
+        bool HasDl { get { return app.DownloadsActive && !Bare; } }
         float DlTop { get { return CastTop + (HasCast ? CastH + Gap : 0); } }
-        float RowTop { get { return DlTop + (HasDl ? CastH + Gap : 0); } }
+        float RowTop { get { return Bare ? BarePad : DlTop + (HasDl ? CastH + Gap : 0); } }
         RectangleF DlRect { get { return new RectangleF(X0, DlTop, X1 - X0, CastH); } }
         RectangleF DlOpenRect { get { return new RectangleF(X1 - 60, DlTop + 4, 54, CastH - 8); } }
         RectangleF StripRect { get { return new RectangleF(X0, RowY, X1 - X0, StripH); } }
@@ -160,7 +166,7 @@ namespace PCManager
             float x = s.Right - 6 - (3 - i) * StripBtnD - (2 - i) * 4;
             return new RectangleF(x, s.Y + (s.Height - StripBtnD) / 2, StripBtnD, StripBtnD);
         }
-        float X1 { get { return BaseW - X0; } }
+        float X1 { get { return BaseW - Left0; } }
         RectangleF HeaderRect { get { return new RectangleF(X0, HeaderY, X1 - X0, HeaderH); } }
         // In the bottom right corner, on the bezel just past the meter's track.
         RectangleF GripRect { get { return new RectangleF(BaseW - 13, BaseH - 13, 12, 12); } }
@@ -173,7 +179,7 @@ namespace PCManager
         List<KeyValuePair<CardSetting, RectangleF>> CardRects()
         {
             var list = new List<KeyValuePair<CardSetting, RectangleF>>();
-            float x = X0, extra = Stretch;
+            float x = Left0, extra = Stretch;
             foreach (var c in Cards)
             {
                 list.Add(new KeyValuePair<CardSetting, RectangleF>(c, new RectangleF(x, RowTop, WidthOf(c) + extra, RowH)));
@@ -188,7 +194,7 @@ namespace PCManager
         // Power (when on in Settings) at the right end. Each is a glossy bead in its own colours.
         const int PlayerButton = 0, FaceButton = 1, TodayButton = 2, PowerButton = 3;
         const float ButtonD = 42, ButtonGap = 7;
-        int ButtonCount { get { return 3 + (app.Settings.PowerButton ? 1 : 0); } }
+        int ButtonCount { get { return Bare ? 0 : 3 + (app.Settings.PowerButton ? 1 : 0); } }
 
         RectangleF ButtonRect(int i)
         {
@@ -222,7 +228,7 @@ namespace PCManager
             // The speaker and the bar only answer while there is an output device to set.
             var sp = SpeakerRect;
             float dx = u.X - (sp.X + sp.Width / 2), dy = u.Y - (sp.Y + sp.Height / 2), sr = sp.Width / 2 + 2;
-            bool audio = app.Data.Audio.Available;
+            bool audio = app.Data.Audio.Available && !Bare; // no meter on a bare card
             var t = TrackRect;
             var bar = BarRect;
             if (audio && dx * dx + dy * dy <= sr * sr) return Zone.Speaker;
@@ -239,7 +245,7 @@ namespace PCManager
                 if (app.Player.NowInfo != null && u.X >= px - 2 && u.X <= px + V3Glass.PlayD + 2) return Zone.Play;
                 return u.X <= titleRight + 4 ? Zone.Title : Zone.Strip;
             }
-            if (u.Y >= HeaderY - 4 && u.Y <= HeaderY + HeaderH + 4) return Zone.Header;
+            if (!Bare && u.Y >= HeaderY - 4 && u.Y <= HeaderY + HeaderH + 4) return Zone.Header;
             return Zone.None;
         }
 
@@ -303,6 +309,7 @@ namespace PCManager
 
         void KeepMeterUnder(Bitmap surface, float k)
         {
+            if (Bare) { meterArea = Rectangle.Empty; return; }
             trackPx = S(TrackRect, k);
             speakerPx = S(SpeakerRect, k);
             barPx = S(BarRect, k);
@@ -338,7 +345,7 @@ namespace PCManager
         // it, draws it again and hands the frame to Windows. The rest stays as last drawn.
         public override void RenderMeter()
         {
-            if (IsDisposed || !Visible) return;
+            if (IsDisposed || !Visible || Bare) return;
             // Every change of layout or size draws the whole widget (Render), which also places the
             // meter again, so the places kept from then still hold.
             // A change of scale not drawn yet also gets a whole frame.
@@ -373,7 +380,7 @@ namespace PCManager
                 {
                     fg.Clear(Color.Transparent);
                     Gfx.Prepare(fg);
-                    V3Glass.Frame(fg, new RectangleF(0, 0, BaseW * k, BaseH * k), k, BandH * k);
+                    V3Glass.Frame(fg, new RectangleF(0, 0, BaseW * k, BaseH * k), k, Bare ? 0 : BandH * k);
                 }
             }
             var state = g.Save();
@@ -429,6 +436,7 @@ namespace PCManager
                 string off = "All cards are off: Settings > General";
                 V3Glass.ShadowText(g, off, f.Small, Color.White, (w * k - Gfx.Measure(g, off, f.Small)) / 2, RowTop * k, k);
             }
+            if (!Bare)
             {
                 var a = app.Data.Audio;
                 string key = a.Available + "|" + a.Muted + "|" + previewMuted + "|" + a.Volume.ToString("R", CultureInfo.InvariantCulture) + "|" + hot + "|" + pressing + "|" + downZone;
@@ -554,6 +562,7 @@ namespace PCManager
 
         void DrawMeter(Graphics g, float k)
         {
+            if (Bare) return;
             var a = app.Data.Audio;
             bool on = a.Available, muted = on && (a.Muted || previewMuted);
             meter.DrawLive(g, trackPx, speakerPx, barPx, k, on, muted, Math.Max(0, Math.Min(1, a.Volume)),
@@ -980,7 +989,7 @@ namespace PCManager
             bool moved = Math.Abs(e.X - downAt.X) > SystemInformation.DragSize.Width || Math.Abs(e.Y - downAt.Y) > SystemInformation.DragSize.Height;
             if (pressing && e.Button == MouseButtons.Left && moved)
             {
-                if (downZone == Zone.Card)
+                if (downZone == Zone.Card && !Bare)
                 {
                     // Pick the card up.
                     var r = CardRects()[downIndex];
@@ -991,7 +1000,7 @@ namespace PCManager
                     MoveCard(u.X);
                     return;
                 }
-                if (downZone == Zone.None || downZone == Zone.Header || downZone == Zone.Title || downZone == Zone.Strip)
+                if (downZone == Zone.None || downZone == Zone.Header || downZone == Zone.Title || downZone == Zone.Strip || (Bare && downZone == Zone.Card))
                 {
                     pressing = false;
                     DragWindow(); // returns when the mouse is released

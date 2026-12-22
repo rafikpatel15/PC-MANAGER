@@ -302,7 +302,15 @@ namespace PCManager
             UpdateTaskbarStrip();
 
             main.TopMost = full.TopMost = Settings.TopMost;
-            ShowFace();
+            if (Settings.TaskbarOnly)
+            {
+                // Taskbar only: the face is placed, ready for when it's asked for, but not shown.
+                var f = Face;
+                f.Size = f.PixelSize;
+                PlaceFace(f);
+                hidden = true;
+            }
+            else ShowFace();
 
             SystemEvents.SessionEnding += delegate { Settings.Save(); DayLog.Save(); };
             SystemEvents.PowerModeChanged += OnPowerMode;
@@ -1251,12 +1259,40 @@ namespace PCManager
             ShowWidget();
         }
 
-        // The taskbar strip (Settings > Mini): made, shown or closed to match the setting.
+        // The three views (Settings > General > Layout, and the widget menu): 0 Mini, 1 Full (the widget
+        // faces) or 2 Taskbar only (the strip in the taskbar; the widget stays away until the strip or the
+        // tray icon is clicked). Full or Mini stays chosen underneath, for when the widget comes back.
+        public int View { get { return Settings.TaskbarOnly ? 2 : (int)Settings.Layout; } }
+
+        public void SetView(int view)
+        {
+            if (view == 2)
+            {
+                if (!Settings.TaskbarOnly)
+                {
+                    Settings.TaskbarOnly = true;
+                    Settings.Save();
+                    if (!hidden) ToggleHidden();
+                    UpdateTaskbarStrip();
+                }
+            }
+            else
+            {
+                Settings.TaskbarOnly = false;
+                Settings.Save();
+                UpdateTaskbarStrip();
+                SetLayout((FaceLayout)view);
+                if (hidden) ShowWidget();
+            }
+            if (settingsForm != null && !settingsForm.IsDisposed) settingsForm.MarkLayout();
+        }
+
+        // The taskbar strip: shown only in the Taskbar only view.
         TaskbarStrip taskbarStrip;
         void UpdateTaskbarStrip()
         {
             if (snapshotDir != null) return;
-            bool want = Settings.TaskbarStrip;
+            bool want = Settings.TaskbarOnly;
             if (want && (taskbarStrip == null || taskbarStrip.IsDisposed))
             {
                 taskbarStrip = new TaskbarStrip(this);
@@ -1393,10 +1429,12 @@ namespace PCManager
 
             // The other face, one click away: Mini (the card row) or Full (the tall column).
             bool isFull = Settings.Layout == FaceLayout.Full;
-            Add(isFull ? "Mini monitor" : "Full monitor", () => SetLayout(isFull ? FaceLayout.Mini : FaceLayout.Full));
+            Add("Mini monitor", () => SetView(0)).Checked = View == 0;
+            Add("Full monitor", () => SetView(1)).Checked = View == 1;
+            Add("Taskbar only", () => SetView(2)).Checked = View == 2;
+            menu.Items.Add(new ToolStripSeparator());
 
             Add("Always on top", () => { Settings.TopMost = !Settings.TopMost; ApplyTopMost(); }).Checked = Settings.TopMost;
-            Add("Show in the taskbar", () => { Settings.TaskbarStrip = !Settings.TaskbarStrip; ApplySettings(); }).Checked = Settings.TaskbarStrip;
             var text = new ToolStripMenuItem("Text size");
             var texts = (ToolStripDropDownMenu)text.DropDown;
             texts.Renderer = menu.Renderer;
@@ -1472,10 +1510,61 @@ namespace PCManager
 
         void OnDownloadsTick()
         {
+            AnnounceStarts();
             bool active = DownloadsActive;
             if (active != dlWasActive) { dlWasActive = active; ApplySettings(); }
             else if (active && !hidden) Face.Render();
             if (dlDrawer.IsOpen) dlDrawer.Follow(true); // its rows and their progress
+        }
+
+        // A pop-up once per download, a few seconds after it starts (when its size and speed are known):
+        // the name, the type ("MP4 video", "MP3 audio"), the size and about how long it will take.
+        readonly HashSet<string> announced = new HashSet<string>();
+        readonly Dictionary<string, DateTime> startSeen = new Dictionary<string, DateTime>();
+        void AnnounceStarts()
+        {
+            if (tray == null || !Downloads.Settings.ShowToasts) return;
+            foreach (var d in Downloads.Items)
+            {
+                if (d.Status != PCManager.Downloads.Status.Downloading || announced.Contains(d.Id)) continue;
+                DateTime seen;
+                if (!startSeen.TryGetValue(d.Id, out seen)) { startSeen[d.Id] = seen = DateTime.Now; }
+                double waited = (DateTime.Now - seen).TotalSeconds;
+                bool known = d.Size > 0 && d.Speed > 1 && waited >= 2;
+                if (!known && waited < 8) continue; // give it a moment to learn its size and speed
+                announced.Add(d.Id);
+                startSeen.Remove(d.Id);
+                balloonClick = delegate { OpenManager(ManagerTab.Downloads); };
+                tray.BalloonTipTitle = (d.Done > 0 && d.Size > 0 && d.Done >= d.Size / 20 ? "Download resumed: " : "Downloading: ") + d.FileName;
+                tray.BalloonTipText = StartText(d);
+                tray.ShowBalloonTip(6000);
+                break; // one pop-up at a time; the next one shows on a later tick
+            }
+        }
+
+        static string StartText(PCManager.Downloads.DownloadItem d)
+        {
+            string ext = System.IO.Path.GetExtension(d.FileName ?? "").TrimStart('.').ToUpperInvariant();
+            string kind;
+            switch (d.Category ?? "")
+            {
+                case "Video": kind = "video"; break;
+                case "Audio": kind = "audio"; break;
+                case "Documents": kind = "document"; break;
+                case "Pictures": kind = "picture"; break;
+                case "Compressed": kind = "archive"; break;
+                case "Programs": kind = "program"; break;
+                default: kind = "file"; break;
+            }
+            var parts = new List<string> { (ext.Length > 0 ? ext + " " : "") + kind };
+            parts.Add(d.Size > 0 ? PCManager.Downloads.Format.Bytes(d.Size) : "size not known yet");
+            if (d.Size > 0 && d.Speed > 1)
+            {
+                double left = (d.Size - d.Done) / d.Speed;
+                parts.Add((left < 60 ? "less than a minute" : left < 3600 ? "about " + Math.Ceiling(left / 60) + " min" : "about " + (int)(left / 3600) + " h " + (int)Math.Round(left % 3600 / 60) + " min") + " left at " + Fmt.Rate(d.Speed));
+            }
+            else if (d.Speed > 1) parts.Add(Fmt.Rate(d.Speed));
+            return string.Join("  ·  ", parts) + (string.IsNullOrEmpty(d.Site) ? "" : "\nfrom " + d.Site);
         }
 
         public void OpenManager(ManagerTab tab) { ManagerForm.Show(this, tab); }

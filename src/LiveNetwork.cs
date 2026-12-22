@@ -191,6 +191,7 @@ namespace PCManager
                 try
                 {
                     var t = Dns.GetHostEntryAsync(a);
+                    t.ContinueWith(x => { var unused = x.Exception; }, TaskContinuationOptions.OnlyOnFaulted); // a lookup that fails after the timeout: seen, not reported as unhandled
                     if (await Task.WhenAny(t, Task.Delay(4000)) == t && t.Status == TaskStatus.RanToCompletion && !string.IsNullOrEmpty(t.Result.HostName) && t.Result.HostName != key)
                         got = t.Result.HostName.TrimEnd('.').ToLowerInvariant();
                 }

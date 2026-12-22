@@ -20,9 +20,9 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyDescription("PC Manager")]
 [assembly: System.Reflection.AssemblyCompany("INNOVATION HUB")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (c) 2026 Rafik Patel. MIT License.")]
-[assembly: System.Reflection.AssemblyVersion("2.2.14.0")]
-[assembly: System.Reflection.AssemblyFileVersion("2.2.14.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("2.2.14")] // shown by the installer and About
+[assembly: System.Reflection.AssemblyVersion("2.2.16.0")]
+[assembly: System.Reflection.AssemblyFileVersion("2.2.16.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("2.2.16")] // shown by the installer and About
 
 namespace PCManager
 {
@@ -287,7 +287,7 @@ namespace PCManager
         public bool PowerButton = true;
         // Mini's music strip above the cards (song, prev/play/next, library).
         public bool MusicStrip = true;
-        public bool TaskbarStrip;                           // CPU, memory, down and up inside the Windows taskbar
+        public bool TaskbarOnly;                            // the third view: only the strip in the taskbar, no widget
         // Speakers: the last speaker (to pick it first and resume at start), whether casting was on when the app closed,
         // each speaker's volume (id:level;...), and whether the PC's own speakers go quiet while casting.
         public string CastLastId = "", CastLastName = "";
@@ -522,7 +522,7 @@ namespace PCManager
                             break;
                         case "PowerButton": if (bool.TryParse(v, out b)) s.PowerButton = b; break;
                         case "MusicStrip": if (bool.TryParse(v, out b)) s.MusicStrip = b; break;
-                    case "TaskbarStrip": if (bool.TryParse(v, out b)) s.TaskbarStrip = b; break;
+                    case "TaskbarOnly": if (bool.TryParse(v, out b)) s.TaskbarOnly = b; break;
                         case "CastLastId": s.CastLastId = v; break;
                         case "CastLastName": s.CastLastName = v; break;
                         case "CastWas": if (bool.TryParse(v, out b)) s.CastWas = b; break;
@@ -614,7 +614,7 @@ namespace PCManager
             for (int i = 0; i < Buttons.Count && i < MaxButtons; i++) lines.Add("Button" + (i + 1) + "=" + Buttons[i].Serialize());
             lines.Add("PowerButton=" + PowerButton);
             lines.Add("MusicStrip=" + MusicStrip);
-            lines.Add("TaskbarStrip=" + TaskbarStrip);
+            lines.Add("TaskbarOnly=" + TaskbarOnly);
             lines.Add("CastLastId=" + CastLastId);
             lines.Add("CastLastName=" + CastLastName);
             lines.Add("CastWas=" + CastWas);

@@ -66,7 +66,7 @@ namespace PCManager
         readonly TextBox search = new TextBox { Width = 180, BackColor = Theme.Card, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(12, 5, 0, 0) };
         Panel details;
         readonly Label detailName = new Label { AutoSize = false, AutoEllipsis = true, Font = new Font("Segoe UI Semibold", 10F), ForeColor = Theme.Text, UseMnemonic = false };
-        readonly Label detailText = new Label { AutoSize = false, AutoEllipsis = true, ForeColor = Theme.Muted, UseMnemonic = false };
+        readonly LinkLabel detailText = new LinkLabel { AutoSize = false, AutoEllipsis = true, ForeColor = Theme.Muted, UseMnemonic = false, LinkBehavior = LinkBehavior.HoverUnderline, LinkColor = Color.FromArgb(120, 178, 255), ActiveLinkColor = Color.FromArgb(170, 205, 255), VisitedLinkColor = Color.FromArgb(120, 178, 255) };
         readonly Label status = new Label { AutoSize = false, AutoEllipsis = true, ForeColor = Theme.Muted, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false };
         readonly Button resumeBtn, pauseBtn, deleteBtn, refreshBtn, folderBtn;
         readonly List<Filter> all = new List<Filter>();
@@ -152,6 +152,8 @@ namespace PCManager
             detailName.Anchor = detailText.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top;
             details.Controls.Add(detailName);
             details.Controls.Add(detailText);
+            detailText.Links.Clear();
+            detailText.LinkClicked += (s, e) => OpenLink(e.Link.LinkData as string);
             details.Resize += delegate { detailName.Width = detailText.Width = details.ClientSize.Width - detailName.Left * 2; details.Invalidate(); };
             var foot = new Panel { Dock = DockStyle.Bottom, Height = 26, BackColor = Theme.Track, Padding = new Padding(12, 0, 12, 0) };
             foot.Controls.Add(status);
@@ -236,6 +238,8 @@ namespace PCManager
         Button historyBtn;
         Control mainBox, historyPage;
         bool historyOn;
+        int hotLink = -1; // the history row whose website link the mouse is over
+        readonly Font historyLinkFont = new Font("Segoe UI", 9.5F, FontStyle.Underline);
         readonly Label historyHead = new Label { AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Theme.Muted, UseMnemonic = false };
         readonly ListView historyList = new ListView
         {
@@ -276,9 +280,46 @@ namespace PCManager
             {
                 bool sel = e.Item.Selected;
                 Ui.DrawRow(e.Graphics, e.Bounds, e.ItemIndex, sel, e.ColumnIndex == 0);
-                var fore = e.ColumnIndex == 0 ? (sel ? Color.White : Theme.Text) : sel ? Color.FromArgb(214, 222, 236) : Theme.Muted;
-                TextRenderer.DrawText(e.Graphics, e.SubItem.Text, historyList.Font, Rectangle.Inflate(e.Bounds, -8, 0), fore,
+                // The website is a link to the page the file came from.
+                bool link = e.ColumnIndex == 1 && ((HistoryEntry)e.Item.Tag).OpenUrl != null;
+                bool hot = link && hotLink == e.ItemIndex;
+                var fore = e.ColumnIndex == 0 ? (sel ? Color.White : Theme.Text)
+                         : link ? (sel ? Color.FromArgb(170, 205, 255) : Color.FromArgb(120, 178, 255))
+                         : sel ? Color.FromArgb(214, 222, 236) : Theme.Muted;
+                var font = hot ? historyLinkFont : historyList.Font;
+                TextRenderer.DrawText(e.Graphics, e.SubItem.Text, font, Rectangle.Inflate(e.Bounds, -8, 0), fore,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            };
+            historyList.MouseMove += (s, e) =>
+            {
+                var hit = historyList.HitTest(e.Location);
+                int over = hit.Item != null && hit.SubItem != null && hit.Item.SubItems.IndexOf(hit.SubItem) == 1
+                           && ((HistoryEntry)hit.Item.Tag).OpenUrl != null ? hit.Item.Index : -1;
+                if (over == hotLink) return;
+                int was = hotLink;
+                hotLink = over;
+                historyList.Cursor = over >= 0 ? Cursors.Hand : Cursors.Default;
+                if (was >= 0 && was < historyList.Items.Count) historyList.Invalidate(historyList.Items[was].SubItems[1].Bounds);
+                if (over >= 0) historyList.Invalidate(historyList.Items[over].SubItems[1].Bounds);
+            };
+            historyList.MouseLeave += delegate
+            {
+                if (hotLink < 0) return;
+                int was = hotLink;
+                hotLink = -1;
+                historyList.Cursor = Cursors.Default;
+                if (was < historyList.Items.Count) historyList.Invalidate(historyList.Items[was].SubItems[1].Bounds);
+            };
+            historyList.MouseClick += (s, e) =>
+            {
+                if (e.Button != MouseButtons.Left) return;
+                var hit = historyList.HitTest(e.Location);
+                if (hit.Item != null && hit.SubItem != null && hit.Item.SubItems.IndexOf(hit.SubItem) == 1)
+                    OpenLink(((HistoryEntry)hit.Item.Tag).OpenUrl);
+            };
+            historyList.DoubleClick += delegate
+            {
+                if (historyList.SelectedItems.Count == 1) OpenLink(((HistoryEntry)historyList.SelectedItems[0].Tag).OpenUrl);
             };
             // Right-click: copy what a line says, or take just those lines out of the history.
             var menu = new ContextMenuStrip { Renderer = new DarkMenuRenderer(), ShowImageMargin = false };
@@ -287,11 +328,27 @@ namespace PCManager
                 var lines = historyList.SelectedItems.Cast<ListViewItem>().Select(i => i.Text + "\t" + i.SubItems[1].Text + "\t" + i.SubItems[2].Text);
                 try { Clipboard.SetText(string.Join(Environment.NewLine, lines)); } catch (Exception logEx) { Log.Error(logEx); }
             }));
+            var openItem = new ToolStripMenuItem("Open the page", null, delegate
+            {
+                foreach (var i in historyList.SelectedItems.Cast<ListViewItem>().Take(10)) OpenLink(((HistoryEntry)i.Tag).OpenUrl);
+            });
+            var copyLink = new ToolStripMenuItem("Copy link", null, delegate
+            {
+                var links = historyList.SelectedItems.Cast<ListViewItem>().Select(i => ((HistoryEntry)i.Tag).OpenUrl).Where(u => u != null);
+                try { Clipboard.SetText(string.Join(Environment.NewLine, links)); } catch (Exception logEx) { Log.Error(logEx); }
+            });
+            menu.Items.Insert(0, openItem);
+            menu.Items.Add(copyLink);
             menu.Items.Add(new ToolStripMenuItem("Remove from history", null, delegate
             {
                 DownloadHistory.Remove(historyList.SelectedItems.Cast<ListViewItem>().Select(i => (HistoryEntry)i.Tag).ToList());
             }));
-            menu.Opening += (s, e) => { if (historyList.SelectedItems.Count == 0) e.Cancel = true; };
+            menu.Opening += (s, e) =>
+            {
+                if (historyList.SelectedItems.Count == 0) { e.Cancel = true; return; }
+                bool any = historyList.SelectedItems.Cast<ListViewItem>().Any(i => ((HistoryEntry)i.Tag).OpenUrl != null);
+                openItem.Enabled = copyLink.Enabled = any;
+            };
             historyList.ContextMenuStrip = menu;
 
             page.Controls.Add(Ui.Box(historyList, Ui.HViolet));
@@ -331,6 +388,8 @@ namespace PCManager
             string q = search.Text.Trim();
             var shown = q.Length == 0 ? entries : entries.Where(e => (e.FileName ?? "").IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 ||
                                                                        (e.Site ?? "").IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+            hotLink = -1;
+            historyList.Cursor = Cursors.Default;
             historyList.BeginUpdate();
             historyList.Items.Clear();
             foreach (var e in shown)
@@ -344,7 +403,7 @@ namespace PCManager
             SetText(historyHead, entries.Count == 0
                 ? "No downloads in the history yet. Each finished download is noted here, and stays after Clear finished."
                 : (q.Length > 0 ? shown.Count + " of " : "") + entries.Count + " download" + (entries.Count == 1 ? "" : "s") +
-                  " · the newest " + DownloadHistory.Max + " are kept · only the name, website and time, not the files");
+                  " · the newest " + DownloadHistory.Max + " are kept · click a website to open the page it came from");
         }
 
         void FitNameColumn()
@@ -498,13 +557,13 @@ namespace PCManager
             if (p.Count == 0)
             {
                 SetText(detailName, "");
-                SetText(detailText, "Pick a download to see where it came from.");
+                SetDetail("Pick a download to see where it came from.");
                 return;
             }
             if (p.Count > 1)
             {
                 SetText(detailName, p.Count + " downloads picked");
-                SetText(detailText, Format.Bytes(p.Where(d => d.Size > 0).Sum(d => d.Size)) + " in all");
+                SetDetail(Format.Bytes(p.Where(d => d.Size > 0).Sum(d => d.Size)) + " in all");
                 return;
             }
             var x = p[0];
@@ -518,7 +577,29 @@ namespace PCManager
             if (x.Status == Status.Failed && !string.IsNullOrEmpty(x.Error)) when += "  ·  " + Friendly.Error(x.Error);
             else if (x.Status == Status.Downloading && x.Connections > 0) when += "  ·  " + x.Connections + " connections";
             lines.Add(when);
-            SetText(detailText, string.Join("\n", lines));
+            string text = string.Join("\n", lines);
+            // The page it came from is a link.
+            int at = DownloadHistory.IsWeb(x.PageUrl) ? text.IndexOf("Page: " + x.PageUrl, StringComparison.Ordinal) : -1;
+            if (at >= 0) SetDetail(text, at + 6, x.PageUrl.Length, x.PageUrl); else SetDetail(text);
+        }
+
+        // The details text, with at most one link in it; left alone when nothing changed (no flicker).
+        void SetDetail(string text, int start = 0, int length = 0, string url = null)
+        {
+            bool same = detailText.Text == text && (url == null
+                ? detailText.Links.Count == 0
+                : detailText.Links.Count == 1 && detailText.Links[0].Start == start && detailText.Links[0].Length == length && (string)detailText.Links[0].LinkData == url);
+            if (same) return;
+            detailText.Links.Clear();
+            detailText.Text = text;
+            detailText.Links.Clear();
+            if (url != null) detailText.Links.Add(start, length, url);
+        }
+
+        // Opens a web address from a download or the history; nothing else is ever run.
+        static void OpenLink(string url)
+        {
+            if (DownloadHistory.IsWeb(url)) MonitorApp.Open(url);
         }
 
         // ---- Refresh link: the address expired or moved, so get a new one from the page ----

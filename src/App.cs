@@ -1949,7 +1949,9 @@ namespace PCManager
             Func<string, string, long, long, PCManager.Downloads.Status, double, PCManager.Downloads.DownloadItem> mk = (name, cat, size, done, st, speed) =>
                 new PCManager.Downloads.DownloadItem { FileName = name, Folder = @"C:\Downloads", Category = cat, Size = size, Done = done, Status = st, Speed = speed, Url = "https://example.com/" + name, Resumable = true, Connections = 8 };
             Downloads.Items.Add(mk("Ubuntu-24.04-desktop-amd64.iso", "Compressed", 6000000000L, 2700000000L, D, 3400000));
-            Downloads.Items.Add(mk("Lecture 12 - Operating systems.mp4", "Video", 840000000L, 300000000L, D, 1800000));
+            var lecture = mk("Lecture 12 - Operating systems.mp4", "Video", 840000000L, 300000000L, D, 1800000);
+            lecture.PageUrl = "https://university.edu/courses/os/lecture-12";
+            Downloads.Items.Add(lecture);
             Downloads.Items.Add(mk("Report-2026.pdf", "Documents", 4200000L, 4200000L, PCManager.Downloads.Status.Completed, 0));
             Downloads.Items.Add(mk("setup-tools.zip", "Compressed", 90000000L, 21000000L, PCManager.Downloads.Status.Paused, 0));
             var bad = mk("old-link.rar", "Compressed", 50000000L, 0, PCManager.Downloads.Status.Failed, 0);

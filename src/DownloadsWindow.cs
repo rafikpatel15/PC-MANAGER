@@ -1,6 +1,6 @@
 // PC Manager - the Downloads window, laid out as Internet Download Manager's: a toolbar, the
 // categories and states on the left, every download in a sortable table (name, size, progress,
-// speed, time left, website, date added), and the picked one's details underneath.
+// speed, time left, website, date added), and the picked one's details in a card over the list while picked.
 // The Library has a window of its own; casting lives in the volume card's Speakers pop-out.
 
 using System;
@@ -36,9 +36,23 @@ namespace PCManager
                 if (f.list.Items.Count > 0) f.list.Items[0].Selected = true;
                 f.Sync();
                 Application.DoEvents();
+                if (!history) f.ShowPopup();
+                Application.DoEvents();
                 using (var bmp = new Bitmap(f.Width, f.Height))
                 {
                     f.DrawToBitmap(bmp, new Rectangle(Point.Empty, f.Size));
+                    // DrawToBitmap puts overlapping children in the wrong order: the floating card goes on last.
+                    if (!history)
+                    {
+                        if (!f.details.Visible) f.ShowPopup();
+                        var at = f.PointToScreen(f.details.Location);
+                        using (var card = new Bitmap(f.details.Width, f.details.Height))
+                        using (var g = Graphics.FromImage(bmp))
+                        {
+                            f.details.DrawToBitmap(card, new Rectangle(Point.Empty, f.details.Size));
+                            g.DrawImage(card, at.X - f.Left, at.Y - f.Top);
+                        }
+                    }
                     bmp.Save(path, System.Drawing.Imaging.ImageFormat.Png);
                 }
             }
@@ -90,8 +104,8 @@ namespace PCManager
             BackColor = Theme.Panel;
             ForeColor = Theme.Text;
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(1060, 620);
-            MinimumSize = new Size(720, 420);
+            ClientSize = new Size(1060, 510);
+            MinimumSize = new Size(720, 340);
             KeyPreview = true;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception logEx) { Log.Error(logEx); }
 
@@ -138,15 +152,21 @@ namespace PCManager
                 dirty = true;
                 Sync();
             };
-            list.SelectedIndexChanged += delegate { ShowDetails(); UpdateButtons(); if (details != null) details.Invalidate(); };
+            list.SelectedIndexChanged += delegate
+            {
+                ShowDetails(); UpdateButtons();
+                if (details == null) return;
+                if (list.SelectedItems.Count == 0) HidePopup(); else { details.Invalidate(); if (details.Visible) PlacePopup(); }
+            };
             list.DoubleClick += delegate { var d = Picked().FirstOrDefault(); if (d != null) app.OpenDownload(d); };
             list.ContextMenuStrip = RowMenu();
 
             // ---- the details of the picked download, and the status line ----
-            details = new Panel { Dock = DockStyle.Bottom, Height = 112, BackColor = Theme.Panel };
+            // A card that floats over the list while a download is picked and the list has focus; gone otherwise.
+            details = new Panel { Height = 100, Width = 900, BackColor = Theme.Card, Visible = false };
             typeof(Control).GetProperty("DoubleBuffered", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(details, true, null);
-            detailName.SetBounds(30, 14, 900, 22);
-            detailText.SetBounds(30, 38, 900, 62);
+            detailName.SetBounds(24, 12, 860, 22);
+            detailText.SetBounds(24, 36, 860, 56);
             detailName.BackColor = detailText.BackColor = Color.Transparent;
             details.Paint += DrawDetails;
             detailName.Anchor = detailText.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top;
@@ -154,6 +174,21 @@ namespace PCManager
             details.Controls.Add(detailText);
             detailText.Links.Clear();
             detailText.LinkClicked += (s, e) => OpenLink(e.Link.LinkData as string);
+            // When it shows: a click on a row, or moving through rows with the keys.
+            list.MouseUp += (s, e) => { if (e.Button == MouseButtons.Left && list.HitTest(e.Location).Item != null) ShowPopup(); };
+            list.KeyUp += (s, e) =>
+            {
+                switch (e.KeyCode)
+                {
+                    case Keys.Up: case Keys.Down: case Keys.PageUp: case Keys.PageDown: case Keys.Home: case Keys.End: case Keys.Space: ShowPopup(); break;
+                }
+            };
+            // When it goes: the list (or the card's link) loses focus, the window loses focus, Esc, or nothing picked.
+            EventHandler lost = delegate { BeginInvoke((Action)delegate { if (!list.Focused && !details.ContainsFocus) HidePopup(); }); };
+            list.LostFocus += lost;
+            detailText.LostFocus += lost;
+            Deactivate += delegate { HidePopup(); };
+            list.Resize += delegate { if (details.Visible) PlacePopup(); };
             details.Resize += delegate { detailName.Width = detailText.Width = details.ClientSize.Width - detailName.Left * 2; details.Invalidate(); };
             var foot = new Panel { Dock = DockStyle.Bottom, Height = 26, BackColor = Theme.Track, Padding = new Padding(12, 0, 12, 0) };
             foot.Controls.Add(status);
@@ -209,7 +244,8 @@ namespace PCManager
             search.TextChanged += delegate { dirty = true; Sync(); if (historyOn) FillHistory(); };
             KeyDown += (s, e) =>
             {
-                if (e.KeyCode == Keys.Delete && list.Focused) { deleteBtn.PerformClick(); e.Handled = true; }
+                if (e.KeyCode == Keys.Escape && details.Visible) { HidePopup(); e.Handled = true; }
+                else if (e.KeyCode == Keys.Delete && list.Focused) { deleteBtn.PerformClick(); e.Handled = true; }
                 else if (e.KeyCode == Keys.F && e.Control) { search.Focus(); e.Handled = true; }
                 else if (e.KeyCode == Keys.A && e.Control && list.Focused) { foreach (ListViewItem it in list.Items) it.Selected = true; e.Handled = true; }
             };
@@ -233,6 +269,35 @@ namespace PCManager
         }
 
         void OnTick() { if (Visible) Sync(); }
+
+        // ---- the details card: floats over the list, away from the picked row ----
+        void ShowPopup()
+        {
+            if (historyOn || list.SelectedItems.Count == 0) { HidePopup(); return; }
+            ShowDetails();
+            PlacePopup();
+            if (!details.Visible) { details.Visible = true; details.BringToFront(); }
+            details.Invalidate();
+        }
+
+        void HidePopup()
+        {
+            if (details != null && details.Visible) details.Visible = false;
+        }
+
+        void PlacePopup()
+        {
+            var lr = RectangleToClient(list.RectangleToScreen(list.ClientRectangle));
+            int margin = (int)(10 * app.Scale);
+            int head = list.TopItem != null ? list.TopItem.Bounds.Top : (int)(28 * app.Scale);
+            int w = Math.Max(100, lr.Width - 2 * margin);
+            // Under the rows when the picked row is in the top half; over the top rows when it's lower down.
+            var first = list.FocusedItem != null && list.FocusedItem.Selected ? list.FocusedItem : list.SelectedItems.Count > 0 ? list.SelectedItems[0] : null;
+            bool low = first != null && first.Bounds.Top + first.Bounds.Height / 2 > head + (lr.Height - head) / 2;
+            int y = low ? lr.Top + head + margin / 2 : lr.Bottom - details.Height - margin;
+            var b = new Rectangle(lr.Left + margin, y, w, details.Height);
+            if (details.Bounds != b) details.Bounds = b;
+        }
 
         // ---- History: the log of finished downloads (when, website, file name), kept apart from the list ----
         Button historyBtn;
@@ -362,7 +427,7 @@ namespace PCManager
             historyOn = on;
             historyPage.Visible = on;
             mainBox.Visible = !on;
-            details.Visible = !on;
+            if (on) HidePopup();
             if (on) { FillHistory(); historyPage.BringToFront(); }
             MarkHistoryButton();
             filters.Invalidate();
@@ -720,19 +785,20 @@ namespace PCManager
             var c = (Control)sender;
             var g = e.Graphics;
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            float m = detailName.Left / 3f;
-            var r = new RectangleF(m, m * 0.6f, c.ClientSize.Width - 2 * m, c.ClientSize.Height - m * 1.4f);
+            float m = detailName.Left / 2.4f;
+            var r = new RectangleF(0.5f, 0.5f, c.ClientSize.Width - 1.5f, c.ClientSize.Height - 1.5f);
             if (r.Width < 20 || r.Height < 20) return;
             var p1 = Picked();
             var hue = p1.Count == 1 ? CategoryColor(p1[0].Category) : Ui.HBlue;
-            using (var p = Ui.Round(r, m * 0.8f))
+            using (var p = Ui.Round(r, m * 0.9f))
             {
-                using (var br = new SolidBrush(Theme.Card)) g.FillPath(br, p);
+                // A shade lighter than the rows it floats over, with a brighter edge.
+                using (var br = new SolidBrush(Ui.Mix(hue, Theme.Panel, 0.10))) g.FillPath(br, p);
                 var old = g.Clip;
                 g.SetClip(p);
-                using (var br = new SolidBrush(hue)) g.FillRectangle(br, r.X, r.Y, m * 0.4f, r.Height);
+                using (var br = new SolidBrush(hue)) g.FillRectangle(br, r.X, r.Y, m * 0.5f, r.Height);
                 g.Clip = old;
-                using (var pen = new Pen(Ui.Mix(hue, Theme.Card, 0.45))) g.DrawPath(pen, p);
+                using (var pen = new Pen(Ui.Mix(hue, Theme.Card, 0.7), 1.5f)) g.DrawPath(pen, p);
             }
         }
 

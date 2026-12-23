@@ -389,6 +389,7 @@ namespace PCManager
         public static void Snap(MonitorApp app, string dir)
         {
             DownloadsWindow.Snap(app, Path.Combine(dir, "downloads-window.png"));
+            DownloadsWindow.Snap(app, Path.Combine(dir, "downloads-history.png"), true);
             LibraryWindow.Snap(app, Path.Combine(dir, "library-window.png"));
         }
     }

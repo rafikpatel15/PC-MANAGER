@@ -70,6 +70,7 @@ namespace PCManager.Downloads
                 Items.Add(item);
             }
             CheckFiles();
+            DownloadHistory.SeedIfNew(Items);
             Pump();
         }
 
@@ -354,6 +355,7 @@ namespace PCManager.Downloads
                 item.Status = Status.Completed;
                 completedSince = true;
                 item.FinishedUtc = DateTime.UtcNow;
+                DownloadHistory.Add(item); // kept even after the list is cleared
                 Completed?.Invoke(item);
             }
             else if (job.IsCanceled || ex is OperationCanceledException)

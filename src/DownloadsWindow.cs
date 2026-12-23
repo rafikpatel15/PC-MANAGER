@@ -27,11 +27,12 @@ namespace PCManager
         }
 
         // --snapshot: drawn to a PNG without showing it on screen.
-        public static void Snap(MonitorApp app, string path)
+        public static void Snap(MonitorApp app, string path, bool history = false)
         {
             using (var f = new DownloadsWindow(app) { StartPosition = FormStartPosition.Manual, Location = new Point(-20000, -20000), ShowInTaskbar = false })
             {
                 f.Show();
+                if (history) f.ShowHistory(true);
                 if (f.list.Items.Count > 0) f.list.Items[0].Selected = true;
                 f.Sync();
                 Application.DoEvents();
@@ -118,7 +119,7 @@ namespace PCManager
             foreach (var f in all) filters.Items.Add(f);
             filters.SelectedIndex = 0;
             filters.DrawItem += DrawFilter;
-            filters.SelectedIndexChanged += delegate { if (((Filter)filters.SelectedItem).Heading) filters.SelectedIndex = 0; dirty = true; Sync(); };
+            filters.SelectedIndexChanged += delegate { if (((Filter)filters.SelectedItem).Heading) filters.SelectedIndex = 0; dirty = true; ShowHistory(false); Sync(); };
 
             // ---- the table ----
             foreach (var c in Columns) list.Columns.Add(c);
@@ -157,8 +158,20 @@ namespace PCManager
             var side = new Panel { Dock = DockStyle.Left, Width = 180, BackColor = Theme.Panel, Padding = new Padding(10, 12, 0, 10) };
             filters.Dock = DockStyle.Fill;
             side.Controls.Add(filters);
+            // History: a small tab at the bottom of the left column; the log of finished downloads.
+            historyBtn = new Button { Dock = DockStyle.Bottom, Height = 30, FlatStyle = FlatStyle.Flat, TextAlign = ContentAlignment.MiddleLeft, BackColor = Theme.Panel, ForeColor = Theme.Text, Font = new Font("Segoe UI Semibold", 9F), Padding = new Padding(10, 0, 0, 0), UseMnemonic = false };
+            historyBtn.FlatAppearance.BorderSize = 1;
+            historyBtn.FlatAppearance.BorderColor = Ui.Mix(Ui.HViolet, Theme.Panel, 0.45);
+            historyBtn.FlatAppearance.MouseOverBackColor = Ui.Mix(Ui.HViolet, Theme.Panel, 0.22);
+            historyBtn.Click += delegate { ShowHistory(!historyOn); };
+            side.Controls.Add(historyBtn);
+            side.Controls.Add(new Panel { Dock = DockStyle.Bottom, Height = 8, BackColor = Theme.Panel });
 
-            Controls.Add(Ui.Box(list, Ui.HBlue));
+            mainBox = Ui.Box(list, Ui.HBlue);
+            historyPage = BuildHistory();
+            historyPage.Visible = false;
+            Controls.Add(historyPage);
+            Controls.Add(mainBox);
             Controls.Add(side);
             Controls.Add(details);
             Controls.Add(foot);
@@ -191,7 +204,7 @@ namespace PCManager
             };
             clear.Click += delegate { int n = M.ClearFinished(); Note(n == 0 ? "Nothing finished to clear." : n + " cleared from the list (the files stay on disk)."); };
             settings.Click += delegate { app.OpenSettings(SettingsForm.DownloadsTab); };
-            search.TextChanged += delegate { dirty = true; Sync(); };
+            search.TextChanged += delegate { dirty = true; Sync(); if (historyOn) FillHistory(); };
             KeyDown += (s, e) =>
             {
                 if (e.KeyCode == Keys.Delete && list.Focused) { deleteBtn.PerformClick(); e.Handled = true; }
@@ -200,6 +213,9 @@ namespace PCManager
             };
 
             M.Items.CollectionChanged += delegate { dirty = true; };
+            Action onHistory = () => { if (IsDisposed) return; if (InvokeRequired) BeginInvoke((Action)HistoryChanged); else HistoryChanged(); };
+            DownloadHistory.Changed += onHistory;
+            FormClosed += delegate { DownloadHistory.Changed -= onHistory; };
             M.Ticked += OnTick;
             BrowserLink.Refreshed += OnRefreshed;
             VisibleChanged += delegate { if (Visible) { dirty = true; Sync(); } };
@@ -211,9 +227,125 @@ namespace PCManager
             filters.ItemHeight = (int)(30 * app.Scale);
             Sync();
             FitNameColumn();
+            MarkHistoryButton();
         }
 
         void OnTick() { if (Visible) Sync(); }
+
+        // ---- History: the log of finished downloads (when, website, file name), kept apart from the list ----
+        Button historyBtn;
+        Control mainBox, historyPage;
+        bool historyOn;
+        readonly Label historyHead = new Label { AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Theme.Muted, UseMnemonic = false };
+        readonly ListView historyList = new ListView
+        {
+            View = View.Details, FullRowSelect = true, HideSelection = false, BorderStyle = BorderStyle.None, MultiSelect = true,
+            BackColor = Theme.Card, ForeColor = Theme.Text, Dock = DockStyle.Fill, Font = new Font("Segoe UI", 9.5F),
+            HeaderStyle = ColumnHeaderStyle.Nonclickable, OwnerDraw = true,
+        };
+
+        Control BuildHistory()
+        {
+            var page = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Panel };
+            var top = new Panel { Dock = DockStyle.Top, Height = 40, BackColor = Theme.Panel, Padding = new Padding(4, 2, 0, 8) };
+            var clearAll = Ui.Btn("Clear history", 108);
+            ((UiButton)clearAll).Accent = Ui.HRed;
+            clearAll.Dock = DockStyle.Right;
+            clearAll.Click += delegate
+            {
+                if (DownloadHistory.Count == 0) return;
+                if (MessageBox.Show(this, "Clear the whole download history? Your files stay where they are.", "Clear history",
+                        MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) DownloadHistory.Clear();
+            };
+            top.Controls.Add(historyHead);
+            top.Controls.Add(clearAll);
+
+            foreach (var c in new[] { "File name", "Website", "Downloaded" }) historyList.Columns.Add(c);
+            historyList.Columns[1].Width = (int)(190 * app.Scale);
+            historyList.Columns[2].Width = (int)(200 * app.Scale);
+            historyList.Resize += delegate
+            {
+                int w = Math.Max((int)(160 * app.Scale), historyList.ClientSize.Width - historyList.Columns[1].Width - historyList.Columns[2].Width - 2);
+                if (historyList.Columns[0].Width != w) historyList.Columns[0].Width = w;
+            };
+            typeof(Control).GetProperty("DoubleBuffered", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(historyList, true, null);
+            historyList.SmallImageList = new ImageList { ImageSize = new Size(1, historyList.Font.Height + 10) };
+            historyList.DrawColumnHeader += (s, e) => Ui.DrawHeader(e.Graphics, e.Bounds, e.Header.Text, e.ColumnIndex, historyList.Font, e.ColumnIndex == 2);
+            historyList.DrawItem += (s, e) => { };
+            historyList.DrawSubItem += (s, e) =>
+            {
+                bool sel = e.Item.Selected;
+                Ui.DrawRow(e.Graphics, e.Bounds, e.ItemIndex, sel, e.ColumnIndex == 0);
+                var fore = e.ColumnIndex == 0 ? (sel ? Color.White : Theme.Text) : sel ? Color.FromArgb(214, 222, 236) : Theme.Muted;
+                TextRenderer.DrawText(e.Graphics, e.SubItem.Text, historyList.Font, Rectangle.Inflate(e.Bounds, -8, 0), fore,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            };
+            // Right-click: copy what a line says, or take just those lines out of the history.
+            var menu = new ContextMenuStrip { Renderer = new DarkMenuRenderer(), ShowImageMargin = false };
+            menu.Items.Add(new ToolStripMenuItem("Copy", null, delegate
+            {
+                var lines = historyList.SelectedItems.Cast<ListViewItem>().Select(i => i.Text + "\t" + i.SubItems[1].Text + "\t" + i.SubItems[2].Text);
+                try { Clipboard.SetText(string.Join(Environment.NewLine, lines)); } catch (Exception logEx) { Log.Error(logEx); }
+            }));
+            menu.Items.Add(new ToolStripMenuItem("Remove from history", null, delegate
+            {
+                DownloadHistory.Remove(historyList.SelectedItems.Cast<ListViewItem>().Select(i => (HistoryEntry)i.Tag).ToList());
+            }));
+            menu.Opening += (s, e) => { if (historyList.SelectedItems.Count == 0) e.Cancel = true; };
+            historyList.ContextMenuStrip = menu;
+
+            page.Controls.Add(Ui.Box(historyList, Ui.HViolet));
+            page.Controls.Add(top);
+            return page;
+        }
+
+        void ShowHistory(bool on)
+        {
+            if (historyPage == null || historyOn == on) return;
+            historyOn = on;
+            historyPage.Visible = on;
+            mainBox.Visible = !on;
+            details.Visible = !on;
+            if (on) { FillHistory(); historyPage.BringToFront(); }
+            MarkHistoryButton();
+            filters.Invalidate();
+        }
+
+        void HistoryChanged()
+        {
+            MarkHistoryButton();
+            if (historyOn) FillHistory();
+        }
+
+        void MarkHistoryButton()
+        {
+            if (historyBtn == null) return;
+            historyBtn.Text = "🕘  History  ·  " + DownloadHistory.Count;
+            historyBtn.BackColor = historyOn ? Ui.Mix(Ui.HViolet, Theme.Panel, 0.36) : Theme.Panel;
+            historyBtn.ForeColor = historyOn ? Color.White : Theme.Text;
+        }
+
+        void FillHistory()
+        {
+            var entries = DownloadHistory.All();
+            string q = search.Text.Trim();
+            var shown = q.Length == 0 ? entries : entries.Where(e => (e.FileName ?? "").IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                                                       (e.Site ?? "").IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+            historyList.BeginUpdate();
+            historyList.Items.Clear();
+            foreach (var e in shown)
+            {
+                var it = new ListViewItem(e.FileName ?? "") { Tag = e };
+                it.SubItems.Add(e.Site ?? "");
+                it.SubItems.Add(e.Utc.ToLocalTime().ToString("MMM d yyyy, h:mm tt"));
+                historyList.Items.Add(it);
+            }
+            historyList.EndUpdate();
+            SetText(historyHead, entries.Count == 0
+                ? "No downloads in the history yet. Each finished download is noted here, and stays after Clear finished."
+                : (q.Length > 0 ? shown.Count + " of " : "") + entries.Count + " download" + (entries.Count == 1 ? "" : "s") +
+                  " · the newest " + DownloadHistory.Max + " are kept · only the name, website and time, not the files");
+        }
 
         void FitNameColumn()
         {
@@ -454,7 +586,7 @@ namespace PCManager
         {
             if (e.Index < 0) return;
             var f = (Filter)filters.Items[e.Index];
-            bool on = (e.State & DrawItemState.Selected) != 0 && !f.Heading;
+            bool on = (e.State & DrawItemState.Selected) != 0 && !f.Heading && !historyOn;
             var g = e.Graphics;
             using (var b = new SolidBrush(Theme.Panel)) g.FillRectangle(b, e.Bounds);
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;

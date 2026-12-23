@@ -70,7 +70,7 @@ namespace PCManager.Downloads
                 Items.Add(item);
             }
             CheckFiles();
-            DownloadHistory.SeedIfNew(Items);
+            DownloadHistory.SeedIfNew(Items); DownloadHistory.FillLinks(Items);
             Pump();
         }
 

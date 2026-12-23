@@ -236,7 +236,8 @@ const reqHeaders = new Map(); // requestId -> { Referer, Origin, User-Agent }
 const VIDEO_EXT = /\.(mp4|m4v|webm|mkv|mov|flv|ogv|3gp|avi)$/;
 const AUDIO_EXT = /\.(mp3|m4a|aac|ogg|oga|opus|flac|wav|weba)$/;
 // Pieces of a stream rather than whole files: HLS/DASH segments, ranged chunks, previews.
-const SEGMENT = /\.(ts|m4s|m4f|cmfv|cmfa|vtt|srt|key)$|\/(seg|segment|frag|fragment|chunk)[-_]?\d|init\.mp4$|\/range\/\d/;
+// Also CDN speed checks (ping.m4v and the like), which aren't anyone's video.
+const SEGMENT = /\.(ts|m4s|m4f|cmfv|cmfa|vtt|srt|key)$|\/(seg|segment|frag|fragment|chunk)[-_]?\d|init\.mp4$|\/range\/\d|\/(ping|speedtest|probe)\.(m4v|mp4|bin)$/;
 const SEGMENT_QUERY = /[?&](range|bytestart|byteend|bytes)=/i;
 
 function header(headers, name) {
@@ -294,7 +295,7 @@ chrome.webRequest.onHeadersReceived.addListener((d) => {
   items.delete(d.url); // re-insert so the newest stays last
   items.set(d.url, {
     url: d.url, kind: found.kind, size: found.size || old?.size || 0, frameId: d.frameId,
-    headers: reqHeaders.get(d.requestId) || old?.headers || {}, time: old?.time || Date.now(),
+    headers: reqHeaders.get(d.requestId) || old?.headers || {}, time: old?.time || Date.now(), seen: Date.now(),
   });
   while (items.size > MAX_ITEMS) items.delete(items.keys().next().value);
   persistSoon();
@@ -309,11 +310,42 @@ const forget = (d) => reqHeaders.delete(d.requestId);
 chrome.webRequest.onCompleted.addListener(forget, FILTER);
 chrome.webRequest.onErrorOccurred.addListener(forget, FILTER);
 
-// A new page in the tab starts a fresh list.
+// Media seen before a page (or one player frame) moved on belongs to what was there before, and
+// must never be offered for what is there now. Runs after the restore below, so a list saved by an
+// earlier run of this worker can't bring an old page's media back.
+const lastSeen = (i) => i.seen || i.time || 0;
+function dropBefore(tabId, before, frameId) {
+  restored.then(() => {
+    const items = tabMedia.get(tabId);
+    if (!items) return;
+    let changed = false;
+    for (const [url, i] of items) {
+      if ((frameId === undefined || i.frameId === frameId) && lastSeen(i) < before) { items.delete(url); changed = true; }
+    }
+    if (!items.size) tabMedia.delete(tabId);
+    if (changed) persistSoon();
+  });
+}
+
+// A new page in the tab starts a fresh list; a player frame loading another address (sites that open
+// each film in the same embedded player) starts that frame's list afresh.
 chrome.webRequest.onBeforeRequest.addListener((d) => {
-  if (d.tabId >= 0 && tabMedia.delete(d.tabId)) persistSoon();
-}, { urls: ['<all_urls>'], types: ['main_frame'] });
-chrome.tabs.onRemoved.addListener((tabId) => { if (tabMedia.delete(tabId)) persistSoon(); });
+  if (d.tabId < 0) return;
+  if (d.type === 'main_frame') dropBefore(d.tabId, Date.now());
+  else dropBefore(d.tabId, Date.now(), d.frameId);
+}, { urls: ['<all_urls>'], types: ['main_frame', 'sub_frame'] });
+
+// Sites that change page without loading one (the address changes in place): what was seen more
+// than a moment before the change was the previous page's.
+const tabUrls = new Map(); // tabId -> address without #
+chrome.tabs.onUpdated.addListener((tabId, change) => {
+  if (!change.url) return;
+  const url = change.url.split('#')[0];
+  const prev = tabUrls.get(tabId);
+  tabUrls.set(tabId, url);
+  if (prev && prev !== url) dropBefore(tabId, Date.now() - 1000);
+});
+chrome.tabs.onRemoved.addListener((tabId) => { tabUrls.delete(tabId); if (tabMedia.delete(tabId)) persistSoon(); });
 
 // The worker can be restarted, so keep the sniffed lists in session storage too.
 let persistTimer = 0;
@@ -345,7 +377,11 @@ async function buildTargets(req, sender) {
   // the frame's own current address wins, and the top frame is simply the tab.
   const frameUrl = sender.frameId === 0 ? pageUrl : isHttp(req.frameUrl) ? req.frameUrl : sender.url || pageUrl;
   const ua = navigator.userAgent;
-  const items = [...(tabMedia.get(sender.tab?.id)?.values() || [])];
+  const all = [...(tabMedia.get(sender.tab?.id)?.values() || [])];
+  // When the clicked frame fetched media of its own, other frames' media (ads, other players, a
+  // closed player) is left out: the app would fall back to it and save the wrong video.
+  const own = all.filter((i) => i.frameId === sender.frameId);
+  const items = own.length ? own : all;
   const targets = [];
   const add = (url, mode, headers) => {
     if (!isHttp(url) || targets.some((t) => t.url === url && t.mode === mode)) return;
@@ -363,7 +399,10 @@ async function buildTargets(req, sender) {
   const audioOnly = /^(mp3|audio)/.test(req.preset || '');
   const rank = (i) => (i.frameId === sender.frameId ? 0 : 10)
     + ({ hls: 0, dash: 1 }[i.kind] ?? (audioOnly ? (i.kind === 'audio' ? 2 : 3) : (i.kind === 'video' ? 2 : 3)));
-  const sorted = items.slice().sort((a, b) => rank(a) - rank(b) || (b.size - a.size) || (a.time - b.time));
+  // Same kind: streams newest first (the one playing now); files biggest first (the whole file, not a preview).
+  const newer = (a, b) => lastSeen(b) - lastSeen(a);
+  const sorted = items.slice().sort((a, b) => rank(a) - rank(b)
+    || (a.kind === 'hls' || a.kind === 'dash' ? newer(a, b) : (b.size - a.size) || newer(a, b)));
   let manifests = 0;
   let files = 0;
   for (const i of sorted) {
@@ -413,6 +452,14 @@ async function describe(req, sender) {
   return targets.length ? 'Will look up this page' : 'Nothing found yet - play it first';
 }
 
+// The name a download gets: the player frame's own title when it says something (sites that play
+// every film in one embedded player over the same page), else the tab's title.
+function titleFor(req, sender) {
+  const t = String(req.frameTitle || '').trim();
+  const useful = sender.frameId !== 0 && t.length > 3 && !/^(player|video|embed|watch|loading|untitled)\b/i.test(t) && !/^https?:/i.test(t);
+  return useful ? t : sender.tab.title;
+}
+
 // The formats the site offers. The app keeps what it found for 10 minutes, so picking one
 // starts at once; menus reopened on the same media reuse the result.
 const probeCache = new Map(); // `${tabId}|${frameId}|${address}|${src}` -> { promise, at }
@@ -425,7 +472,7 @@ async function probe(req, sender) {
     const targets = await buildTargets(req, sender);
     const cookies = await collectCookies([sender.tab.url, req.frameUrl, ...targets.map((t) => t.url)]);
     const [p, hint] = await Promise.all([
-      request({ type: 'media-probe', targets, title: sender.tab.title, cookies }),
+      request({ type: 'media-probe', targets, title: titleFor(req, sender), cookies }),
       describe(req, sender).catch(() => ''),
     ]);
     const n = p.formats.length;
@@ -445,7 +492,7 @@ async function startDownload(req, sender) {
   const cookies = await collectCookies([sender.tab.url, req.frameUrl, ...targets.map((t) => t.url)]);
   const audio = /^(mp3|audio)/.test(req.preset || '') || /^Audio/.test(req.label || '');
   const r = await request({
-    type: 'media-download', targets, title: sender.tab.title, cookies, pageUrl: sender.tab.url,
+    type: 'media-download', targets, title: titleFor(req, sender), cookies, pageUrl: sender.tab.url,
     probeId: req.probeId, formatId: req.formatId, preset: req.preset, label: req.label,
     kind: audio ? 'audio' : 'video', poster: req.poster || '',
   });

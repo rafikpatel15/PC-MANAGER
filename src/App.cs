@@ -1955,6 +1955,11 @@ namespace PCManager
             var bad = mk("old-link.rar", "Compressed", 50000000L, 0, PCManager.Downloads.Status.Failed, 0);
             bad.Error = "HTTP error (403)";
             Downloads.Items.Add(bad);
+            // Made-up history, in the snapshot's own profile folder.
+            PCManager.Downloads.DownloadHistory.Clear();
+            string[,] past = { { "Report-2026.pdf", "https://example.com/reports" }, { "Lecture 11 - Memory.mp4", "https://university.edu/course" }, { "vlc-3.0.21-win64.exe", "https://videolan.org/vlc" }, { "Holiday photos.zip", "https://drive.example.net/share" } };
+            for (int i = past.GetLength(0) - 1; i >= 0; i--)
+                PCManager.Downloads.DownloadHistory.Add(new PCManager.Downloads.DownloadItem { FileName = past[i, 0], Url = "https://cdn.example.com/f", PageUrl = past[i, 1], FinishedUtc = DateTime.UtcNow.AddHours(-5 * i - 1) });
             main.Render();
             Save(main.Snapshot(), "widget-downloading.png");
             Save(dlDrawer.DrawForSnapshot(PopupK), "downloads.png");

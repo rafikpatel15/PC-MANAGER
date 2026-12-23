@@ -41,7 +41,8 @@
     try {
       // The frame's address now: sites like YouTube change video without loading a new page, and
       // the browser keeps reporting the address the page was first loaded with.
-      res = await chrome.runtime.sendMessage({ cmd, args: { ...args, frameUrl: location.href } });
+      // The frame's own title too: a player frame often names the film when the page around it doesn't.
+      res = await chrome.runtime.sendMessage({ cmd, args: { ...args, frameUrl: location.href, frameTitle: TOP ? '' : document.title } });
     } catch {
       throw new Error('Extension was updated - reload this page');
     }

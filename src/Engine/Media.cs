@@ -252,11 +252,22 @@ namespace PCManager.Downloads
             return Num(f, "tbr") > 0 && Num(info, "duration") > 0 ? Math.Round(Num(f, "tbr") * 1000 / 8 * Num(info, "duration")) : 0;
         }
 
+        // Videos with several audio tracks (YouTube's auto-dubbed ones) offer each language at the same
+        // bitrate: the original track always wins. yt-dlp marks it with language_preference 10 (dubs -1)
+        // and "original"/"default" in its note; HLS copies only say "original" or "dubbed" in the note.
+        public static int LangScore(Dictionary<string, object> f)
+        {
+            var note = Str(f, "format_note") ?? "";
+            if (Num(f, "language_preference") >= 10 || Regex.IsMatch(note, @"\b(original|default)\b", RegexOptions.IgnoreCase)) return 2;
+            if (Num(f, "language_preference") < 0 || Regex.IsMatch(note, @"dubbed", RegexOptions.IgnoreCase)) return 0;
+            return 1;
+        }
+
         public static Dictionary<string, object> BestAudioFor(Dictionary<string, object> info, string videoExt)
         {
             var pref = videoExt == "webm" ? "webm" : "m4a";
             return List(info, "formats").Where(f => Usable(f) && !HasVideo(f) && HasAudio(f))
-                .OrderByDescending(f => Str(f, "ext") == pref).ThenByDescending(Rank)
+                .OrderByDescending(LangScore).ThenByDescending(f => Str(f, "ext") == pref).ThenByDescending(Rank)
                 .ThenByDescending(f => Num(f, "abr") > 0 ? Num(f, "abr") : Num(f, "tbr")).FirstOrDefault();
         }
 
@@ -270,7 +281,8 @@ namespace PCManager.Downloads
             var video = new Dictionary<string, Dictionary<string, object>>();
             var audio = new Dictionary<string, Dictionary<string, object>>();
             bool Better(Dictionary<string, object> f, Dictionary<string, object> cur, Func<Dictionary<string, object>, double> rate) =>
-                cur == null || Rank(f) > Rank(cur) || (Rank(f) == Rank(cur) && rate(f) > rate(cur));
+                cur == null || LangScore(f) > LangScore(cur) ||
+                (LangScore(f) == LangScore(cur) && (Rank(f) > Rank(cur) || (Rank(f) == Rank(cur) && rate(f) > rate(cur))));
             foreach (var f in formats)
             {
                 if (HasVideo(f))

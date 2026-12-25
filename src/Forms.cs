@@ -610,7 +610,7 @@ namespace PCManager
 
             y = 604;
             AddSection("WHEN DONE", Theme.Amber, y);
-            AddCheck("A notice when a download finishes or fails", s.ShowToasts, ContentX + 4, y + 28, v => { s.ShowToasts = v; changed(); }, false);
+            AddCheck("Download pop-ups: progress while it downloads, then done or failed", s.ShowToasts, ContentX + 4, y + 28, v => { s.ShowToasts = v; changed(); }, false);
             AddCheck("A chime when a download finishes (a low tone if one fails)", s.PlaySounds, ContentX + 4, y + 52, v => { s.PlaySounds = v; changed(); if (v && !loading) Chime.Done(); }, false);
             AddCheck("Keep yt-dlp (the video downloader) up to date", s.UpdateYtDlp, ContentX + 4, y + 76, v => { s.UpdateYtDlp = v; changed(); }, false);
             AddLabel("Take finished downloads off the list after", ContentX + 4, y + 106, Theme.Muted);

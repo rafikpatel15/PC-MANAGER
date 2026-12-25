@@ -204,8 +204,12 @@ namespace PCManager
         // The browsers whose PC Manager extension has reached us (Chrome, Edge, ...).
         public IList<string> LinkedBrowsers { get { return Bridge != null ? Bridge.Browsers : (IList<string>)new List<string>(); } }
 
+        // The running app, for dialogs that are opened without one (New download's "Already downloaded").
+        public static MonitorApp Current { get; private set; }
+
         public MonitorApp(bool openSettings, string snapshot)
         {
+            Current = this;
             snapshotDir = snapshot;
             GC.KeepAlive(invoker.Handle); // forces handle creation
             using (var g = invoker.CreateGraphics()) Scale = g.DpiX / 96f;
@@ -1511,62 +1515,15 @@ namespace PCManager
 
         void OnDownloadsTick()
         {
-            AnnounceStarts();
+            if (toasts != null) toasts.Tick();
             bool active = DownloadsActive;
             if (active != dlWasActive) { dlWasActive = active; ApplySettings(); }
             else if (active && !hidden) Face.Render();
             if (dlDrawer.IsOpen) dlDrawer.Follow(true); // its rows and their progress
         }
 
-        // A pop-up once per download, a few seconds after it starts (when its size and speed are known):
-        // the name, the type ("MP4 video", "MP3 audio"), the size and about how long it will take.
-        readonly HashSet<string> announced = new HashSet<string>();
-        readonly Dictionary<string, DateTime> startSeen = new Dictionary<string, DateTime>();
-        void AnnounceStarts()
-        {
-            if (tray == null || !Downloads.Settings.ShowToasts) return;
-            foreach (var d in Downloads.Items)
-            {
-                if (d.Status != PCManager.Downloads.Status.Downloading || announced.Contains(d.Id)) continue;
-                DateTime seen;
-                if (!startSeen.TryGetValue(d.Id, out seen)) { startSeen[d.Id] = seen = DateTime.Now; }
-                double waited = (DateTime.Now - seen).TotalSeconds;
-                bool known = d.Size > 0 && d.Speed > 1 && waited >= 2;
-                if (!known && waited < 8) continue; // give it a moment to learn its size and speed
-                announced.Add(d.Id);
-                startSeen.Remove(d.Id);
-                balloonClick = delegate { OpenManager(ManagerTab.Downloads); };
-                tray.BalloonTipTitle = (d.Done > 0 && d.Size > 0 && d.Done >= d.Size / 20 ? "Download resumed: " : "Downloading: ") + d.FileName;
-                tray.BalloonTipText = StartText(d);
-                tray.ShowBalloonTip(6000);
-                break; // one pop-up at a time; the next one shows on a later tick
-            }
-        }
-
-        static string StartText(PCManager.Downloads.DownloadItem d)
-        {
-            string ext = System.IO.Path.GetExtension(d.FileName ?? "").TrimStart('.').ToUpperInvariant();
-            string kind;
-            switch (d.Category ?? "")
-            {
-                case "Video": kind = "video"; break;
-                case "Audio": kind = "audio"; break;
-                case "Documents": kind = "document"; break;
-                case "Pictures": kind = "picture"; break;
-                case "Compressed": kind = "archive"; break;
-                case "Programs": kind = "program"; break;
-                default: kind = "file"; break;
-            }
-            var parts = new List<string> { (ext.Length > 0 ? ext + " " : "") + kind };
-            parts.Add(d.Size > 0 ? PCManager.Downloads.Format.Bytes(d.Size) : "size not known yet");
-            if (d.Size > 0 && d.Speed > 1)
-            {
-                double left = (d.Size - d.Done) / d.Speed;
-                parts.Add((left < 60 ? "less than a minute" : left < 3600 ? "about " + Math.Ceiling(left / 60) + " min" : "about " + (int)(left / 3600) + " h " + (int)Math.Round(left % 3600 / 60) + " min") + " left at " + Fmt.Rate(d.Speed));
-            }
-            else if (d.Speed > 1) parts.Add(Fmt.Rate(d.Speed));
-            return string.Join("  ·  ", parts) + (string.IsNullOrEmpty(d.Site) ? "" : "\nfrom " + d.Site);
-        }
+        // Download pop-ups: a strip per download that fills up as it goes (DownloadToasts.cs).
+        DownloadToasts toasts;
 
         public void OpenManager(ManagerTab tab) { ManagerForm.Show(this, tab); }
 
@@ -1592,6 +1549,7 @@ namespace PCManager
             var engine = PCManager.Downloads.Settings.Load();
             Downloads = new PCManager.Downloads.DownloadManager(engine, PCManager.Downloads.HostRules.Load());
             Downloads.Load();
+            toasts = new DownloadToasts(this);
             Downloads.Completed += OnDownloadDone;
             Downloads.Failed += OnDownloadFailed;
             Downloads.Ticked += OnDownloadsTick;
@@ -1659,26 +1617,14 @@ namespace PCManager
             if (Player.IsMusic(d.FilePath) && !Player.Queue.Exists(q => string.Equals(q, d.FilePath, StringComparison.OrdinalIgnoreCase)))
                 Player.Add(new[] { d.FilePath }, false);
             if (Downloads.Settings.PlaySounds) Chime.Done();
-            if (Downloads.Settings.ShowToasts && tray != null)
-            {
-                balloonClick = delegate { OpenManager(ManagerTab.Downloads); };
-                tray.BalloonTipTitle = "Download finished";
-                tray.BalloonTipText = d.FileName;
-                tray.ShowBalloonTip(4000);
-            }
+            if (toasts != null) toasts.Finished(d);
             if (!hidden) ApplySettings();
         }
 
         void OnDownloadFailed(PCManager.Downloads.DownloadItem d)
         {
             if (Downloads.Settings.PlaySounds) Chime.Failed();
-            if (Downloads.Settings.ShowToasts && tray != null)
-            {
-                balloonClick = delegate { OpenManager(ManagerTab.Downloads); };
-                tray.BalloonTipTitle = "Download failed";
-                tray.BalloonTipText = d.FileName + " - " + PCManager.Downloads.Friendly.Error(d.Error);
-                tray.ShowBalloonTip(5000);
-            }
+            if (toasts != null) toasts.Failed(d);
         }
 
         // A finished download: music plays in the built-in player, anything else opens with its own app.

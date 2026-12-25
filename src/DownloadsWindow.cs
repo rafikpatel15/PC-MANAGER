@@ -26,6 +26,29 @@ namespace PCManager
             instance.BringToFront();
         }
 
+        // Opens the window with this download picked (its details card showing), e.g. from "Already in your downloads".
+        public static void Reveal(MonitorApp app, DownloadItem d)
+        {
+            ShowWindow(app);
+            var w = instance;
+            w.ShowHistory(false);
+            if (w.search.Text.Length > 0) w.search.Text = "";
+            if (w.filters.SelectedIndex != 0) w.filters.SelectedIndex = 0;
+            w.dirty = true;
+            w.Sync();
+            foreach (ListViewItem it in w.list.Items)
+            {
+                if (it.Tag != d) continue;
+                w.list.SelectedItems.Clear();
+                it.Selected = true;
+                it.Focused = true;
+                it.EnsureVisible();
+                w.list.Focus();
+                w.ShowPopup();
+                break;
+            }
+        }
+
         // --snapshot: drawn to a PNG without showing it on screen.
         public static void Snap(MonitorApp app, string path, bool history = false)
         {
@@ -858,7 +881,7 @@ namespace PCManager
             TextRenderer.DrawText(e.Graphics, e.SubItem.Text, list.Font, r, fore, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
 
-        static Color CategoryColor(string c)
+        internal static Color CategoryColor(string c)
         {
             switch (c)
             {

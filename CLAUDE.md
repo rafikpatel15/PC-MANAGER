@@ -25,6 +25,7 @@ PC Manager: one Windows app combining PC Monitor (widget + built-in player), Med
 - Security rules: cookies are never stored in plain text (`DownloadItem.CookiesSealed`, DPAPI); redirects go through `Http.Send` (drops Cookie on a host change, refuses https to http); tool downloads (yt-dlp, ffmpeg) are checked against the release checksums; importing a backup asks before bringing in "Run a program" rules; the relay only talks to the PCManager.exe beside it.
 
 ## Rules
+- README.md is the public feature list (what GitHub visitors see). Every release: add its changes as `### X.Y.Z · date` at the top of Version history, bump `**Current version: X.Y.Z**`, and add, change or remove the features it touches in the sections above. publish-release.ps1 refuses to publish if the README lacks the version.
 - Ask the user before starting any subagent.
 - Ask rather than assume; show a preview after steps (the user waived waiting for approval for steps 2-5).
 - No hover tooltips on the widget. No compact one-line mode, except the taskbar strip (TaskbarStrip.cs, the Taskbar only view), which the user asked for on 2026-12-22.

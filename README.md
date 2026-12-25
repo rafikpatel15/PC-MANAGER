@@ -2,7 +2,7 @@
 
 One Windows app for everyday PC care: a live desktop monitor, a download manager that works with your browser, a music player, casting of all PC sound to Google speakers, and a set of PC tools: junk cleaner, uninstaller, network monitor and more.
 
-**Current version: 2.2.21** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
+**Current version: 2.2.22** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
 
 - Built on .NET Framework 4.8, which is already part of Windows 10 and 11, so there is nothing else to install.
 - It stays light: no background services, and parts like the Network monitor do nothing until you start them.
@@ -88,6 +88,12 @@ The tray menu is kept short: Downloads, PC tools, Settings, Exit.
   - Click the website to open the page the file came from.
   - Right-click for Open the page, Copy, Copy link or Remove from history.
   - The newest 500 are kept, and **Clear history** empties it.
+- **Already downloaded:** clicking a link to a file you already have doesn't download it again. A window says where the file is:
+  - **Open** or **Show in folder** when it's finished;
+  - **Show in Downloads** when it's still downloading;
+  - **Download again** saves a new copy beside it.
+
+  This works for browser downloads, the video Download button, Add URL and copied links. It also catches files whose download was cleared from the list.
 - **Refresh link:** when a download's address has expired, open its page again or paste a new address. The download carries on from where it stopped.
 - Only redraws what changed, so the window doesn't flicker.
 
@@ -101,11 +107,17 @@ The tray menu is kept short: Downloads, PC tools, Settings, Exit.
   - ffmpeg joins video and audio without re-encoding;
   - only MP3 conversion re-encodes.
 - yt-dlp and ffmpeg are downloaded when first needed and checked against their release checksums. yt-dlp is kept up to date.
-- A pop-up when a download starts, showing its type, size and about how long it will take.
+- **Progress pop-ups:** a slim strip in the bottom-right corner for each download.
+  - It fills up with the file type's colour and shows the percent and speed until the download finishes.
+  - Several downloads stack on top of each other.
+  - Finished ones turn green (click to open the file) and go away after 10 seconds. Failed ones turn red.
+  - Close one with ×, or click it to see the download in the Downloads window.
+  - Right-click a strip for **Hide all for now**, **Turn off download pop-ups** or **Show in Downloads**. Settings > Downloads turns them back on.
 - A soft chime when a download finishes and a low tone if it fails. Turn this off in Settings > Downloads.
 - **When all downloads finish:** sleep, hibernate or shut down after a countdown you can cancel. This applies once.
 - **Copied links:** copy a link to a file (for example …/setup.zip) and PC Manager offers to download it.
 - Finished audio downloads join the music library.
+- Videos with several audio tracks (such as YouTube's automatic dubs) always get the original language.
 
 ### Browser extension
 - Chrome and Edge downloads, and pages' own Download buttons, come to PC Manager instead of the browser.
@@ -247,6 +259,15 @@ To uninstall, use Windows' **Installed apps**. Your settings stay in `%APPDATA%\
 ## Version history
 
 Newest first. Every release adds its changes here, and features that are removed come out of the list above.
+
+### 2.2.22 · 2026-12-25
+- **Download progress pop-ups:** a slim strip per download in the bottom-right corner fills up with the percent and speed until it finishes.
+  - Downloads stack on top of each other.
+  - Finished ones turn green and go after 10 seconds.
+  - Right-click for Hide all for now or Turn off download pop-ups.
+  - They replace the old Windows notices.
+- **Already downloaded:** clicking a link to a file you already have shows where it is, with Open, Show in folder or Download again, instead of downloading it twice.
+- **YouTube audio fix:** videos with automatic dubs now download with their original language instead of a dubbed track.
 
 ### 2.2.21 · 2026-12-23
 - Downloads window: the fixed details pane is gone, so the window is shorter. Click a download and its details show in a card over the list. The card goes away when you click elsewhere, switch windows or press Esc.

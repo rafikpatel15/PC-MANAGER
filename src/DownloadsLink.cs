@@ -425,18 +425,23 @@ namespace PCManager
                     Label = Bridge.Str(m, "label"), Title = title, Thumbnail = probe != null ? probe.Thumbnail : Bridge.Str(m, "poster"), Video = !audio,
                 },
             };
-            // The same video with the same choice is already in the list (and not failed): point at it instead of fetching it twice.
-            var twin = manager.Items.FirstOrDefault(i => i.IsMedia && i.Url == item.Url && i.Media.Preset == item.Media.Preset &&
-                i.Media.FormatId == item.Media.FormatId && i.Status != Status.Failed && i.Status != Status.Completed);
+            Action add = () =>
+            {
+                item.Folder = manager.Settings.FolderFor(item.Category);
+                // The page's cookies, for a restart after the probe has expired.
+                Media.WriteCookies(Media.Get(m, "cookies"), Path.Combine(item.Folder, ".pcm-" + item.Id, "cookies.txt"));
+                manager.Add(item, true);
+            };
+            // The same video with the same choice is already here (in the list, or its file in the folder):
+            // say so, and fetch it again only if asked.
+            var twin = manager.FindMediaTwin(item);
             if (twin != null)
             {
-                Bridge.Reply(c, id, new Dictionary<string, object> { { "itemId", twin.Id }, { "title", title } });
+                Bridge.Reply(c, id, new Dictionary<string, object> { { "itemId", manager.Items.Contains(twin) ? twin.Id : "" }, { "title", title } });
+                AlreadyDownloadedForm.Ask(app, twin, add);
                 return;
             }
-            item.Folder = manager.Settings.FolderFor(item.Category);
-            // The page's cookies, for a restart after the probe has expired.
-            Media.WriteCookies(Media.Get(m, "cookies"), Path.Combine(item.Folder, ".pcm-" + item.Id, "cookies.txt"));
-            manager.Add(item, true);
+            add();
             Bridge.Reply(c, id, new Dictionary<string, object> { { "itemId", item.Id }, { "title", title } });
         }
 
@@ -602,9 +607,18 @@ namespace PCManager
                     return;
                 }
             }
-            // A link or file already here is never started silently: the window asks first.
-            bool duplicate = manager.FindDuplicate(item.Url, item.FileName, manager.Settings.FolderFor(Categories.Of(item.FileName)), item.Size) != null;
-            if (manager.Settings.AutoStarts(item.FileName) && !duplicate)
+            // A link or file already here (in the list, or in its folder after the list was cleared) is never
+            // fetched silently: "Already downloaded" says where it is, and Download again starts a new copy.
+            var home = manager.Settings.FolderFor(Categories.Of(item.FileName));
+            var existing = manager.FindDuplicate(item.Url, item.FileName, home, item.Size) ?? manager.FindOnDisk(item.Url, item.FileName, home, item.Size);
+            if (existing != null)
+            {
+                AlreadyDownloadedForm.Ask(app, existing,
+                    () => { item.Size = -1; manager.Add(item, true); Answer(c, id, NewDownloadResult.Started); },
+                    () => Answer(c, id, NewDownloadResult.Cancelled));
+                return;
+            }
+            if (manager.Settings.AutoStarts(item.FileName))
             {
                 // "Don't ask again" for this type: start straight away (with the server's name if the browser didn't know it yet).
                 if (browserName == null)

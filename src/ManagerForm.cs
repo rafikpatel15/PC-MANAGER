@@ -390,6 +390,17 @@ namespace PCManager
         {
             DownloadsWindow.Snap(app, Path.Combine(dir, "downloads-window.png"));
             DownloadsWindow.Snap(app, Path.Combine(dir, "downloads-history.png"), true);
+            var done = app.Downloads.Items.FirstOrDefault(i => i.Status == PCManager.Downloads.Status.Completed);
+            if (done != null) AlreadyDownloadedForm.Snap(app, done, Path.Combine(dir, "downloads-already.png"));
+            var going = app.Downloads.Items.FirstOrDefault(i => i.Status == PCManager.Downloads.Status.Downloading);
+            if (going != null) AlreadyDownloadedForm.Snap(app, going, Path.Combine(dir, "downloads-already-unfinished.png"));
+            var strips = app.Downloads.Items.Where(i => i.Status == PCManager.Downloads.Status.Downloading).Take(2).Reverse().ToList();
+            if (done != null) strips.Add(done);
+            var paused = app.Downloads.Items.FirstOrDefault(i => i.Status == PCManager.Downloads.Status.Paused);
+            if (paused != null) strips.Insert(0, paused);
+            var failed = app.Downloads.Items.FirstOrDefault(i => i.Status == PCManager.Downloads.Status.Failed);
+            if (failed != null) strips.Insert(0, failed);
+            DownloadToasts.Snap(app, strips, Path.Combine(dir, "downloads-toasts.png"));
             LibraryWindow.Snap(app, Path.Combine(dir, "library-window.png"));
         }
     }
@@ -647,8 +658,17 @@ namespace PCManager
             item.FileName = Http.Sanitize(name.Text) ?? "download";
             item.Folder = string.IsNullOrWhiteSpace(folder.Text) ? manager.Settings.FolderFor(Categories.Of(item.FileName)) : folder.Text.Trim();
             item.Category = Categories.Of(item.FileName);
+            long known = item.Size; // what the link check found, for matching a file already in the folder
             item.Size = -1;
             try { Directory.CreateDirectory(item.Folder); } catch (Exception) { info.Text = "Can't use that folder."; return; }
+            // Already here (in the list, or the file in that folder): say so; only Download again goes on.
+            var existing = manager.FindDuplicate(item.Url, item.FileName, item.Folder, known) ?? manager.FindOnDisk(item.Url, item.FileName, item.Folder, known);
+            if (existing != null && existing != item && !AlreadyDownloadedForm.AskModal(this, MonitorApp.Current, existing))
+            {
+                Result = NewDownloadResult.Cancelled;
+                Close();
+                return;
+            }
             manager.Add(item, start);
             Result = start ? NewDownloadResult.Started : NewDownloadResult.Later;
             Close();

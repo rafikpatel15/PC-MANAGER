@@ -157,6 +157,38 @@ namespace PCManager.Downloads
             return null;
         }
 
+        // A file of this name already in the folder, though its download may have been cleared from the
+        // list: a stand-in (finished) item for it, or null. When the size is known it must match too.
+        public DownloadItem FindOnDisk(string url, string fileName, string folder, long size)
+        {
+            if (string.IsNullOrEmpty(fileName) || string.IsNullOrEmpty(folder)) return null;
+            try
+            {
+                var fi = new FileInfo(Path.Combine(folder, fileName));
+                if (!fi.Exists || fi.Length == 0 || (size > 0 && fi.Length != size)) return null;
+                return new DownloadItem
+                {
+                    Url = url, FileName = fi.Name, Folder = fi.DirectoryName, Category = Categories.Of(fi.Name),
+                    Size = fi.Length, Done = fi.Length, Status = Status.Completed, FinishedUtc = fi.LastWriteTimeUtc,
+                };
+            }
+            catch (Exception ex) { Log.Error(ex); return null; }
+        }
+
+        // The same video or song with the same choice already here: in the list (not failed, and if
+        // finished, its file still there), else a file of its name in its folder. Null if it is new.
+        public DownloadItem FindMediaTwin(DownloadItem item)
+        {
+            foreach (var i in Items)
+            {
+                if (!i.IsMedia || i.Url != item.Url || i.Media.Preset != item.Media.Preset || i.Media.FormatId != item.Media.FormatId) continue;
+                if (i.Status == Status.Failed) continue;
+                if (i.Status == Status.Completed && (i.Missing || !File.Exists(i.FilePath))) continue;
+                return i;
+            }
+            return FindOnDisk(item.Url, item.FileName, Settings.FolderFor(item.Category), 0);
+        }
+
         // Gives an unfinished download a new link (the old one expired or moved). With restart the
         // pieces already fetched are dropped (the new link is a different file); otherwise it carries
         // on from where it stopped.

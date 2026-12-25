@@ -1,10 +1,414 @@
 # PC Manager
 
-One Windows app: a small always-on widget (CPU, memory, network, weather, calendar, music), a download manager with browser integration, a built-in music player/library, and casting of all PC sound to Google speakers.
+One Windows app for everyday PC care: a live desktop monitor, a download manager that works with your browser, a music player, casting of all PC sound to Google speakers, and a set of PC tools: junk cleaner, uninstaller, network monitor and more.
 
-- **Widget**: always on top; extra rows appear only while casting or downloading.
-- **Main window** (tray icon, double-click): Speakers, Downloads, Library.
-- **Downloads**: install the PC Manager extension (Downloads tab > Browser setup) so browser downloads and page Download buttons come here.
-- **Speakers**: Google Cast speakers/groups on the same network; PC Manager asks once to allow itself through Windows Firewall.
+**Current version: 2.2.21** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
 
-Built with .NET Framework 4.8 (already part of Windows 10/11); nothing else to install. Build: `build.cmd`. MIT License.
+- Built on .NET Framework 4.8, which is already part of Windows 10 and 11, so there is nothing else to install.
+- It stays light: no background services, and parts like the Network monitor do nothing until you start them.
+- It updates itself from this page's Releases, and checks each update's SHA-256 before installing.
+
+---
+
+## Contents
+
+- [Desktop monitor](#desktop-monitor)
+- [Download manager](#download-manager)
+- [Music player and library](#music-player-and-library)
+- [Speakers (cast PC sound)](#speakers-cast-pc-sound)
+- [Calendar, weather and timers](#calendar-weather-and-timers)
+- [PC tools](#pc-tools)
+- [Network tools](#network-tools)
+- [Alerts and auto actions](#alerts-and-auto-actions)
+- [Settings](#settings)
+- [Privacy and security](#privacy-and-security)
+- [Install](#install)
+- [Build from source](#build-from-source)
+- [Version history](#version-history)
+
+---
+
+## Desktop monitor
+
+The monitor has three views. Choose one in **Settings > General > Layout**, or right-click the widget.
+
+### Mini
+- A row of frosted-glass cards that stays on the desktop.
+- Pick the cards in **Settings > Widgets**: CPU, Date, Weather, Network, Tools, Memory, Disk space, Battery, Up time, Ping and Timer.
+- With only one card on, Mini becomes just that card, as small as it gets. Drag it to move it.
+- Extra rows appear only when needed: music while it plays, casting, and downloads in progress.
+
+### Full
+A taller panel with more detail:
+- **CPU tile:** load, speed in GHz, and up time.
+- **Date tile:** a red dot shows how many things are on today, and a white dot means something later this week. Click it for the calendar.
+- **Battery section** (laptops only).
+- **Network:** a big blue Download tile, the local IP, and a yellow Upload tile.
+- **Weather and Volume cards.**
+- **Music row:** a slim row under Volume, shown only while music plays: song, artist, a small spectrum, previous/play/next and progress.
+- **Downloads card:** each download with its progress.
+
+### Taskbar only
+- Small coloured cards drawn inside the Windows taskbar, just left of the tray.
+- Pick the cards in **Settings > Widgets > Taskbar monitor**: CPU, Memory, Network, Weather, Disk space, Battery, Ping, Up time and Timer.
+- Three sizes: Small (reading only), Medium (label over the reading) and Large.
+- Left-click shows or hides the widget. Right-click opens its menu.
+- Follows the screen's scaling, and comes back by itself after Explorer restarts.
+
+### Pop-outs
+Click a card for more. Pop-outs never repeat what the card already shows.
+- **System:** memory and drives.
+- **Network:** public IP, ping, data used today, the adapter and its link speed, plus buttons for the Network tools and the Live network monitor.
+- **Weather:** forecast, feels-like, humidity, wind, air quality, sunrise and sunset.
+- **Calendar:** the month and your agenda, with quick timers.
+- **Volume / Speakers:** sound output, casting, and the music library.
+- **Today:** Today / Yesterday / Week tabs with time in use, CPU, memory, data and the busiest apps. Week opens the weekly report.
+- **PC tools:** a button for each tool (see [PC tools](#pc-tools)).
+
+The tray menu is kept short: Downloads, PC tools, Settings, Exit.
+
+---
+
+## Download manager
+
+### Downloads window
+- Laid out like a classic download manager:
+  - a toolbar: Add URL, Resume, Pause, Pause all, Delete, Refresh link, Open folder, Clear finished, Settings and Search;
+  - categories and states on the left: Video, Audio, Documents, Pictures, Compressed, Programs, Other, Unfinished, Finished and Failed;
+  - a sortable table: name, size, progress, speed, time left, website and date added.
+- **Details card:** click a download and its details float over the list:
+  - where it came from, with the page as a clickable link;
+  - where it is saved;
+  - when it was added and finished;
+  - how many connections it uses.
+
+  The card goes away when you click elsewhere, switch windows or press Esc.
+- **History tab** (bottom left): a simple log of every finished download (file name, website and date and time).
+  - It stays even after Clear finished, Delete, or moving the file.
+  - Click the website to open the page the file came from.
+  - Right-click for Open the page, Copy, Copy link or Remove from history.
+  - The newest 500 are kept, and **Clear history** empties it.
+- **Refresh link:** when a download's address has expired, open its page again or paste a new address. The download carries on from where it stopped.
+- Only redraws what changed, so the window doesn't flicker.
+
+### Download engine
+- Several connections per file, and resume after a pause or restart.
+- A queue, with an optional **schedule**: downloads run only between set times.
+- A speed limit.
+- Each file type gets its own folder (the default is a PC Manager folder).
+- **Video and audio** from many sites through yt-dlp:
+  - streams (HLS and DASH) fetched 16 parts at a time;
+  - ffmpeg joins video and audio without re-encoding;
+  - only MP3 conversion re-encodes.
+- yt-dlp and ffmpeg are downloaded when first needed and checked against their release checksums. yt-dlp is kept up to date.
+- A pop-up when a download starts, showing its type, size and about how long it will take.
+- A soft chime when a download finishes and a low tone if it fails. Turn this off in Settings > Downloads.
+- **When all downloads finish:** sleep, hibernate or shut down after a countdown you can cancel. This applies once.
+- **Copied links:** copy a link to a file (for example …/setup.zip) and PC Manager offers to download it.
+- Finished audio downloads join the music library.
+
+### Browser extension
+- Chrome and Edge downloads, and pages' own Download buttons, come to PC Manager instead of the browser.
+- A **Download** button on video players. It offers the video that is playing, even on sites that play every film in the same player.
+- Downloads are named after the film or video the page shows.
+- Settings > Downloads has:
+  - filters for which downloads to take over;
+  - sites PC Manager never takes over;
+  - where the button sits.
+- **Browser setup** walks you through adding the extension and turns green when it connects. It opens after installing, and from Settings > Downloads.
+
+---
+
+## Music player and library
+
+- A built-in player and library: add files or folders, search, a queue, and playlists (saved as `.m3u8`).
+- **Mini player:** a small always-on-top player that shows the album art.
+- Playing, Library and Sound tabs.
+
+## Speakers (cast PC sound)
+
+- Casts **everything the PC plays** to Google Cast speakers and speaker groups on the same network.
+- Remembers the last speaker and can resume casting when PC Manager starts.
+- Reconnects by itself if the link drops.
+- Volume for each speaker.
+- Can mute the PC's own speakers while casting.
+- Asks once to allow itself through Windows Firewall.
+
+---
+
+## Calendar, weather and timers
+
+### Calendar
+- Notes and events, with Quick add.
+- Public holidays.
+- Linked online calendars.
+- On the month view, today is circled, weekends are tinted and holidays are violet.
+
+### Weather
+- From Open-Meteo, which is free and needs no account.
+- Search for your city.
+- A notice when the reading is old.
+
+### Timers
+- Quick 5, 10, 25 and 45 minute timers.
+- **Pomodoro.**
+- **Turn the PC off at** a set time.
+- When a timer ends you get a note and a chime.
+
+---
+
+## PC tools
+
+Open **PC tools** from the Tools card or the tray. Each tool has its own window and colour.
+
+| Tool | What it does |
+|---|---|
+| **Junk cleaner** | Finds temp files, Windows Update downloads, crash dumps, thumbnail and browser caches, and the Recycle Bin. Scan first, then tick what to delete. |
+| **Uninstaller** | Lists installed apps with size and install date, and runs each app's own uninstaller. Afterwards it offers the folders and registry keys left behind. Registry keys are backed up first, and shared or system folders are never touched. |
+| **Built-in apps** | Removes Windows' Store-type apps for your account (Xbox, Clipchamp, News, Solitaire…). Core parts of Windows are never listed. "Get it back" opens the Store page. |
+| **Network monitor** | Does nothing until you press Start. Then it shows a live download/upload graph, the apps that are online, and each app's connections: site, company, IP, what the port is for, count, time and state. It also has Show closed, search and a details line. |
+| **Duplicates** | Finds files with exactly the same content (size, then a quick hash, then a full SHA-256). **Tick extras** keeps the oldest copy. Never removes every copy of a file. Removed files go to the Recycle Bin. |
+| **Privacy** | Switches for what Windows shares and shows: advertising ID, tips and ads, Copilot, Recall, Bing in Start search, activity history and more. Off puts Windows' default back. |
+| **Auto actions** | "When this happens, do that" rules (see [Alerts and auto actions](#alerts-and-auto-actions)). |
+| **Context menu** | Switches right-click menu items off and on for the desktop, files, folders, drives, This PC, the Recycle Bin, Send to and Windows' own items. Adds extras such as *PowerShell here*, *Take ownership* and *Show/hide hidden files*. Can bring back the full Windows 10 style menu on Windows 11. |
+| **Registry cleaner** | Finds leftovers of uninstalled programs that point at missing files. Saves a backup before removing anything, and **Undo** puts it back. |
+| **Disk space** | Shows what fills a drive or folder, biggest first, plus a Biggest files list. Deleted files go to the Recycle Bin. |
+| **App updates** | Updates installed apps through Windows' own winget, one at a time or all together, with a log. |
+
+**Weekly report:** seven days of time in use, CPU, memory, data and the busiest apps, plus what's on disk and what starts with Windows. It opens as one page. Open it from the Today pop-out's Week tab.
+
+---
+
+## Network tools
+
+Open them from the buttons in the Network pop-out.
+- **Ping:** a live ping graph.
+- **Devices:** who is on your network, with as much as can be found out about each device.
+- **Wi-Fi:** the Wi-Fi passwords this PC has saved.
+- **Speed test:** uses Cloudflare's public speed test.
+
+---
+
+## Alerts and auto actions
+
+### Alerts
+You can turn each one on or off and set its level:
+- CPU or memory high for a while;
+- a drive nearly full;
+- internet lost;
+- battery low;
+- battery fully charged;
+- the PC has been on for days.
+
+### Auto actions
+"When this happens, do that" rules.
+- **When:** the PC goes on battery or back on power, an app starts or stops, the internet is lost or comes back, or the sound output changes.
+- **Do:** show a note, pause or resume downloads, mute or unmute the PC, set the volume or brightness, run a program, or sleep.
+
+---
+
+## Settings
+
+- **Tabs:** General, Widgets, Weather & Calendar, Downloads, Alerts, Tools and About.
+- **Export / import settings:** everything in one `.zip`: settings, calendar, queue, playlists, download list and rules.
+- **Start with Windows:** PC Manager waits two minutes after Windows starts, so signing in stays quick. Opening it yourself starts it at once.
+- **Updates:** **Settings > About > Check for updates**, plus a quiet check every 6 hours that you can switch off. No GitHub sign-in is needed.
+
+## Privacy and security
+
+- Download cookies are never stored as plain text; they are encrypted with Windows DPAPI.
+- Redirects never send cookies to another site, and never step down from https to http.
+- Updates, yt-dlp and ffmpeg are checked against published SHA-256 checksums before they are used.
+- The browser relay only talks to the PC Manager installed beside it.
+- Importing a settings backup asks before bringing in "Run a program" rules.
+- Registry changes are backed up before they are made.
+- Weather requests send only your city or its coordinates.
+- Errors are written to a small local log (`%APPDATA%\PCManager\logs`). Nothing is sent anywhere.
+
+---
+
+## Install
+
+1. Download `PCManager-Setup-x.y.z.exe` from [Releases](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) and run it.
+2. On its last page, open **Browser setup** to add the extension to Chrome or Edge. This is optional; it's only needed for browser downloads.
+3. PC Manager starts in the tray. Double-click the tray icon, or use the widget.
+
+To uninstall, use Windows' **Installed apps**. Your settings stay in `%APPDATA%\PCManager`.
+
+## Build from source
+
+- Needs the .NET SDK (for its C# compiler).
+- `build.cmd`, or `.\build.ps1 <outdir>`, builds `PCManager.exe` and `PCManagerHost.exe`.
+- `build-installer.cmd` builds the setup. It needs Inno Setup 6.
+- No NuGet packages; all Windows interop is written by hand.
+
+---
+
+## Version history
+
+Newest first. Every release adds its changes here, and features that are removed come out of the list above.
+
+### 2.2.21 · 2026-12-23
+- Downloads window: the fixed details pane is gone, so the window is shorter. Click a download and its details show in a card over the list. The card goes away when you click elsewhere, switch windows or press Esc.
+
+### 2.2.20 · 2026-12-23
+- Downloads: the website in History is a clickable link to the page each file came from. Right-click also has Open the page and Copy link.
+- The Page: address in the details is clickable.
+
+### 2.2.19 · 2026-12-23
+- Downloads: new **History** tab. It keeps a log of finished downloads (file name, website, date and time) that survives Clear finished, Delete and moved files.
+  - The newest 500 are kept.
+  - Clear history empties it.
+
+### 2.2.18 · 2026-12-23
+- Download button fix:
+  - On sites that play every film in the same player, downloading a second film no longer saves the first again.
+  - Downloads are named after the film the player shows.
+  - CDN speed-check files are no longer offered.
+
+### 2.2.17 · 2026-12-22
+- Taskbar monitor:
+  - The taskbar view shows Mini-style coloured cards.
+  - Settings > Widgets (was Mini) has a new **Taskbar monitor** section to pick the cards and a size (Small, Medium or Large).
+
+### 2.2.16 · 2026-12-22
+- Choose **Mini, Full or Taskbar only**.
+- Mini with a single card on is just that card.
+- New pop-up when a download starts: type, size and about how long it will take.
+
+### 2.2.14 · 2026-12-22
+- New: PC Manager in the taskbar. CPU, memory, download and upload next to the tray. Click to show or hide the widget.
+
+### 2.2.13 · 2026-12-20
+- Network monitor:
+  - It starts only when you press Start.
+  - It shows each app's connections with site, company, IP, port meaning, count, time and state.
+  - New: Show closed, search and a details line.
+
+### 2.2.12 · 2026-12-20
+- Six new PC tools: Junk cleaner, Uninstaller (with leftovers), Built-in apps, Network monitor, Duplicates and Privacy.
+
+### 2.2.11 · 2026-12-19
+- PC Manager starts two minutes after Windows starts, so sign-in stays quick.
+
+### 2.2.10 · 2026-12-18
+- Clicking a download finished or failed notification opens the Downloads window instead of the Weather pop-out.
+
+### 2.2.9 · 2026-12-17
+- Bolder, clearer text on the Full and Mini monitors.
+
+### 2.2.8 · 2026-12-17
+- The Downloads window no longer flickers.
+
+### 2.2.7 · 2026-12-17
+- Every window opened from the widget is restyled to match the pop-outs: coloured buttons, boxed striped lists, Settings sections as cards, and a colourful Downloads sidebar.
+
+### 2.2.6 · 2026-12-17
+- Full monitor: music is a slim row under Volume, shown only while music plays.
+
+### 2.2.5 · 2026-12-17
+- A tidier Full monitor:
+  - The date sits beside CPU, with a red dot when something is on.
+  - Up time is on the CPU tile.
+  - IP and Upload have their own boxes.
+- The Today pop-out gets a Week tab.
+
+### 2.2.4 · 2026-12-17
+- New PC tools: **Disk space** and **App updates**.
+
+### 2.2.3 · 2026-12-17
+- The extension carries the app's version number.
+- The default download folder is PC Manager.
+- Fixes double pop-ups from the extension.
+
+### 2.2.2 · 2026-12-17
+- Fixes a browser extension error that let the browser's own download bubble show beside PC Manager's window.
+
+### 2.2.1 · 2026-12-17
+- Full monitor redesign:
+  - CPU and Up time tiles.
+  - A Battery section.
+  - Blue Download and yellow Upload tiles with the local IP.
+- Pop-outs no longer repeat what the monitor shows.
+
+### 2.2.0 · 2026-12-17
+- Security fixes:
+  - encrypted cookies;
+  - safe redirects;
+  - checksum-verified updates and tools;
+  - a relay pipe check;
+  - a guard when importing a backup.
+- Guided browser extension setup.
+- Updates without a GitHub sign-in.
+
+### 2.1.0 · 2026-12-15
+- New PC tools: **Context menu** and **Registry cleaner** (with backup and Undo).
+
+### 2.0.1 · 2026-12-13
+- Full monitor: the Network card opens the Network pop-out.
+- The Mini monitor shrinks properly.
+- A PC tools button on the Full monitor.
+
+### 2.0.0 · 2026-12-12
+- Network pop-out: Ping, Devices, Wi-Fi and Speed buttons.
+- Calendar pop-out: a timers row.
+- **Removed:** Top apps, Startup apps, Quick toggles and Cleanup.
+
+### 1.6.1 · 2026-12-11
+- The Full monitor keeps its colours but drops the animations.
+
+### 1.6.0 · 2026-12-11
+- Full monitor: colourful two-tone cards, glowing separators and smooth motion.
+
+### 1.5.1 · 2026-12-11
+- PC tools widget.
+- Widgets settings tab.
+- Better speaker scan.
+- A smaller Mini monitor.
+
+### 1.5.0 · 2026-12-11
+- Download schedule and copied-link downloads.
+- PC tools: network tools, timers, auto actions and the weekly report.
+- Mini player and playlists.
+- More alerts.
+- Settings export and import.
+- Background update check.
+
+### 1.4.5 · 2026-12-09
+- The Network card's speed graph is green.
+
+### 1.4.4 · 2026-12-09
+- Removed the GPU bar from the Full monitor.
+
+### 1.4.3 · 2026-12-09
+- RAM and drives are shown as usage bars, with free space and percent.
+
+### 1.4.2 · 2026-12-09
+- A chime when a download finishes, and a low tone if one fails.
+
+### 1.4.1 · 2026-12-09
+- A slimmer Network card on the Full monitor.
+
+### 1.4.0 · 2026-12-09
+- The Full monitor shows details on its cards. Pop-outs remain only for Weather, Volume, Music and Calendar.
+
+### 1.3.0 · 2026-12-09
+- More accurate network speeds.
+- Disk activity bars.
+- A better weather model, and a notice when the weather is old.
+- A calmer look.
+
+### 1.2.4 · 2026-12-09
+- Fixes casting: PC sound capture failed to start.
+
+### 1.2.3 · 2026-12-09
+- Calendar card: a bigger date tile.
+
+### 0.2.0 · 2026-12-05
+- Downloads window with Refresh link.
+- Full monitor card choices.
+- Settings > Downloads.
+- Updates from GitHub Releases.
+
+### 0.1.0
+- The first PC Manager: widget, player, download manager and Speaker Cast in one app.

@@ -2,7 +2,7 @@
 
 One Windows app for everyday PC care: a live desktop monitor, a download manager that works with your browser, a music player, casting of all PC sound to Google speakers, and a set of PC tools: junk cleaner, uninstaller, network monitor and more.
 
-**Current version: 2.2.22** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
+**Current version: 2.2.23** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
 
 - Built on .NET Framework 4.8, which is already part of Windows 10 and 11, so there is nothing else to install.
 - It stays light: no background services, and parts like the Network monitor do nothing until you start them.
@@ -117,6 +117,7 @@ The tray menu is kept short: Downloads, PC tools, Settings, Exit.
 - **When all downloads finish:** sleep, hibernate or shut down after a countdown you can cancel. This applies once.
 - **Copied links:** copy a link to a file (for example …/setup.zip) and PC Manager offers to download it.
 - Finished audio downloads join the music library.
+- **MP4 first:** when a site offers MP4 (YouTube, Facebook, Vimeo and most others), the Download menu lists only the MP4 for each quality, in H.264 so it plays everywhere. Other formats show only for qualities with no MP4, and the MP4 conversion options remain for sites without one.
 - Videos with several audio tracks (such as YouTube's automatic dubs) always get the original language.
 
 ### Browser extension
@@ -259,6 +260,10 @@ To uninstall, use Windows' **Installed apps**. Your settings stay in `%APPDATA%\
 ## Version history
 
 Newest first. Every release adds its changes here, and features that are removed come out of the list above.
+
+### 2.2.23 · 2026-12-25
+- **MP4 first:** the Download menu lists the MP4 (H.264) for each quality whenever the site offers one, and shows other formats only where there's no MP4.
+- Fixes YouTube offering only WebM in 2.2.22.
 
 ### 2.2.22 · 2026-12-25
 - **Download progress pop-ups:** a slim strip per download in the bottom-right corner fills up with the percent and speed until it finishes.

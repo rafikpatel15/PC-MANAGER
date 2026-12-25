@@ -271,8 +271,11 @@ namespace PCManager.Downloads
                 .ThenByDescending(f => Num(f, "abr") > 0 ? Num(f, "abr") : Num(f, "tbr")).FirstOrDefault();
         }
 
-        // One entry per resolution + container (best bitrate wins), plus the best audio-only
-        // stream per container.
+        static bool IsH264(Dictionary<string, object> f) => Regex.IsMatch(Str(f, "vcodec") ?? "", @"^(avc|h264)", RegexOptions.IgnoreCase);
+
+        // One entry per resolution, MP4 first: when the site has an MP4 of a resolution, only that one is
+        // listed (H.264 before other codecs, as it plays everywhere; a direct file before an HLS/DASH copy).
+        // Other containers show only for resolutions with no MP4. Plus the best audio-only stream per container.
         public static List<Dictionary<string, object>> Summarize(Dictionary<string, object> info)
         {
             var formats = List(info, "formats");
@@ -280,29 +283,49 @@ namespace PCManager.Downloads
             formats = formats.Where(Usable).ToList();
             var video = new Dictionary<string, Dictionary<string, object>>();
             var audio = new Dictionary<string, Dictionary<string, object>>();
-            bool Better(Dictionary<string, object> f, Dictionary<string, object> cur, Func<Dictionary<string, object>, double> rate) =>
-                cur == null || LangScore(f) > LangScore(cur) ||
-                (LangScore(f) == LangScore(cur) && (Rank(f) > Rank(cur) || (Rank(f) == Rank(cur) && rate(f) > rate(cur))));
+            // Video: direct file, then H.264, then bitrate. (Video streams carry no language: YouTube marks them all -1.)
+            bool BetterVideo(Dictionary<string, object> f, Dictionary<string, object> cur)
+            {
+                if (cur == null) return true;
+                if (IsDirect(f) != IsDirect(cur)) return IsDirect(f);
+                if (IsH264(f) != IsH264(cur)) return IsH264(f);
+                return Num(f, "tbr") + Num(f, "fps") / 1000 > Num(cur, "tbr") + Num(cur, "fps") / 1000;
+            }
+            // Audio: the original language, then direct and not "drc", then bitrate.
+            bool BetterAudio(Dictionary<string, object> f, Dictionary<string, object> cur)
+            {
+                if (cur == null) return true;
+                if (LangScore(f) != LangScore(cur)) return LangScore(f) > LangScore(cur);
+                if (Rank(f) != Rank(cur)) return Rank(f) > Rank(cur);
+                return (Num(f, "abr") > 0 ? Num(f, "abr") : Num(f, "tbr")) > (Num(cur, "abr") > 0 ? Num(cur, "abr") : Num(cur, "tbr"));
+            }
             foreach (var f in formats)
             {
                 if (HasVideo(f))
                 {
                     var key = $"{Num(f, "height")}|{Str(f, "ext")}";
                     video.TryGetValue(key, out var cur);
-                    if (Better(f, cur, x => Num(x, "tbr") + Num(x, "fps") / 1000)) video[key] = f;
+                    if (BetterVideo(f, cur)) video[key] = f;
                 }
                 else if (HasAudio(f))
                 {
                     var key = Str(f, "ext") ?? "";
                     audio.TryGetValue(key, out var cur);
-                    if (Better(f, cur, x => Num(x, "abr") > 0 ? Num(x, "abr") : Num(x, "tbr"))) audio[key] = f;
+                    if (BetterAudio(f, cur)) audio[key] = f;
                 }
             }
-            // An HLS/DASH copy stays only if no direct file of that resolution exists.
-            var directHeights = new HashSet<double>(video.Values.Where(IsDirect).Select(f => Num(f, "height")));
+            // Per resolution: the MP4 alone if there is one; otherwise the other containers, an HLS/DASH
+            // copy only if no direct file of that resolution exists.
+            var picks = new List<Dictionary<string, object>>();
+            foreach (var g in video.Values.GroupBy(f => Num(f, "height")))
+            {
+                var mp4 = g.FirstOrDefault(f => Str(f, "ext") == "mp4");
+                if (mp4 != null) { picks.Add(mp4); continue; }
+                bool direct = g.Any(IsDirect);
+                picks.AddRange(g.Where(f => IsDirect(f) || !direct));
+            }
             var output = new List<Dictionary<string, object>>();
-            foreach (var f in video.Values.Where(f => IsDirect(f) || !directHeights.Contains(Num(f, "height")))
-                         .OrderByDescending(f => Num(f, "height")).ThenByDescending(f => Num(f, "tbr")).Take(10))
+            foreach (var f in picks.OrderByDescending(f => Num(f, "height")).ThenByDescending(f => Num(f, "tbr")).Take(10))
             {
                 bool needsAudio = Str(f, "acodec") == "none";
                 var a = needsAudio ? BestAudioFor(info, Str(f, "ext")) : null;

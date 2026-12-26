@@ -199,7 +199,7 @@ Open **PC tools** from the Tools card or the tray. Each tool has its own window 
 | **Disk space** | Shows what fills a drive or folder, biggest first, plus a Biggest files list. Deleted files go to the Recycle Bin. |
 | **App updates** | Updates installed apps through Windows' own winget, one at a time or all together, with a log. |
 | **DNS switcher** | Shows the DNS each connected adapter uses, and switches to Automatic, Cloudflare (1.1.1.1), Google (8.8.8.8), Quad9, Cloudflare Family or your own. **Test speed** times each one and marks the fastest; **Flush DNS** empties Windows' DNS cache. Windows asks for administrator rights once per switch. Also in the Network pop-out. |
-| **What's using this?** | Which programs have a file or folder open, when Windows says it's in use. Right-click any file or folder > **What's using this?** (on Windows 11 under Show more options), or drop it on the window. **Close it nicely**, **Force close** (asks first) or **Show in folder**. Folders are checked file by file (up to 3,000). **Check as administrator** also finds other accounts' programs and services. |
+| **What's using this?** | Which programs have a file or folder open, when Windows says it's in use. Drop a file or folder on the window, browse for it or paste its path. **Close it nicely**, **Force close** (asks first) or **Show in folder**. Folders are checked file by file (up to 3,000). **Check as administrator** also finds other accounts' programs and services. |
 | **Old devices** | Devices Windows remembers that aren't connected now (like Device Manager's hidden devices): name, type, when last connected, driver. **Tick old ones (6+ months)**, then **Remove**: it's Device Manager's Uninstall device, in one administrator run; drivers stay, so plugging one in again sets it up again. Connected devices are never listed, and Windows' own entries are hidden unless you show them. |
 | **Power timer** | Shut down, restart or sleep later (see [Power timer](#power-timer)). |
 
@@ -281,7 +281,7 @@ Newest first. Every release adds its changes here, and features that are removed
 - **Power timer:** shut down, restart or sleep after 15 min to 2 h, a custom time or at a clock time. A red countdown on the widget, the taskbar monitor and the tray tooltip; a warning pop-up 10 minutes before (Cancel / +15 min / now); survives a restart of PC Manager.
 - **Subtitles only:** a Subtitles section in the browser Download menu saves just an `.srt` (creator's, automatic, or YouTube's translations).
 - **DNS switcher:** Automatic, Cloudflare, Google, Quad9, Cloudflare Family or your own, with a speed test and Flush DNS. In the Network pop-out and PC tools.
-- **What's using this?:** right-click a file or folder to see which programs hold it open, and close them.
+- **What's using this?** (PC tools): see which programs hold a file or folder open, and close them.
 - **Old devices:** list and remove devices Windows remembers but that aren't connected any more.
 
 ### 2.2.23 · 2026-12-25

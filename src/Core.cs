@@ -860,7 +860,7 @@ namespace PCManager
             if (args.Contains("--toggle-hidden", StringComparer.OrdinalIgnoreCase)) { RegTools.ToggleExplorerSetting("hidden"); return; }
             if (args.Contains("--toggle-extensions", StringComparer.OrdinalIgnoreCase)) { RegTools.ToggleExplorerSetting("ext"); return; }
             if (args.Contains("--restart-explorer", StringComparer.OrdinalIgnoreCase)) { RegTools.RestartExplorer(); return; }
-            // Right-click a file or folder > What's using this?: a window of its own (no tray icon, no widget).
+            // What's using this? > Check as administrator relaunches as this: a window of its own (no tray icon, no widget).
             int wu = Array.FindIndex(args, a => a.StartsWith("--whats-using", StringComparison.OrdinalIgnoreCase));
             if (wu >= 0)
             {

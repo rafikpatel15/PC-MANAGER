@@ -1364,25 +1364,6 @@ namespace PCManager
             Settings.Save();
         }
 
-        // Right-click > What's using this? is added once by itself (only for an installed copy, so test
-        // builds don't put their own path in the menu); after that it's the user's to switch in Context menu.
-        void AddWhatsUsingOnce()
-        {
-            try
-            {
-                string flag = Path.Combine(PCManager.Downloads.AppPaths.Data, "whats-using-menu-added");
-                if (File.Exists(flag) || !File.Exists(Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "unins000.exe"))) return;
-                File.WriteAllText(flag, DateTime.Now.ToString("o"));
-                var extra = ContextMenus.Extras.First(x => x.Id == "WhatsUsing");
-                System.Threading.Tasks.Task.Run(() =>
-                {
-                    string err = ContextMenus.SetExtra(extra, true);
-                    if (err != null) Log.Error(new Exception("What's using this? menu: " + err));
-                });
-            }
-            catch (Exception ex) { Log.Error(ex); }
-        }
-
         // ---- buttons --------------------------------------------------------
         public static void Open(string target)
         {
@@ -1602,7 +1583,6 @@ namespace PCManager
             first.Start();
             BrowserRegistration.Register();
             OfferBrowserSetup();
-            AddWhatsUsingOnce();
             PCManager.Downloads.SpeedLimit.BytesPerSecond = Math.Max(0, engine.SpeedLimitKB) * 1024L;
             BrowserLink.Refreshed += d => Inform("Link refreshed", d.FileName + " carries on with its new link.");
         }

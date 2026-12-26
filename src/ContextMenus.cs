@@ -420,12 +420,6 @@ namespace PCManager
             },
             new Extra
             {
-                Id = "WhatsUsing", Name = "What's using this?", ShowsOn = "Files and folders",
-                About = "Shows which programs have it open (when Windows says it's in use), and closes them.", Classes = new[] { "*", "Directory" },
-                Body = k => Verb(k, "What's using this?", "\"" + Exe + "\",0", "\"" + Exe + "\" --whats-using \"%1\""),
-            },
-            new Extra
-            {
                 Id = "ToggleHidden", Name = "Show / hide hidden files", ShowsOn = "Desktop and folder background",
                 About = "Switches hidden files on or off in every open folder.", Classes = new[] { "DesktopBackground", @"Directory\Background" },
                 Body = k => Verb(k, "Show / hide hidden files", "imageres.dll,-5314", "\"" + Exe + "\" --toggle-hidden"),

@@ -20,9 +20,9 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyDescription("PC Manager")]
 [assembly: System.Reflection.AssemblyCompany("INNOVATION HUB")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (c) 2026 Rafik Patel. MIT License.")]
-[assembly: System.Reflection.AssemblyVersion("2.3.2.0")]
-[assembly: System.Reflection.AssemblyFileVersion("2.3.2.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("2.3.2")] // shown by the installer and About
+[assembly: System.Reflection.AssemblyVersion("2.3.3.0")]
+[assembly: System.Reflection.AssemblyFileVersion("2.3.3.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("2.3.3")] // shown by the installer and About
 
 namespace PCManager
 {
@@ -69,6 +69,18 @@ namespace PCManager
         }
 
         public static string Rate(double bytesPerSec) { string n, u; RateParts(bytesPerSec, out n, out u); return n + " " + u; }
+
+        // Network speed the way Task Manager shows it: bits per second, 1000-based, from Kbps up
+        // ("0 Kbps", "8.0 Kbps", "136 Kbps", "56.2 Mbps", "1.2 Gbps"). File downloads keep Rate (MB/s).
+        public static string NetRate(double bytesPerSec) { string n, u; NetRateParts(bytesPerSec, out n, out u); return n + " " + u; }
+        public static void NetRateParts(double bytesPerSec, out string number, out string unit)
+        {
+            double v = Math.Max(0, bytesPerSec) * 8 / 1000;
+            unit = "Kbps";
+            if (v >= 999.5) { v /= 1000; unit = "Mbps"; }
+            if (v >= 999.5) { v /= 1000; unit = "Gbps"; }
+            number = v == 0 ? "0" : v.ToString(v < 100 ? "0.0" : "0");
+        }
 
         // A speed split into its number and unit, e.g. "13.4" and "KB/s".
         // Speeds start at KB/s ("0.4 KB/s", not "417 B/s"), so the unit doesn't jump about when quiet.
@@ -258,7 +270,7 @@ namespace PCManager
         public float Size = 1f;                         // the main widget, set only by dragging its corner (or Ctrl + scroll)
         // Which face shows, and the Full face's own place and size (each face keeps its own: a size
         // that suits the wide card row is not the one that suits the tall column).
-        public FaceLayout Layout = FaceLayout.Mini;
+        public FaceLayout Layout = FaceLayout.Full;               // Mini was removed in 2.3.3: always Full
         public int FullX = int.MinValue, FullY = int.MinValue;
         public float FullSize = 1f;
         public float PopupSize = float.NaN;             // the pop-outs, set by the Size menu or Settings; NaN = as the widget                         // 1 = 420 px wide at 100% display scaling
@@ -551,7 +563,7 @@ namespace PCManager
                         case "ScreenTime": if (bool.TryParse(v, out b)) s.ScreenTime = b; break;
                         case "DailyReport": if (bool.TryParse(v, out b)) s.DailyReport = b; break;
                         // An unknown value (a newer or hand-edited file) keeps Mini.
-                        case "Layout": s.Layout = string.Equals(v.Trim(), "Full", StringComparison.OrdinalIgnoreCase) ? FaceLayout.Full : FaceLayout.Mini; break;
+                    case "Layout": s.Layout = FaceLayout.Full; break; // Mini was removed: old Mini settings open as Full
                         case "FullX": if (int.TryParse(v, out n)) s.FullX = n; break;
                         case "FullY": if (int.TryParse(v, out n)) s.FullY = n; break;
                         case "FullSize":

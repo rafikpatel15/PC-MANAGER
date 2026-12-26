@@ -631,7 +631,7 @@ namespace PCManager
                 case Sec.Network:
                     {
                         var n = d.Net;
-                        string key = lit + "|" + n.Ip + "|" + n.Connected + d.Ready + "|" + Fmt.Rate(NetDown) + "|" + Fmt.Rate(NetUp) + "|" +
+                        string key = lit + "|" + n.Ip + "|" + n.Connected + d.Ready + "|" + Fmt.NetRate(NetDown) + "|" + Fmt.NetRate(NetUp) + "|" +
                                      Math.Round(d.DownHistory.Sum()) + "|" + d.DownHistory.Count; // the graph
                         Cached(g, "network", panel, PanelPad, key + gk, cg =>
                         {
@@ -978,7 +978,7 @@ namespace PCManager
             g.Restore(clip);
             TileLabel(g, k, down, Fmt.Down + "  Download", down.Width - 16 * k);
             string dn, du;
-            Fmt.RateParts(NetDown, out dn, out du);
+            Fmt.NetRateParts(NetDown, out dn, out du);
             float uw = Gfx.Measure(g, du, fonts.Tiny);
             float nw = BigText(g, dn, 30 * k, 16 * k, Color.White, down.X + 8 * k, down.Y + 15 * k, down.Width - 16 * k - uw - 4 * k);
             Gfx.Text(g, du, fonts.Tiny, Color.FromArgb(235, 255, 255, 255), down.X + 8 * k + nw + 4 * k, down.Y + 36 * k);
@@ -997,7 +997,7 @@ namespace PCManager
             Gfx.SolidCard(g, upBox, 8 * k, k, C(226, 112, 20), false);
             Gfx.TextFit(g, Fmt.Up + " UPLOAD", fonts.Tiny, soft, upBox.X + 7 * k, upBox.Y + 3 * k, upBox.Width - 14 * k);
             string un, uu;
-            Fmt.RateParts(NetUp, out un, out uu);
+            Fmt.NetRateParts(NetUp, out un, out uu);
             float uuw = Gfx.Measure(g, uu, fonts.Tiny);
             float unw = BigText(g, un, 12.5f * k, 8 * k, Color.White, upBox.X + 7 * k, upBox.Y + 13.5f * k, upBox.Width - 14 * k - uuw - 3 * k);
             Gfx.Text(g, uu, fonts.Tiny, soft, upBox.X + 7 * k + unw + 3 * k, upBox.Y + 16 * k);
@@ -1734,7 +1734,7 @@ namespace PCManager
             var p = app.Player;
             switch (part)
             {
-                case PFaceBead: Render(); app.SetLayout(FaceLayout.Mini); break;
+                case PFaceBead: Render(); app.SetView(2); break;
                 case PTodayBead: Render(); AnchorAt(V3Glass.Bezel); app.ToggleToday(); break;
                 case PLibrary: Render(); AnchorAt(PanelOf(Box(Sec.Music)).Y); app.OpenPlayerLibrary(); break;
                 case PToolsBead: Render(); AnchorAt(V3Glass.Bezel); app.ToggleTools(); break;

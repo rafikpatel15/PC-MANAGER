@@ -2,7 +2,7 @@
 
 One Windows app for everyday PC care: a live desktop monitor, a download manager that works with your browser, a music player, casting of all PC sound to Google speakers, and a set of PC tools: junk cleaner, uninstaller, network monitor and more.
 
-**Current version: 2.3.2** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
+**Current version: 2.3.3** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
 
 - Built on .NET Framework 4.8, which is already part of Windows 10 and 11, so there is nothing else to install.
 - It stays light: no background services, and parts like the Network monitor do nothing until you start them.
@@ -30,17 +30,10 @@ One Windows app for everyday PC care: a live desktop monitor, a download manager
 
 ## Desktop monitor
 
-The monitor has three views. Choose one in **Settings > General > Layout**, or right-click the widget.
-
-### Mini
-- A row of frosted-glass cards that stays on the desktop.
-- Pick the cards in **Settings > Widgets**: CPU, Date, Weather, Network, Tools, Memory, Disk space, Battery, Up time, Ping and Timer.
-- With only one card on, Mini becomes just that card, as small as it gets. Drag it to move it.
-- Extra rows appear only when needed: music while it plays, casting, and downloads in progress.
-- While a power timer runs, a red pill in the top band counts down ("⏻ Shuts down in 1:24:37"). × cancels it; a click opens Cancel / +15 min / +1 hour / Change.
+The monitor has two views. Choose one in **Settings > General > Layout**, or right-click the widget.
 
 ### Full
-A taller panel with more detail:
+A tall frosted-glass panel on the desktop. Its top-left button sends it to the taskbar:
 - **CPU tile:** load, speed in GHz, and up time.
 - **Date tile:** a red dot shows how many things are on today, and a white dot means something later this week. Click it for the calendar.
 - **Battery section** (laptops only).
@@ -51,7 +44,7 @@ A taller panel with more detail:
 - While a power timer runs, a red countdown pill takes the Power button's place in the top band.
 
 ### Taskbar only
-- Small coloured cards drawn inside the Windows taskbar, just left of the tray.
+- Small coloured cards drawn inside the Windows taskbar, just left of the tray. The Network card is deep blue so its white text is easy to read.
 - Pick the cards in **Settings > Widgets > Taskbar monitor**: CPU, Memory, Network, Weather, Disk space, Battery, Ping, Up time and Timer.
 - Three sizes: Small (reading only), Medium (label over the reading) and Large.
 - Left-click shows or hides the widget. Right-click opens its menu.
@@ -213,7 +206,7 @@ Open them from the buttons in the Network pop-out.
 - **Ping:** a live ping graph.
 - **Devices:** who is on your network, with as much as can be found out about each device.
 - **Wi-Fi:** the Wi-Fi passwords this PC has saved.
-- **Speed test:** Cloudflare's public speed server, 6 connections at once like the big speed tests. The start-up is left out and the result is the 90th percentile of the 1-second speeds, shown in Mbps and MB/s (the widget's unit). Uses up to 300 MB.
+- **Speed test:** Cloudflare's public speed server, 6 connections at once like the big speed tests. The start-up is left out and the result is the 90th percentile of the 1-second speeds, shown in Mbps, the same unit as the widget and Task Manager. Uses up to 300 MB.
 - **DNS:** the DNS switcher (see [PC tools](#pc-tools)).
 
 ---
@@ -276,6 +269,11 @@ To uninstall, use Windows' **Installed apps**. Your settings stay in `%APPDATA%\
 ## Version history
 
 Newest first. Every release adds its changes here, and features that are removed come out of the list above.
+
+### 2.3.3 · 2026-12-26
+- **Network speeds in Mbps, like Task Manager:** the Full monitor, the taskbar strip, the tray, the Network pop-out and the Network monitor now show bits per second (Kbps / Mbps / Gbps). Before, they showed megabytes per second, which looked 8 times lower than Task Manager. File download speeds stay in MB/s.
+- **Mini monitor removed:** the views are now Full and Taskbar only. If you used Mini, PC Manager opens as Full. The Full monitor's top-left button (which used to switch to Mini) now sends it to the taskbar. Settings > Widgets keeps the Full monitor and Taskbar monitor sections.
+- **Taskbar Network card is deep blue** instead of pink, so the speeds are easy to read.
 
 ### 2.3.2 · 2026-12-26
 - **Speed test is accurate now:** 6 connections, the start-up left out, 90th percentile of 1-second speeds (it read 99 Mbps on a ~550 Mbps line before). Live readings, MB/s beside Mbps, and a plain message when Cloudflare limits tests.

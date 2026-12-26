@@ -2,7 +2,7 @@
 
 One Windows app for everyday PC care: a live desktop monitor, a download manager that works with your browser, a music player, casting of all PC sound to Google speakers, and a set of PC tools: junk cleaner, uninstaller, network monitor and more.
 
-**Current version: 2.3.1** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
+**Current version: 2.3.2** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
 
 - Built on .NET Framework 4.8, which is already part of Windows 10 and 11, so there is nothing else to install.
 - It stays light: no background services, and parts like the Network monitor do nothing until you start them.
@@ -213,7 +213,7 @@ Open them from the buttons in the Network pop-out.
 - **Ping:** a live ping graph.
 - **Devices:** who is on your network, with as much as can be found out about each device.
 - **Wi-Fi:** the Wi-Fi passwords this PC has saved.
-- **Speed test:** uses Cloudflare's public speed test.
+- **Speed test:** Cloudflare's public speed server, 6 connections at once like the big speed tests. The start-up is left out and the result is the 90th percentile of the 1-second speeds, shown in Mbps and MB/s (the widget's unit). Uses up to 300 MB.
 - **DNS:** the DNS switcher (see [PC tools](#pc-tools)).
 
 ---
@@ -276,6 +276,9 @@ To uninstall, use Windows' **Installed apps**. Your settings stay in `%APPDATA%\
 ## Version history
 
 Newest first. Every release adds its changes here, and features that are removed come out of the list above.
+
+### 2.3.2 · 2026-12-26
+- **Speed test is accurate now:** 6 connections, the start-up left out, 90th percentile of 1-second speeds (it read 99 Mbps on a ~550 Mbps line before). Live readings, MB/s beside Mbps, and a plain message when Cloudflare limits tests.
 
 ### 2.3.1 · 2026-12-26
 - **What's using this?** is in PC tools only; the right-click menu item is gone.

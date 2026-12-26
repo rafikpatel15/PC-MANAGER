@@ -1,7 +1,6 @@
 // PC Manager - "What's using this?": which programs hold a file or folder open (the reason Windows says
-// "the action can't be completed because the file is open in..."). Right-click a file or folder > What's
-// using this? (an Extra in ContextMenus, added once by itself; runs "PCManager.exe --whats-using <path>",
-// a window of its own), or PC tools > What's using this? (drop, browse or paste a path). Asks the Windows
+// "the action can't be completed because the file is open in..."). Opened from PC tools > What's using
+// this? only (drop, browse or paste a path); no right-click menu item, as the user asked. Asks the Windows
 // Restart Manager (RmStartSession / RmRegisterResources / RmGetList), the same thing Windows Explorer and
 // installers use. A folder is checked file by file (at most MaxFiles), plus programs that run from inside it.
 // Close it nicely sends the window's close (the program can still ask to save); Force close asks first and

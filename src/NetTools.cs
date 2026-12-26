@@ -209,7 +209,7 @@ namespace PCManager
         {
             var top = Ui.Bar();
             top.Controls.Add(go);
-            var note = Ui.Text("Uses Cloudflare's public speed server (speed.cloudflare.com). Takes up to 20 seconds and uses about 40 MB.", true);
+            var note = Ui.Text("Uses Cloudflare's public speed server (speed.cloudflare.com), 6 connections at once. Takes about 20 seconds and uses up to 300 MB.", true);
             note.Margin = new Padding(8, 7, 0, 0); top.Controls.Add(note);
             Controls.Add(Ui.Box(result, Ui.HCyan)); Controls.Add(top);
             result.Text = "Press Run speed test.";
@@ -227,42 +227,20 @@ namespace PCManager
                 using (var p = new Ping())
                     for (int i = 0; i < 4; i++) { var r = await p.SendPingAsync("1.1.1.1", 1500); if (r.Status == IPStatus.Success) best = Math.Min(best, r.RoundtripTime); }
                 sb.AppendLine("Delay: " + (best == long.MaxValue ? "no answer" : best + " ms"));
-                result.Text = sb + "Download...";
-                double down = await Task.Run(() => Download());
-                sb.AppendLine("Download: " + down.ToString("0.0") + " Mbps");
-                result.Text = sb + "Upload...";
-                double up = await Task.Run(() => Upload());
-                sb.AppendLine("Upload: " + up.ToString("0.0") + " Mbps");
+                string so = sb.ToString();
+                Action<string, double> show = (what, mbps) => BeginInvoke((Action)(() => { if (!IsDisposed) result.Text = so + what + ": " + mbps.ToString("0.0") + " Mbps..."; }));
+                result.Text = so + "Download...";
+                double down = await Task.Run(() => SpeedTest.Download(v => show("Download", v), CancellationToken.None));
+                sb.AppendLine("Download: " + down.ToString("0.0") + " Mbps  (" + Fmt.Rate(down * 1e6 / 8) + ")");
+                so = sb.ToString();
+                result.Text = so + "Upload...";
+                double up = await Task.Run(() => SpeedTest.Upload(v => show("Upload", v), CancellationToken.None));
+                sb.AppendLine("Upload: " + up.ToString("0.0") + " Mbps  (" + Fmt.Rate(up * 1e6 / 8) + ")");
+                sb.AppendLine();
+                sb.Append("Mbps is megabits; the widget shows megabytes per second (MB/s = Mbps \u00F7 8).");
                 result.Text = sb.ToString();
             }
-            catch (Exception ex) { result.Text = sb + "Couldn't finish: " + ex.Message; }
+            catch (Exception ex) { Log.Error(ex); result.Text = sb + "Couldn't finish: " + ex.Message; }
             go.Enabled = true;
-        }
-
-        static double Download()
-        {
-            var req = (HttpWebRequest)WebRequest.Create("https://speed.cloudflare.com/__down?bytes=30000000");
-            req.UserAgent = "PCManager-speedtest"; req.Timeout = 10000;
-            var sw = Stopwatch.StartNew();
-            long total = 0;
-            using (var resp = req.GetResponse())
-            using (var s = resp.GetResponseStream())
-            {
-                var buf = new byte[65536]; int n;
-                while (sw.Elapsed.TotalSeconds < 10 && (n = s.Read(buf, 0, buf.Length)) > 0) total += n;
-            }
-            return total * 8 / 1e6 / Math.Max(0.1, sw.Elapsed.TotalSeconds);
-        }
-
-        static double Upload()
-        {
-            var data = new byte[8 * 1024 * 1024];
-            var req = (HttpWebRequest)WebRequest.Create("https://speed.cloudflare.com/__up");
-            req.Method = "POST"; req.UserAgent = "PCManager-speedtest"; req.ContentLength = data.Length; req.Timeout = 15000; req.AllowWriteStreamBuffering = false;
-            var sw = Stopwatch.StartNew();
-            using (var s = req.GetRequestStream()) s.Write(data, 0, data.Length);
-            using (req.GetResponse()) { }
-            return data.Length * 8 / 1e6 / Math.Max(0.1, sw.Elapsed.TotalSeconds);
-        }
-    }
+        }    }
 }

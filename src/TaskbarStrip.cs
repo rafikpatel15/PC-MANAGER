@@ -70,8 +70,9 @@ namespace PCManager
                         if (!double.IsNaN(d.RamNow)) { c.Value = d.RamNow.ToString("0") + "%"; if (d.RamNow >= 90) c.Color = red; }
                         break;
                     case CardKind.Net:
-                        c.Value = "↓ " + Fmt.Rate(d.Net.Down);
-                        c.Line2 = "↑ " + Fmt.Rate(d.Net.Up);
+                        c.Color = Color.FromArgb(22, 46, 118); // deep blue: white text reads better than on the old pink
+                        c.Value = "↓ " + Fmt.NetRate(d.Net.Down);
+                        c.Line2 = "↑ " + Fmt.NetRate(d.Net.Up);
                         break;
                     case CardKind.Weather:
                         c.Label = "OUT";
@@ -144,7 +145,7 @@ namespace PCManager
                 foreach (var c in cards)
                 {
                     float tw;
-                    if (c.Kind == CardKind.Net) tw = pg.MeasureString("↓ 888 KB/s", line).Width;
+                    if (c.Kind == CardKind.Net) tw = pg.MeasureString("↓ 888 Kbps", line).Width;
                     else
                     {
                         string widest = c.Kind == CardKind.Cpu || c.Kind == CardKind.Memory || c.Kind == CardKind.Battery ? "100%" : c.Value;

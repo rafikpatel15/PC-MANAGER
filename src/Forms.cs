@@ -225,13 +225,13 @@ namespace PCManager
             var reset = DarkButton("Move the widget back to the top right", new Point(ContentX + 4, y), new Size(236, 28));
             reset.Click += delegate { app.ResetPosition(); };
             page.Controls.Add(reset);
-            // Which view: Mini (the card row), Full (the tall column) or Taskbar only (the strip by the tray).
+            // Which view: Full (the tall column) or Taskbar only (the strip by the tray).
             AddLabel("Layout", ContentX + 250, y + 6, Theme.Muted);
             layoutSeg = new List<Button>();
-            string[] faces = { "Mini", "Full", "Taskbar" };
+            string[] faces = { "Full", "Taskbar" }; // view numbers 1 and 2 (Mini was removed)
             for (int i = 0; i < faces.Length; i++)
             {
-                int view = i;
+                int view = i + 1;
                 var b = new UiButton
                 {
                     Accent = PCManager.Ui.HCyan, Text = faces[i], Location = new Point(ContentX + 296 + i * 62, y + 1), Size = new Size(58, 26),
@@ -250,50 +250,12 @@ namespace PCManager
             pageHeight = Math.Max(pageHeight, y + 40);
         }
 
-        // ---- Mini monitor: what shows on the card row (and the Full monitor) ----------------
+        // ---- Widgets: what shows on the Full monitor and in the taskbar (Mini was removed in 2.3.3) ----
         void BuildMini(Panel page)
         {
             target = page;
             int y = 10;
             var cardChecks = new List<CheckBox>();
-            AddSection("MINI MONITOR: PICK WHAT YOU SEE", Theme.Amber, y);
-            AddLabel("Each tick is a card on the Mini row.", ContentX + 4, y + 26, Theme.Muted);
-            string[] about = { "CPU load graph", "Today's date and next event", "Weather now", "Download and upload speed", "Opens the PC tools panel", "Memory in use", "Free space on the fullest drive", "Charge, plugged in or not", "How long since the last restart", "Delay to the internet", "Your next timer" };
-            for (int i = 0; i < settings.Cards.Count; i++)
-            {
-                var kind = settings.Cards[i].Kind;
-                var c = AddCheck(CardSetting.Title(kind), settings.Cards[i].Show, ContentX + 4 + i % 3 * 146, y + 50 + i / 3 * 26, null);
-                c.CheckedChanged += delegate
-                {
-                    if (loading) return;
-                    settings.Cards.First(x => x.Kind == kind).Show = c.Checked;
-                    app.EndLayout();
-                };
-                c.Tag = kind;
-                cardChecks.Add(c);
-            }
-            int rows = (settings.Cards.Count + 2) / 3;
-            int by = y + 50 + rows * 26 + 2;
-            AddLabel("Drag a card on the widget to move it, its edges to size it; right-click it for its colour.", ContentX + 4, by, Theme.Muted);
-
-            y = by + 32;
-            AddSection("MINI ROW OPTIONS", Theme.Cyan, y);
-            var compact = AddCheck("Compact cards (just the reading)", settings.CompactCards, ContentX + 4, y + 28, null);
-            compact.CheckedChanged += delegate { if (!loading) app.SetCompact(compact.Checked); };
-            AddCheck("Music strip above the cards (song, play, previous / next, library)", settings.MusicStrip, ContentX + 4, y + 54, v => settings.MusicStrip = v);
-            AddCheck("Power button (sleep, restart, shut down)", settings.PowerButton, ContentX + 4, y + 80, v => settings.PowerButton = v);
-            AddLabel("Text size", ContentX + 4, y + 112, Theme.Muted);
-            var textSize = new ComboBox
-            {
-                DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat,
-                BackColor = Theme.Track, ForeColor = Theme.Text, Location = new Point(ContentX + 64, y + 108), Width = 100,
-            };
-            foreach (var n in Settings.TextSizeNames) textSize.Items.Add(n);
-            textSize.SelectedIndex = settings.TextSize;
-            textSize.SelectedIndexChanged += delegate { if (!loading) app.SetTextSize(textSize.SelectedIndex); };
-            page.Controls.Add(textSize);
-
-            y += 148;
             AddSection("FULL MONITOR", Theme.Magenta, y);
             string[] fullCards = { "System", "Battery", "Weather", "Network", "Music", "Volume", "Downloads" };
             for (int i = 0; i < fullCards.Length; i++)
@@ -312,21 +274,27 @@ namespace PCManager
             var resetCards = DarkButton("Reset card layout", new Point(ContentX + ContentW - 130, y + 80), new Size(130, 28));
             resetCards.Click += delegate
             {
-                settings.Cards = CardSetting.Defaults();
-                settings.RowHeight = Settings.DefaultRowHeight;
                 settings.FullHidden = "";
                 loading = true;
-                foreach (var cc in cardChecks)
-                    cc.Checked = cc.Tag is CardKind ? settings.Cards.First(x => x.Kind == (CardKind)cc.Tag).Show : true;
+                foreach (var cc in cardChecks) cc.Checked = true;
                 loading = false;
-                app.EndLayout();
                 app.ApplySettings();
                 ShowTab(1);
             };
             page.Controls.Add(resetCards);
+            AddLabel("Text size", ContentX + 4, y + 120, Theme.Muted);
+            var textSize = new ComboBox
+            {
+                DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat,
+                BackColor = Theme.Track, ForeColor = Theme.Text, Location = new Point(ContentX + 64, y + 116), Width = 100,
+            };
+            foreach (var n in Settings.TextSizeNames) textSize.Items.Add(n);
+            textSize.SelectedIndex = settings.TextSize;
+            textSize.SelectedIndexChanged += delegate { if (!loading) app.SetTextSize(textSize.SelectedIndex); };
+            page.Controls.Add(textSize);
 
             // The taskbar monitor (Layout: Taskbar): its own cards and one of three sizes.
-            y += 124;
+            y += 156;
             AddSection("TASKBAR MONITOR", Theme.Green, y);
             AddLabel("Each tick is a card in the taskbar (General > Layout > Taskbar).", ContentX + 4, y + 26, Theme.Muted);
             var choices = TaskbarStrip.Choices;
@@ -377,7 +345,7 @@ namespace PCManager
             if (layoutSeg == null) return;
             for (int i = 0; i < layoutSeg.Count; i++)
             {
-                bool on = app.View == i;
+                bool on = app.View == i + 1;
                 layoutSeg[i].BackColor = on ? Theme.Selected : Theme.Card;
                 layoutSeg[i].ForeColor = on ? Color.White : Theme.Muted;
             }

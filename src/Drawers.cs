@@ -1291,7 +1291,7 @@ namespace PCManager
             float lx = (u.X + 10) * k, ly = (u.Bottom - 20) * k;
             lx += Gfx.Text(g, Fmt.Down + " Download", fonts.Tiny, DownLine, lx, ly) + 12 * k;
             Gfx.Text(g, Fmt.Up + " Upload", fonts.Tiny, UpLine, lx, ly);
-            Gfx.Text(g, "peak " + Fmt.Rate(peak), fonts.Tiny, Color.FromArgb(220, 255, 255, 255), (u.Right - 10) * k, ly, StringAlignment.Far);
+            Gfx.Text(g, "peak " + Fmt.NetRate(peak), fonts.Tiny, Color.FromArgb(220, 255, 255, 255), (u.Right - 10) * k, ly, StringAlignment.Far);
         }
 
         // A speed: the number large, the unit small beside it.
@@ -1299,7 +1299,7 @@ namespace PCManager
         {
             TileLabel(g, k, u, label);
             string num, unit;
-            Fmt.RateParts(rate, out num, out unit);
+            Fmt.NetRateParts(rate, out num, out unit);
             float x = (u.X + 10) * k, room = (u.Width - 20) * k;
             float uw = Gfx.Measure(g, unit, fonts.Tiny);
             float nw = Big(g, num, 32 * k, 16 * k, Color.White, x, (u.Y + 24) * k, room - uw - 4 * k);

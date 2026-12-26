@@ -231,13 +231,11 @@ namespace PCManager
                 Action<string, double> show = (what, mbps) => BeginInvoke((Action)(() => { if (!IsDisposed) result.Text = so + what + ": " + mbps.ToString("0.0") + " Mbps..."; }));
                 result.Text = so + "Download...";
                 double down = await Task.Run(() => SpeedTest.Download(v => show("Download", v), CancellationToken.None));
-                sb.AppendLine("Download: " + down.ToString("0.0") + " Mbps  (" + Fmt.Rate(down * 1e6 / 8) + ")");
+                sb.AppendLine("Download: " + down.ToString("0.0") + " Mbps");
                 so = sb.ToString();
                 result.Text = so + "Upload...";
                 double up = await Task.Run(() => SpeedTest.Upload(v => show("Upload", v), CancellationToken.None));
-                sb.AppendLine("Upload: " + up.ToString("0.0") + " Mbps  (" + Fmt.Rate(up * 1e6 / 8) + ")");
-                sb.AppendLine();
-                sb.Append("Mbps is megabits; the widget shows megabytes per second (MB/s = Mbps \u00F7 8).");
+                sb.AppendLine("Upload: " + up.ToString("0.0") + " Mbps");
                 result.Text = sb.ToString();
             }
             catch (Exception ex) { Log.Error(ex); result.Text = sb + "Couldn't finish: " + ex.Message; }

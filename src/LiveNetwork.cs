@@ -511,10 +511,10 @@ namespace PCManager
             double nowD = down.Count > 0 ? down[down.Count - 1] : 0, nowU = up.Count > 0 ? up[up.Count - 1] : 0;
             using (var big = new Font("Segoe UI Semibold", 11F))
             {
-                TextRenderer.DrawText(g, "↓ " + Fmt.Rate(nowD), big, new Point(14, 6), Theme.Cyan);
-                TextRenderer.DrawText(g, "↑ " + Fmt.Rate(nowU), big, new Point(170, 6), Theme.Amber);
+                TextRenderer.DrawText(g, "↓ " + Fmt.NetRate(nowD), big, new Point(14, 6), Theme.Cyan);
+                TextRenderer.DrawText(g, "↑ " + Fmt.NetRate(nowU), big, new Point(170, 6), Theme.Amber);
             }
-            string peak = "Peak  ↓ " + Fmt.Rate(down.Count > 0 ? down.Max() : 0) + "   ↑ " + Fmt.Rate(up.Count > 0 ? up.Max() : 0) + "   ·   last 2 minutes";
+            string peak = "Peak  ↓ " + Fmt.NetRate(down.Count > 0 ? down.Max() : 0) + "   ↑ " + Fmt.NetRate(up.Count > 0 ? up.Max() : 0) + "   ·   last 2 minutes";
             var ps = TextRenderer.MeasureText(peak, Font);
             TextRenderer.DrawText(g, peak, Font, new Point(graph.Width - ps.Width - 14, 10), Theme.Muted);
             double max = Math.Max(64 * 1024, Math.Max(down.Count > 0 ? down.Max() : 0, up.Count > 0 ? up.Max() : 0) * 1.15);
@@ -523,7 +523,7 @@ namespace PCManager
                 {
                     int y = r.Bottom - r.Height * i / 2;
                     g.DrawLine(grid, r.Left, y, r.Right, y);
-                    var lab = Fmt.Rate(max * i / 2);
+                    var lab = Fmt.NetRate(max * i / 2);
                     var ls = TextRenderer.MeasureText(lab, Font);
                     TextRenderer.DrawText(g, lab, Font, new Point(r.Left - ls.Width - 4, y - ls.Height / 2), Theme.Muted);
                 }

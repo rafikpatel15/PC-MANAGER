@@ -663,8 +663,8 @@ namespace PCManager
                                               (w.Alerts.Count > 0 ? w.Alerts[0].Level.ToString() : "") + "|" + (w.RainSoon != null));
                 case CardKind.Net:
                     string dn, du, un, uu;
-                    Fmt.RateParts(d.Net.Down, out dn, out du);
-                    Fmt.RateParts(d.Net.Up, out un, out uu);
+                    Fmt.NetRateParts(d.Net.Down, out dn, out du);
+                    Fmt.NetRateParts(d.Net.Up, out un, out uu);
                     return common + app.NetworkOpen + "|" + Fill(CardKind.Net, NetCard).ToArgb() + "|" + d.Net.Connected + d.Ready + "|" + dn + du + un + uu;
                 default: return null;
             }
@@ -933,8 +933,8 @@ namespace PCManager
             // Download above upload, both at the same size: a small arrow, the number as large as
             // both fit, and the unit in very small text on its right. Compact: the download alone.
             string dn, du, un, uu;
-            Fmt.RateParts(d.Net.Down, out dn, out du);
-            Fmt.RateParts(d.Net.Up, out un, out uu);
+            Fmt.NetRateParts(d.Net.Down, out dn, out du);
+            Fmt.NetRateParts(d.Net.Up, out un, out uu);
             if (Compact)
             {
                 float cpx = RatePx(g, Fmt.Down, dn, du, r.Width - 12 * c, r.Height * 0.8f);

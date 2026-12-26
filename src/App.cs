@@ -612,7 +612,7 @@ namespace PCManager
         const string TrayPrefix = "PC Manager";
         public static string TrayText(double cpu, double down, double up)
         {
-            string text = TrayPrefix + " · CPU " + cpu.ToString("0") + "% · " + Fmt.Down + Fmt.Rate(down) + " " + Fmt.Up + Fmt.Rate(up);
+            string text = TrayPrefix + " · CPU " + cpu.ToString("0") + "% · " + Fmt.Down + Fmt.NetRate(down) + " " + Fmt.Up + Fmt.NetRate(up);
             return text.Length > 63 ? text.Substring(0, 63) : text;
         }
 
@@ -1437,9 +1437,8 @@ namespace PCManager
             Add(hidden ? "Show PC Manager" : "Hide PC Manager", ToggleHidden).Font = new Font(menu.Font, FontStyle.Bold);
             menu.Items.Add(new ToolStripSeparator());
 
-            // The other face, one click away: Mini (the card row) or Full (the tall column).
+            // The two views: Full (the tall column) or Taskbar only. Mini was removed in 2.3.3.
             bool isFull = Settings.Layout == FaceLayout.Full;
-            Add("Mini monitor", () => SetView(0)).Checked = View == 0;
             Add("Full monitor", () => SetView(1)).Checked = View == 1;
             Add("Taskbar only", () => SetView(2)).Checked = View == 2;
             menu.Items.Add(new ToolStripSeparator());

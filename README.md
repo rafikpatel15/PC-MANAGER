@@ -2,7 +2,7 @@
 
 One Windows app for everyday PC care: a live desktop monitor, a download manager that works with your browser, a music player, casting of all PC sound to Google speakers, and a set of PC tools: junk cleaner, uninstaller, network monitor and more.
 
-**Current version: 2.3.0** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
+**Current version: 2.3.1** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
 
 - Built on .NET Framework 4.8, which is already part of Windows 10 and 11, so there is nothing else to install.
 - It stays light: no background services, and parts like the Network monitor do nothing until you start them.
@@ -276,6 +276,9 @@ To uninstall, use Windows' **Installed apps**. Your settings stay in `%APPDATA%\
 ## Version history
 
 Newest first. Every release adds its changes here, and features that are removed come out of the list above.
+
+### 2.3.1 · 2026-12-26
+- **What's using this?** is in PC tools only; the right-click menu item is gone.
 
 ### 2.3.0 · 2026-12-26
 - **Power timer:** shut down, restart or sleep after 15 min to 2 h, a custom time or at a clock time. A red countdown on the widget, the taskbar monitor and the tray tooltip; a warning pop-up 10 minutes before (Cancel / +15 min / now); survives a restart of PC Manager.

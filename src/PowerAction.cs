@@ -1,4 +1,4 @@
-// PC Manager - "when all downloads finish": sleep, hibernate or shut down, after a countdown that can be
+// PC Manager - "when all downloads finish" and the power timer: sleep, hibernate, restart or shut down, after a countdown that can be
 // cancelled. One time only: the choice goes back to "do nothing" once it has run (or was cancelled).
 
 using System;
@@ -21,6 +21,7 @@ namespace PCManager
                 case "sleep": return "go to sleep";
                 case "hibernate": return "hibernate";
                 case "shutdown": return "shut down";
+                case "restart": return "restart";
                 default: return "";
             }
         }
@@ -29,7 +30,8 @@ namespace PCManager
         {
             try
             {
-                if (action == "shutdown") Process.Start(new ProcessStartInfo("shutdown.exe", "/s /t 0") { CreateNoWindow = true, UseShellExecute = false });
+                if (action == "restart") Process.Start(new ProcessStartInfo("shutdown.exe", "/r /t 0") { CreateNoWindow = true, UseShellExecute = false });
+                else if (action == "shutdown") Process.Start(new ProcessStartInfo("shutdown.exe", "/s /t 0") { CreateNoWindow = true, UseShellExecute = false });
                 else if (action == "hibernate") SetSuspendState(true, false, false);
                 else if (action == "sleep") SetSuspendState(false, false, false);
             }
@@ -37,9 +39,9 @@ namespace PCManager
         }
 
         // A small window counting down; returns when it ran the action or was cancelled.
-        public static void Countdown(string action, int seconds, Action done)
+        public static void Countdown(string action, int seconds, Action done, string reason = "All downloads are finished.")
         {
-            var f = new CountdownForm(action, seconds);
+            var f = new CountdownForm(action, seconds, reason);
             f.FormClosed += delegate { done(); };
             f.Show();
             f.Activate();
@@ -47,14 +49,15 @@ namespace PCManager
 
         sealed class CountdownForm : Form
         {
-            readonly string action;
+            readonly string action, reason;
             int left;
             readonly Label text = new Label { AutoSize = false, ForeColor = Theme.Text, Location = new Point(16, 14), Size = new Size(328, 44) };
             readonly Timer timer = new Timer { Interval = 1000 };
 
-            public CountdownForm(string action, int seconds)
+            public CountdownForm(string action, int seconds, string reason)
             {
                 this.action = action;
+                this.reason = reason;
                 left = seconds;
                 Text = AppInfo.Name;
                 Font = new Font("Segoe UI", 9.5F);
@@ -77,7 +80,7 @@ namespace PCManager
                 timer.Start();
             }
 
-            void Show2() { text.Text = "All downloads are finished. The PC will " + Describe(action) + " in " + left + " seconds."; }
+            void Show2() { text.Text = reason + " The PC will " + Describe(action) + " in " + left + " seconds."; }
 
             void Go() { timer.Stop(); var a = action; Close(); Run(a); }
 

@@ -50,6 +50,7 @@ namespace PCManager
             string t = (text ?? "").ToLowerInvariant();
             Func<string[], bool> has = words => words.Any(w => System.Text.RegularExpressions.Regex.IsMatch(t, @"(^|[^a-z])" + w + @"s?([^a-z]|$)"));
             if (t.StartsWith("+")) return HTeal;
+            if (has(new[] { "force close", "shut down" })) return HRed;
             if (has(new[] { "cancel", "close", "no", "later", "none", "untick" })) return HGray;
             if (has(new[] { "delete", "remove", "clear", "uninstall", "forget", "kill", "end task" })) return HRed;
             if (has(new[] { "pause", "stop", "turn off" })) return HOrange;

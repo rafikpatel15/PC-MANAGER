@@ -354,6 +354,106 @@ namespace PCManager.Downloads
             return output;
         }
 
+        // ---- subtitles ----
+
+        // The subtitles a video has: the creator's own first, then automatic captions in the spoken language,
+        // then YouTube's machine translations (translated: true; the menu folds those away). Each:
+        // { lang (yt-dlp's key), name, auto, translated }.
+        public static List<Dictionary<string, object>> SubtitleList(Dictionary<string, object> info)
+        {
+            var own = new List<Dictionary<string, object>>();
+            var spoken = new List<Dictionary<string, object>>();
+            var translated = new List<Dictionary<string, object>>();
+            void From(string field, bool auto)
+            {
+                var all = Obj(Get(info, field));
+                if (all == null) return;
+                foreach (var kv in all)
+                {
+                    if (kv.Key == "live_chat" || kv.Key.Length == 0) continue;
+                    var tracks = (kv.Value as System.Collections.IEnumerable)?.Cast<object>().Select(Obj).Where(t => t != null).ToList();
+                    if (tracks == null || tracks.Count == 0) continue;
+                    var name = tracks.Select(t => Str(t, "name")).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)) ?? kv.Key;
+                    name = Regex.Replace(name, @"\s*\((Original|auto-generated)\)\s*$", "", RegexOptions.IgnoreCase).Trim();
+                    // YouTube's translations are fetched with &tlang=xx; the spoken-language track isn't.
+                    bool isTranslated = auto && tracks.All(t => (Str(t, "url") ?? "").Contains("tlang="));
+                    var row = new Dictionary<string, object> { ["lang"] = kv.Key, ["name"] = name, ["auto"] = auto, ["translated"] = isTranslated };
+                    (!auto ? own : isTranslated ? translated : spoken).Add(row);
+                }
+            }
+            From("subtitles", false);
+            From("automatic_captions", true);
+            // "en" and "en-orig" are the same captions: one entry per language, the -orig one kept.
+            spoken = spoken.GroupBy(r => (string)r["name"]).Select(g => g.OrderByDescending(r => ((string)r["lang"]).EndsWith("-orig")).First()).ToList();
+            var names = new HashSet<string>(spoken.Select(r => (string)r["name"]));
+            translated = translated.Where(r => !names.Contains((string)r["name"])).GroupBy(r => (string)r["name"]).Select(g => g.First()).OrderBy(r => (string)r["name"]).ToList();
+            return own.OrderBy(r => (string)r["name"]).Concat(spoken.OrderBy(r => (string)r["name"])).Concat(translated).ToList();
+        }
+
+        // Saves one subtitle track as <title>.srt in folder (<title>.<lang>.srt if that name is taken, then
+        // (2), (3)...), from the probe's saved info, so nothing is looked up again. SRT when the site has it;
+        // WebVTT is turned into SRT here; anything else is kept as it came. Returns the file's path.
+        public static async Task<string> SaveSubtitles(Probe p, string lang, bool auto, string folder, CancellationToken ct)
+        {
+            await Tools.EnsureYtDlp((t, f) => { }, ct);
+            var common = await CommonArgs((t, f) => { }, ct);
+            var work = Path.Combine(p.Dir, "subs-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+            Directory.CreateDirectory(work);
+            try
+            {
+                var args = common.Concat(new[]
+                {
+                    "--load-info-json", p.InfoFile, "--skip-download", auto ? "--write-auto-subs" : "--write-subs",
+                    "--sub-langs", Regex.Escape(lang), "--sub-format", "srt/vtt/best", "-o", Path.Combine(work, "subs.%(ext)s"),
+                }).ToList();
+                if (File.Exists(p.CookieFile)) { args.Add("--cookies"); args.Add(p.CookieFile); }
+                var r = await Run(Tools.YtDlp, args, ct);
+                if (ct.IsCancellationRequested) throw new OperationCanceledException();
+                var got = Directory.GetFiles(work).Where(f => !f.EndsWith(".json", StringComparison.OrdinalIgnoreCase)).OrderByDescending(f => f.EndsWith(".srt", StringComparison.OrdinalIgnoreCase)).FirstOrDefault();
+                if (got == null) throw new Exception(r.Error.Length > 0 ? Friendly(r.Error) : "The site didn't give these subtitles");
+                string ext = Path.GetExtension(got).ToLowerInvariant(), text = null;
+                if (ext == ".vtt") { text = VttToSrt(File.ReadAllText(got)); ext = ".srt"; }
+                Directory.CreateDirectory(folder);
+                string name = SafeName(p.Title), dest = Path.Combine(folder, name + ext);
+                if (File.Exists(dest)) dest = Path.Combine(folder, name + "." + SafeName(lang, 20) + ext);
+                for (int i = 2; File.Exists(dest); i++) dest = Path.Combine(folder, name + "." + SafeName(lang, 20) + " (" + i + ")" + ext);
+                if (text != null) File.WriteAllText(dest, text, new UTF8Encoding(false));
+                else File.Copy(got, dest);
+                return dest;
+            }
+            finally { TryDeleteDir(work); }
+        }
+
+        // WebVTT to SubRip: numbered cues, commas in the times, no header, styles, positions or tags.
+        public static string VttToSrt(string vtt)
+        {
+            var blocks = Regex.Split((vtt ?? "").Replace("\r\n", "\n").Replace("\r", "\n"), @"\n\s*\n");
+            var sb = new StringBuilder();
+            int n = 0;
+            string lastText = null;
+            foreach (var block in blocks)
+            {
+                var lines = block.Split('\n').ToList();
+                int at = lines.FindIndex(l => l.Contains("-->"));
+                if (at < 0) continue;
+                var m = Regex.Match(lines[at], @"((?:\d+:)?\d{1,2}:\d{2}[.,]\d{3})\s*-->\s*((?:\d+:)?\d{1,2}:\d{2}[.,]\d{3})");
+                if (!m.Success) continue;
+                var text = string.Join("\n", lines.Skip(at + 1).Select(l => System.Net.WebUtility.HtmlDecode(Regex.Replace(l, "<[^>]+>", "")).TrimEnd()).Where(l => l.Trim().Length > 0));
+                if (text.Length == 0) continue;
+                // YouTube's automatic captions repeat each line as the next one scrolls in: keep it once.
+                if (text == lastText) continue;
+                lastText = text;
+                sb.Append(++n).Append('\n').Append(SrtTime(m.Groups[1].Value)).Append(" --> ").Append(SrtTime(m.Groups[2].Value)).Append('\n').Append(text).Append("\n\n");
+            }
+            return sb.ToString().Replace("\n", "\r\n");
+        }
+
+        static string SrtTime(string t)
+        {
+            t = t.Replace('.', ',');
+            return t.Count(c => c == ':') == 1 ? "00:" + t.PadLeft(9, '0') : t.PadLeft(12, '0');
+        }
+
         // ---- the probe cache ----
 
         public class Probe
@@ -393,7 +493,7 @@ namespace PCManager.Downloads
             return new Dictionary<string, object>
             {
                 ["probeId"] = p.Id, ["title"] = p.Title ?? "", ["thumbnail"] = p.Thumbnail ?? "", ["duration"] = Num(x.Info, "duration"),
-                ["site"] = x.Target.Mode == "site" ? Str(x.Info, "extractor_key") ?? "" : "", ["formats"] = Summarize(x.Info),
+                ["site"] = x.Target.Mode == "site" ? Str(x.Info, "extractor_key") ?? "" : "", ["formats"] = Summarize(x.Info), ["subtitles"] = SubtitleList(x.Info),
             };
         }
 

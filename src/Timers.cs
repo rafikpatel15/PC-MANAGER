@@ -129,6 +129,8 @@ namespace PCManager
                 var when = DateTime.Today.Add(at.Value.TimeOfDay);
                 if (when <= DateTime.Now) when = when.AddDays(1);
                 string key = new[] { "shutdown", "sleep", "hibernate" }[atPower.SelectedIndex];
+                // Shut down and sleep are the power timer's (one at a time, shown on the widget, kept over a restart).
+                if (key != "hibernate") { PowerTimer.Set(key, when); Close(); return; }
                 TimerService.AddAt("PC " + atPower.Text + " at " + when.ToString("ddd HH:mm"), when, key);
                 Fill();
             };

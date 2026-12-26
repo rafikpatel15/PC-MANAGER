@@ -507,6 +507,7 @@ const COMMANDS = {
     pageTitle: args.page?.title || '', pageEntries: args.page?.entries || [],
   }),
   probe: (args, sender) => probe(args, sender),
+  subtitles: (args) => request({ type: 'media-subtitles', probeId: args.probeId, lang: args.lang, auto: !!args.auto }),
   openFolder: async () => { await request({ type: 'show' }); return { ok: true }; },
   // The Download button's settings for this page: shown at all here, and where.
   config: async (args, sender) => ({

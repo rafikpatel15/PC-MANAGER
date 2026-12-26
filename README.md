@@ -2,7 +2,7 @@
 
 One Windows app for everyday PC care: a live desktop monitor, a download manager that works with your browser, a music player, casting of all PC sound to Google speakers, and a set of PC tools: junk cleaner, uninstaller, network monitor and more.
 
-**Current version: 2.2.23** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
+**Current version: 2.3.0** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
 
 - Built on .NET Framework 4.8, which is already part of Windows 10 and 11, so there is nothing else to install.
 - It stays light: no background services, and parts like the Network monitor do nothing until you start them.
@@ -37,6 +37,7 @@ The monitor has three views. Choose one in **Settings > General > Layout**, or r
 - Pick the cards in **Settings > Widgets**: CPU, Date, Weather, Network, Tools, Memory, Disk space, Battery, Up time, Ping and Timer.
 - With only one card on, Mini becomes just that card, as small as it gets. Drag it to move it.
 - Extra rows appear only when needed: music while it plays, casting, and downloads in progress.
+- While a power timer runs, a red pill in the top band counts down ("⏻ Shuts down in 1:24:37"). × cancels it; a click opens Cancel / +15 min / +1 hour / Change.
 
 ### Full
 A taller panel with more detail:
@@ -47,6 +48,7 @@ A taller panel with more detail:
 - **Weather and Volume cards.**
 - **Music row:** a slim row under Volume, shown only while music plays: song, artist, a small spectrum, previous/play/next and progress.
 - **Downloads card:** each download with its progress.
+- While a power timer runs, a red countdown pill takes the Power button's place in the top band.
 
 ### Taskbar only
 - Small coloured cards drawn inside the Windows taskbar, just left of the tray.
@@ -54,11 +56,13 @@ A taller panel with more detail:
 - Three sizes: Small (reading only), Medium (label over the reading) and Large.
 - Left-click shows or hides the widget. Right-click opens its menu.
 - Follows the screen's scaling, and comes back by itself after Explorer restarts.
+- While a power timer runs, a red card counts down first in the row.
 
 ### Pop-outs
 Click a card for more. Pop-outs never repeat what the card already shows.
 - **System:** memory and drives.
-- **Network:** public IP, ping, data used today, the adapter and its link speed, plus buttons for the Network tools and the Live network monitor.
+- **Network:** public IP, ping, data used today, the adapter and its link speed, plus buttons for the Network tools (Ping, Devices, Wi-Fi, Speed, DNS) and the Live network monitor.
+- **Power** (the power button): Sleep, Restart and Shut down, each asking first, and the **power timer** (see [Power timer](#power-timer)).
 - **Weather:** forecast, feels-like, humidity, wind, air quality, sunrise and sunset.
 - **Calendar:** the month and your agenda, with quick timers.
 - **Volume / Speakers:** sound output, casting, and the music library.
@@ -119,6 +123,7 @@ The tray menu is kept short: Downloads, PC tools, Settings, Exit.
 - Finished audio downloads join the music library.
 - **MP4 first:** when a site offers MP4 (YouTube, Facebook, Vimeo and most others), the Download menu lists only the MP4 for each quality, in H.264 so it plays everywhere. Other formats show only for qualities with no MP4, and the MP4 conversion options remain for sites without one.
 - Videos with several audio tracks (such as YouTube's automatic dubs) always get the original language.
+- **Subtitles only:** the Download menu has a Subtitles section. The creator's own subtitles come first, then automatic captions, then YouTube's translations (folded under one line). A pick saves just an `.srt` beside your videos, named after the video.
 
 ### Browser extension
 - Chrome and Edge downloads, and pages' own Download buttons, come to PC Manager instead of the browser.
@@ -168,6 +173,12 @@ The tray menu is kept short: Downloads, PC tools, Settings, Exit.
 - **Turn the PC off at** a set time.
 - When a timer ends you get a note and a chime.
 
+### Power timer
+- Shut down, restart or sleep later: from the Power pop-out pick the action, then 15 min, 30 min, 1 h, 2 h, a custom length or a clock time. Also in PC tools > Power timer.
+- The countdown shows on the widget (a red pill), on the taskbar monitor (a red card) and in the tray icon's tooltip.
+- Ten minutes before, a pop-up in the corner offers **Cancel**, **+15 min** or **Shut down now**. The last minute is a countdown you can still cancel.
+- It survives a restart of PC Manager. If the time passed while PC Manager was closed, it's dropped (with a note), never run late.
+
 ---
 
 ## PC tools
@@ -187,6 +198,10 @@ Open **PC tools** from the Tools card or the tray. Each tool has its own window 
 | **Registry cleaner** | Finds leftovers of uninstalled programs that point at missing files. Saves a backup before removing anything, and **Undo** puts it back. |
 | **Disk space** | Shows what fills a drive or folder, biggest first, plus a Biggest files list. Deleted files go to the Recycle Bin. |
 | **App updates** | Updates installed apps through Windows' own winget, one at a time or all together, with a log. |
+| **DNS switcher** | Shows the DNS each connected adapter uses, and switches to Automatic, Cloudflare (1.1.1.1), Google (8.8.8.8), Quad9, Cloudflare Family or your own. **Test speed** times each one and marks the fastest; **Flush DNS** empties Windows' DNS cache. Windows asks for administrator rights once per switch. Also in the Network pop-out. |
+| **What's using this?** | Which programs have a file or folder open, when Windows says it's in use. Right-click any file or folder > **What's using this?** (on Windows 11 under Show more options), or drop it on the window. **Close it nicely**, **Force close** (asks first) or **Show in folder**. Folders are checked file by file (up to 3,000). **Check as administrator** also finds other accounts' programs and services. |
+| **Old devices** | Devices Windows remembers that aren't connected now (like Device Manager's hidden devices): name, type, when last connected, driver. **Tick old ones (6+ months)**, then **Remove**: it's Device Manager's Uninstall device, in one administrator run; drivers stay, so plugging one in again sets it up again. Connected devices are never listed, and Windows' own entries are hidden unless you show them. |
+| **Power timer** | Shut down, restart or sleep later (see [Power timer](#power-timer)). |
 
 **Weekly report:** seven days of time in use, CPU, memory, data and the busiest apps, plus what's on disk and what starts with Windows. It opens as one page. Open it from the Today pop-out's Week tab.
 
@@ -199,6 +214,7 @@ Open them from the buttons in the Network pop-out.
 - **Devices:** who is on your network, with as much as can be found out about each device.
 - **Wi-Fi:** the Wi-Fi passwords this PC has saved.
 - **Speed test:** uses Cloudflare's public speed test.
+- **DNS:** the DNS switcher (see [PC tools](#pc-tools)).
 
 ---
 
@@ -260,6 +276,13 @@ To uninstall, use Windows' **Installed apps**. Your settings stay in `%APPDATA%\
 ## Version history
 
 Newest first. Every release adds its changes here, and features that are removed come out of the list above.
+
+### 2.3.0 · 2026-12-26
+- **Power timer:** shut down, restart or sleep after 15 min to 2 h, a custom time or at a clock time. A red countdown on the widget, the taskbar monitor and the tray tooltip; a warning pop-up 10 minutes before (Cancel / +15 min / now); survives a restart of PC Manager.
+- **Subtitles only:** a Subtitles section in the browser Download menu saves just an `.srt` (creator's, automatic, or YouTube's translations).
+- **DNS switcher:** Automatic, Cloudflare, Google, Quad9, Cloudflare Family or your own, with a speed test and Flush DNS. In the Network pop-out and PC tools.
+- **What's using this?:** right-click a file or folder to see which programs hold it open, and close them.
+- **Old devices:** list and remove devices Windows remembers but that aren't connected any more.
 
 ### 2.2.23 · 2026-12-25
 - **MP4 first:** the Download menu lists the MP4 (H.264) for each quality whenever the site offers one, and shows other formats only where there's no MP4.

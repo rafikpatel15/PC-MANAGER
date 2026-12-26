@@ -33,7 +33,7 @@ namespace PCManager
             "Open apps will close. Save your work first.",
         };
 
-        const float W = 212, Pad = 10, TileTop = 32, TileH = 66, TileGap = 6, ButtonW = 84, ButtonH = 26;
+        const float W = 236, Pad = 10, TileTop = 32, TileH = 66, TileGap = 6, ButtonW = 84, ButtonH = 26;
         const int CancelPart = 10, ConfirmPart = 11;
         static readonly Color Back = Color.FromArgb(16, 18, 32);
 
@@ -63,10 +63,35 @@ namespace PCManager
             KeyPreview = true;
             Text = "Power";
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
+            if (PowerTimer.Active) act = Math.Max(0, Array.IndexOf(PowerTimer.Actions, PowerTimer.Action));
+            tick.Tick += delegate { OnTick(); };
+            tick.Start();
             Place();
         }
 
-        static float H(int chosen) { return chosen < 0 ? TileTop + TileH + Pad : 140; }
+        // Under the tiles, the timer: what to do, then when (15 min to 2 h, Custom..., At a time...) and
+        // Start; while a timer runs, its countdown with Cancel, +15 min and Change... instead.
+        static float H(int chosen) { return chosen < 0 ? (PowerTimer.Active ? 222 : 250) : 140; }
+        const int ActPart = 20, DurPart = 30, CustomPart = 40, AtPart = 41, StartPart = 42, StopPart = 50, MorePart = 51, ChangePart = 52;
+        static readonly string[] DurNames = { "15 min", "30 min", "1 h", "2 h" };
+        static readonly int[] DurMinutes = { 15, 30, 60, 120 };
+        static readonly Color TimerRed = Color.FromArgb(226, 60, 72);
+        int act, dur = 2;
+        readonly System.Windows.Forms.Timer tick = new System.Windows.Forms.Timer { Interval = 1000 };
+        static RectangleF ActRect(int i) { float w = (W - 2 * Pad - 2 * 5) / 3; return new RectangleF(Pad + i * (w + 5), 128, w, 22); }
+        static RectangleF DurRect(int i) { float w = (W - 2 * Pad - 3 * 5) / 4; return new RectangleF(Pad + i * (w + 5), 156, w, 22); }
+        static RectangleF CustomRect { get { float w = (W - 2 * Pad - 5) / 2; return new RectangleF(Pad, 184, w, 22); } }
+        static RectangleF AtRect { get { float w = (W - 2 * Pad - 5) / 2; return new RectangleF(Pad + w + 5, 184, w, 22); } }
+        static RectangleF StartRect { get { return new RectangleF(Pad, 214, W - 2 * Pad, 26); } }
+        static RectangleF CountRect { get { return new RectangleF(Pad, 128, W - 2 * Pad, 34); } }
+        static RectangleF RunRect(int i) { float w = (W - 2 * Pad - 2 * 5) / 3; return new RectangleF(Pad + i * (w + 5), 186, w, 26); }
+
+        void OnTick()
+        {
+            if (!IsHandleCreated || IsDisposed) return;
+            if (chosen < 0 && Math.Abs(Height - (int)Math.Ceiling(H(chosen) * k)) > 1) Place();
+            Invalidate();
+        }
 
         // Above the button when there's room, otherwise below it; right edges lined up.
         void Place()
@@ -146,6 +171,16 @@ namespace PCManager
             if (chosen < 0)
             {
                 for (int i = 0; i < 3; i++) if (Tile(i).Contains(u)) return i;
+                if (PowerTimer.Active)
+                {
+                    for (int i = 0; i < 3; i++) if (RunRect(i).Contains(u)) return StopPart + i;
+                    return -1;
+                }
+                for (int i = 0; i < 3; i++) if (ActRect(i).Contains(u)) return ActPart + i;
+                for (int i = 0; i < DurNames.Length; i++) if (DurRect(i).Contains(u)) return DurPart + i;
+                if (CustomRect.Contains(u)) return CustomPart;
+                if (AtRect.Contains(u)) return AtPart;
+                if (StartRect.Contains(u)) return StartPart;
                 return -1;
             }
             if (CancelRect.Contains(u)) return CancelPart;
@@ -174,7 +209,20 @@ namespace PCManager
             base.OnMouseUp(e);
             if (e.Button != MouseButtons.Left) return;
             int part = PartAt(e.Location);
-            if (chosen < 0) { if (part >= 0) Choose(part); return; }
+            if (chosen < 0)
+            {
+                if (part >= 0 && part < 3) { Choose(part); return; }
+                string action = PowerTimer.Actions[act];
+                if (part >= ActPart && part < ActPart + 3) { act = part - ActPart; Invalidate(); }
+                else if (part >= DurPart && part < DurPart + DurNames.Length) { dur = part - DurPart; Invalidate(); }
+                else if (part == CustomPart) { Close(); PowerTimer.TimerForm.ShowWindow(action); }
+                else if (part == AtPart) { Close(); PowerTimer.TimerForm.ShowWindow(action, true); }
+                else if (part == StartPart) { PowerTimer.SetIn(action, TimeSpan.FromMinutes(DurMinutes[dur])); Close(); }
+                else if (part == StopPart) { PowerTimer.Cancel(); Place(); Invalidate(); }
+                else if (part == MorePart) { PowerTimer.Extend(15); Invalidate(); }
+                else if (part == ChangePart) { Close(); PowerTimer.TimerForm.ShowWindow(PowerTimer.Action); }
+                return;
+            }
             if (part == CancelPart) Close();
             else if (part == ConfirmPart)
             {
@@ -186,12 +234,12 @@ namespace PCManager
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            Draw(e.Graphics, k, fonts, chosen, hot);
+            Draw(e.Graphics, k, fonts, chosen, hot, act, dur);
         }
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) fonts.Dispose();
+            if (disposing) { fonts.Dispose(); tick.Dispose(); }
             base.Dispose(disposing);
         }
 
@@ -203,14 +251,54 @@ namespace PCManager
             using (var f = new FontSet(k))
             {
                 g.Clear(Back);
-                Draw(g, k, f, chosen, -1);
+                Draw(g, k, f, chosen, -1, 0, 2);
             }
             return bmp;
         }
 
         static RectangleF S(RectangleF r, float k) { return new RectangleF(r.X * k, r.Y * k, r.Width * k, r.Height * k); }
 
-        static void Draw(Graphics g, float k, FontSet f, int chosen, int hot)
+        // A small rounded button: filled in its colour when picked, an outline otherwise.
+        static void Chip(Graphics g, float k, FontSet f, RectangleF u, string text, bool on, bool isHot, Color c)
+        {
+            var r = S(u, k);
+            using (var p = Gfx.Rounded(r, 6 * k))
+            {
+                using (var b = new SolidBrush(on ? c : Color.FromArgb(isHot ? 46 : 22, 255, 255, 255))) g.FillPath(b, p);
+                using (var pen = new Pen(on ? Gfx.Lighten(c, 0.3f) : Color.FromArgb(isHot ? 150 : 60, 255, 255, 255), 1f * k)) g.DrawPath(pen, p);
+            }
+            var font = f.Tiny;
+            Gfx.TextFit(g, text, font, on ? Color.White : Gfx.InkSoft, r.X + 3 * k, r.Y + (r.Height - font.GetHeight(g)) / 2, r.Width - 6 * k, StringAlignment.Center);
+        }
+
+        static void DrawTimer(Graphics g, float k, FontSet f, int hot, int act, int dur)
+        {
+            using (var pen = new Pen(Color.FromArgb(40, 255, 255, 255), 1f * k)) g.DrawLine(pen, Pad * k, 106 * k, (W - Pad) * k, 106 * k);
+            Gfx.Text(g, "TIMER", f.Tiny, Color.FromArgb(255, 130, 140), (Pad + 2) * k, 110 * k);
+            if (PowerTimer.Active)
+            {
+                var cr = S(CountRect, k);
+                Gfx.SolidCard(g, cr, 9 * k, k, TimerRed, false);
+                string line = "\u23FB  " + PowerTimer.LongText;
+                Gfx.TextFit(g, line, f.Bold, Color.White, cr.X + 6 * k, cr.Y + (cr.Height - f.Bold.GetHeight(g)) / 2, cr.Width - 12 * k, StringAlignment.Center);
+                string at = "at " + PowerTimer.End.ToString("t") + (PowerTimer.End.Date != DateTime.Today ? " tomorrow" : "") + " \u00B7 warning 10 min before";
+                Gfx.TextFit(g, at, f.Tiny, Gfx.InkSoft, Pad * k, 167 * k, (W - 2 * Pad) * k, StringAlignment.Center);
+                string[] names = { "Cancel", "+15 min", "Change..." };
+                for (int i = 0; i < 3; i++) Chip(g, k, f, RunRect(i), names[i], false, hot == StopPart + i, TimerRed);
+                return;
+            }
+            for (int i = 0; i < 3; i++) Chip(g, k, f, ActRect(i), PowerTimer.ActionNames[i], act == i, hot == ActPart + i, TimerRed);
+            for (int i = 0; i < DurNames.Length; i++) Chip(g, k, f, DurRect(i), DurNames[i], dur == i, hot == DurPart + i, Color.FromArgb(120, 70, 80));
+            Chip(g, k, f, CustomRect, "Custom...", false, hot == CustomPart, TimerRed);
+            Chip(g, k, f, AtRect, "At a time...", false, hot == AtPart, TimerRed);
+            var sr = S(StartRect, k);
+            Gfx.SolidCard(g, sr, sr.Height / 2, k, TimerRed, hot == StartPart);
+            var end = DateTime.Now.AddMinutes(DurMinutes[dur]);
+            string verb = act == 1 ? "restarts" : act == 2 ? "sleeps" : "shuts down";
+            Gfx.TextFit(g, "Start \u00B7 " + verb + " at " + end.ToString("t"), f.SmallBold, Color.White, sr.X + 8 * k, sr.Y + (sr.Height - f.SmallBold.GetHeight(g)) / 2, sr.Width - 16 * k, StringAlignment.Center);
+        }
+
+        static void Draw(Graphics g, float k, FontSet f, int chosen, int hot, int act, int dur)
         {
             Gfx.Prepare(g);
             float h = H(chosen);
@@ -230,6 +318,7 @@ namespace PCManager
                     Gfx.Icon(g, Glyphs[i], new RectangleF(r.X, r.Y + 7 * k, r.Width, 32 * k), Color.White, 22 * k);
                     Gfx.Text(g, Names[i], f.Tiny, Color.White, r.X + r.Width / 2, r.Bottom - 21 * k, StringAlignment.Center);
                 }
+                DrawTimer(g, k, f, hot, act, dur);
                 return;
             }
 

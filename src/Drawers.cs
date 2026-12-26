@@ -1057,8 +1057,8 @@ namespace PCManager
         const int ResetPart = 1, AddrPart = 2, UsedPart = 3, LinkPart = 4, ToolPart = 10; // ToolPart + 0..4 (0 = Network monitor)
 
         // The network tools, a row of buttons under Data used: Live opens the Network monitor, the others their page of the Network tools window.
-        static readonly string[] ToolNames = { "Live", "Ping", "Devices", "Wi-Fi", "Speed" };
-        static readonly Color[] ToolColors = { TCyan, TTeal, TBlue, TViolet, TOrange };
+        static readonly string[] ToolNames = { "Live", "Ping", "Devices", "Wi-Fi", "Speed", "DNS" };
+        static readonly Color[] ToolColors = { TCyan, TTeal, TBlue, TViolet, TOrange, TGreen };
         const double FlipSeconds = 0.4;
 
         // Download is mint/ocean and upload amber everywhere (the widget's Network card too).
@@ -1127,7 +1127,7 @@ namespace PCManager
         protected override void ClickPart(int part, PointF u)
         {
             if (part == ResetPart) app.ConfirmResetNetworkUsage();
-            else if (part >= ToolPart && part < ToolPart + ToolNames.Length) { int page = part - ToolPart; app.CloseDrawers(); if (page == 0) NetMonitorWindow.ShowWindow(); else NetToolsWindow.ShowWindow(page - 1); }
+            else if (part >= ToolPart && part < ToolPart + ToolNames.Length) { int page = part - ToolPart; app.CloseDrawers(); if (page == 0) NetMonitorWindow.ShowWindow(); else if (page == 5) DnsWindow.ShowWindow(); else NetToolsWindow.ShowWindow(page - 1); }
             else if (part >= RangePart && part < RangePart + 3) app.SetHistoryRange(part - RangePart);
             else if (part == AddrPart) { if (OnFull) app.LookUpPublicIp(); else { showPublic = !showPublic; flipAddr = Stopwatch.StartNew(); StartLive(); } }
             else if (part == LinkPart) { showDrops = !showDrops; flipLink = Stopwatch.StartNew(); StartLive(); }
@@ -1158,8 +1158,13 @@ namespace PCManager
                 var u = ToolRect(i);
                 Tile(g, k, u, ToolColors[i], hotPart == ToolPart + i);
                 var r = S(u, k);
-                var tf = g.MeasureString(ToolNames[i], f.SmallBold).Width > r.Width - 6 * k ? f.Tiny : f.SmallBold; // five buttons: a long name drops a size
-                Gfx.TextFit(g, ToolNames[i], tf, Color.White, r.X + 3 * k, r.Y + (r.Height - tf.GetHeight(g)) / 2, r.Width - 6 * k, StringAlignment.Center);
+                // Six buttons: a long name drops a size, or two.
+                var tf = g.MeasureString(ToolNames[i], f.SmallBold).Width <= r.Width - 4 * k ? f.SmallBold : f.Tiny;
+                using (var smaller = new Font(f.Tiny.FontFamily, f.Tiny.Size * 0.82f, FontStyle.Bold, f.Tiny.Unit))
+                {
+                    if (g.MeasureString(ToolNames[i], tf).Width > r.Width - 4 * k) tf = smaller;
+                    Gfx.TextFit(g, ToolNames[i], tf, Color.White, r.X + 1 * k, r.Y + (r.Height - tf.GetHeight(g)) / 2, r.Width - 2 * k, StringAlignment.Center);
+                }
             }
             Gfx.Text(g, "Counted while PC Manager runs.", f.Tiny, Gfx.InkSoft, (Pad + 2) * k, (FootY + 6) * k);
             PillButton(g, k, ResetRect, "Reset", TRed, hotPart == ResetPart);

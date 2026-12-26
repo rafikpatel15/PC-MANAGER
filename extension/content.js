@@ -65,6 +65,7 @@
     video: 'M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z',
     audio: 'M12 3v10.6A4 4 0 1 0 14 17V7h4V3h-6z',
     folder: 'M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z',
+    subs: 'M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM4 12h4v2H4v-2zm10 6H4v-2h10v2zm6 0h-4v-2h4v2zm0-4H10v-2h10v2z',
   };
   function icon(name, size = 16) {
     const ns = 'http://www.w3.org/2000/svg';
@@ -113,6 +114,11 @@
     .item.folder { justify-content: flex-start; color: #c9c9d6; }
     .sep { height: 1px; background: #2f2f3c; margin: 5px 4px; }
     .note-row { padding: 8px 10px; font-size: 12px; color: #8e8ea4; word-break: break-word; }
+    .subs .group span:last-child { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 500; color: #6f6f86; }
+    .subs .item.done small { color: #5fd38d; }
+    .more { display: flex; width: 100%; align-items: center; gap: 6px; padding: 7px 10px; border: 0; border-radius: 8px;
+      background: none; cursor: pointer; text-align: left; color: #b8b8c8; font-size: 12px; }
+    .more:hover, .more:focus-visible { background: #2c2b3b; }
     .menu { width: 268px; }
     .menu.wide { width: 450px; }
     .menu.wide .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 6px; }
@@ -412,6 +418,9 @@
         item(convert, o.label, 'every song', { playlist: true, preset: o.preset, label: 'Playlist · ' + o.label });
     }
     menu.appendChild(cols);
+    // Subtitles (videos only): filled in once the probe says which the video has.
+    const subs = el('div', 'subs');
+    menu.appendChild(subs);
     menu.appendChild(el('div', 'sep'));
     const folder = el('button', 'item folder');
     folder.type = 'button';
@@ -453,6 +462,7 @@
         shown++;
       }
       if (!shown) for (const o of FALLBACK_OPTIONS) if (info.video || !o.video) item(site, o.label, o.note, { preset: o.preset, label: o.label });
+      if (info.video && Array.isArray(p.subtitles)) fillSubtitles(subs, p, place);
       loading.remove();
       place();
     }).catch((err) => {
@@ -462,6 +472,59 @@
       for (const o of FALLBACK_OPTIONS) if (info.video || !o.video) item(site, o.label, o.note, { preset: o.preset, label: o.label });
       place();
     });
+  }
+
+  // The Subtitles section: the creator's own, then automatic captions, then YouTube's translations folded
+  // under one line. A pick saves only an .srt beside the videos, named after the video.
+  function fillSubtitles(box, p, place) {
+    box.appendChild(el('div', 'sep'));
+    const g = el('div', 'group');
+    g.append(icon('subs', 13), el('span', null, 'Subtitles'), el('span', null, 'saved as .srt'));
+    box.appendChild(g);
+    const list = p.subtitles;
+    if (!list.length) { box.appendChild(el('div', 'note-row', 'This video has no subtitles.')); return; }
+    const row = (s, parent) => {
+      const b = el('button', 'item');
+      b.type = 'button';
+      b.setAttribute('role', 'menuitem');
+      const note = el('small', null, s.translated ? 'translated · SRT' : s.auto ? 'automatic captions · SRT' : 'by the creator · SRT');
+      b.append(el('span', null, s.name), note);
+      b.addEventListener('click', async () => {
+        if (b.disabled) return;
+        b.disabled = true;
+        note.textContent = 'Saving…';
+        try {
+          const r = await api('subtitles', { probeId: p.probeId, lang: s.lang, auto: !!s.auto });
+          b.classList.add('done');
+          note.textContent = 'Saved ✓';
+          if (btn) { btnBusy = true; setLabel('Subtitles saved ✓', 'ok'); setTimeout(() => { btnBusy = false; setLabel('Download'); scheduleHide(); }, 1800); }
+          console.info('[PC Manager] subtitles saved:', r.name);
+        } catch (err) {
+          note.textContent = 'Failed';
+          b.disabled = false;
+          showError(err);
+        }
+      });
+      parent.appendChild(b);
+    };
+    const own = list.filter((s) => !s.translated);
+    const translated = list.filter((s) => s.translated);
+    for (const s of own) row(s, box);
+    if (!own.length) box.appendChild(el('div', 'note-row', 'No subtitles in the video’s own language.'));
+    if (translated.length) {
+      const more = el('button', 'more');
+      more.type = 'button';
+      more.textContent = `▸ Translated by YouTube (${translated.length} language${translated.length === 1 ? '' : 's'})`;
+      const fold = el('div');
+      fold.hidden = true;
+      more.addEventListener('click', () => {
+        if (!fold.childElementCount) for (const s of translated) row(s, fold);
+        fold.hidden = !fold.hidden;
+        more.textContent = (fold.hidden ? '▸ ' : '▾ ') + more.textContent.slice(2);
+        place();
+      });
+      box.append(more, fold);
+    }
   }
 
   function showError(err) {

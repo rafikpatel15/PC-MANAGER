@@ -107,6 +107,9 @@ namespace PCManager
                 }
                 list.Add(c);
             }
+            // The power timer, while one runs: its own red card first.
+            if (PowerTimer.Active)
+                list.Insert(0, new Card { Kind = CardKind.Timer, Label = "\u23FB " + PowerTimer.Name(PowerTimer.Action).ToUpperInvariant(), Value = PowerTimer.Clock(PowerTimer.Left), Color = Color.FromArgb(226, 60, 72) });
             return list;
         }
 

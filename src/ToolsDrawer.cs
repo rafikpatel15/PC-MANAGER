@@ -1,5 +1,5 @@
 // PC Manager - the PC tools widget: a pop-out from the Tools card with a button for each tool;
-// each opens a window (Junk cleaner, Uninstaller, Built-in apps, Network monitor, Duplicates, Privacy, Auto actions, Context menu, Registry cleaner, Disk space, App updates). The weekly
+// each opens a window (Junk cleaner, Uninstaller, Built-in apps, Network monitor, Duplicates, Privacy, Auto actions, Context menu, Registry cleaner, Disk space, App updates, DNS switcher, What's using this?, Old devices, Power timer). The weekly
 // report is the Week tab of the Today pop-out. (Network tools are in the Network pop-out, timers in the Calendar pop-out.)
 
 using System;
@@ -48,6 +48,10 @@ namespace PCManager
             list.Add(new Btn { Label = "Registry cleaner", Sub = "leftovers, with undo", Color = TGold, Do = Win(RegistryCleanerWindow.ShowWindow) });
             list.Add(new Btn { Label = "Disk space", Sub = "what fills my drives", Color = TRed, Do = Win(DiskSpaceWindow.ShowWindow) });
             list.Add(new Btn { Label = "App updates", Sub = "update apps (winget)", Color = TCyan, Do = Win(() => AppUpdatesWindow.ShowWindow(app)) });
+            list.Add(new Btn { Label = "DNS switcher", Sub = "faster, safer DNS", Color = TTeal, Do = Win(DnsWindow.ShowWindow) });
+            list.Add(new Btn { Label = "What's using this?", Sub = "who has a file open", Color = TGold, Do = Win(() => WhatsUsingWindow.ShowWindow()) });
+            list.Add(new Btn { Label = "Old devices", Sub = "unplugged ones", Color = TViolet, Do = Win(OldDevicesWindow.ShowWindow) });
+            list.Add(new Btn { Label = "Power timer", Sub = PowerTimer.Active ? PowerTimer.LongText : "shut down later", Color = TRed, Do = Win(() => PowerTimer.TimerForm.ShowWindow()) });
             btns = list;
             rects = new List<RectangleF>();
             float y = Top, colW = (W - 2 * Pad - Gap) / 2;

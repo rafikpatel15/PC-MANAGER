@@ -45,7 +45,7 @@ namespace PCManager
         // What the mouse can be over: a few fixed parts, or a section's body (SectionPart + Sec).
         const int PNone = -1, PHeader = 0, PTitle = 1, PPowerBead = 3,
                   PPrev = 6, PPlay = 7, PNext = 8, PSpeaker = 9, PVolume = 10, PGrip = 11, PFaceBead = 13,
-                  PTodayBead = 15, PLibrary = 16, PAddLink = 17, PNetReset = 18, PToolsBead = 19, PDate = 20, SectionPart = 100;
+                  PTodayBead = 15, PLibrary = 16, PAddLink = 17, PNetReset = 18, PToolsBead = 19, PDate = 20, PPill = 21, SectionPart = 100;
 
         // Each section's colours: its own hue (Tint) running diagonally into a partner hue (Tint2)
         // across its glass panel.
@@ -268,6 +268,7 @@ namespace PCManager
         int HitTest(Point pt)
         {
             var u = new PointF(pt.X / K, pt.Y / K);
+            if (PowerTimer.Active && PillRect.Contains(u)) return PPill;
             for (int i = 0; i < BeadCount; i++)
                 if (RectangleF.Inflate(BeadRect(i), 2, 2).Contains(u)) return BeadParts[i];
             if (GripRect.Contains(u)) return PGrip;
@@ -376,6 +377,7 @@ namespace PCManager
         {
             DrawFrame(g, k);
             DrawBand(g, k);
+            if (PowerTimer.Active) DrawPill(g, k);
             DrawSeparators(g, k);
             foreach (var it in items) DrawSection(g, k, it);
             DrawGrip(g, k);
@@ -406,16 +408,40 @@ namespace PCManager
             g.Restore(state);
         }
 
+        // The power timer's pill: right of the beads, in place of Power, while a timer runs. A click opens
+        // its menu (Cancel, +15 min, Change..., and the power choices).
+        RectangleF PillRect { get { float left = BandLeft + 3 * (BeadD + BeadGap) + 2, h = 26; return new RectangleF(left, BandCy - h / 2, W - 12 - left, h); } }
+
+        void DrawPill(Graphics g, float k)
+        {
+            var u = PillRect;
+            string key = PowerTimer.Clock(PowerTimer.Left) + "|" + (hot == PPill);
+            Cached(g, "pill", S(u, k), 6 * k + 2, key, cg =>
+            {
+                var r = S(u, k);
+                V3Glass.CardShadow(cg, r, r.Height / 2, k);
+                Gfx.SolidCard(cg, r, r.Height / 2, k, Color.FromArgb(226, 60, 72), hot == PPill);
+                string clock = PowerTimer.Clock(PowerTimer.Left);
+                float avail = r.Width - 12 * k;
+                var font = fonts.Bold;
+                string s = Gfx.Measure(cg, "\u23FB " + clock, font) <= avail ? "\u23FB " + clock : clock;
+                if (Gfx.Measure(cg, s, font) > avail) font = fonts.Small;
+                float tw = Gfx.Measure(cg, s, font);
+                V3Glass.ShadowText(cg, s, font, Color.White, r.X + (r.Width - tw) / 2, r.Y + (r.Height - font.GetHeight(cg)) / 2, k);
+            });
+        }
+
         // The title band: the beads.
         void DrawBand(Graphics g, float k)
         {
-            string key = hot + "|" + pressing + "|" + downPart + "|" + BeadLit(PTodayBead) + BeadLit(PToolsBead) + "|" + BeadCount;
+            string key = hot + "|" + pressing + "|" + downPart + "|" + BeadLit(PTodayBead) + BeadLit(PToolsBead) + "|" + BeadCount + "|" + PowerTimer.Active;
             var band = new RectangleF(V3Glass.Bezel, V3Glass.Bezel, W - 2 * V3Glass.Bezel, BandH + 1);
             Cached(g, "band", S(band, k), 2, key, cg =>
             {
                 for (int i = 0; i < BeadCount; i++)
                 {
                     int part = BeadParts[i];
+                    if (part == PPowerBead && PowerTimer.Active) continue; // the pill sits there
                     bool isHot = hot == part, down = isHot && pressing && downPart == part, lit = BeadLit(part);
                     var r = S(BeadRect(i), k);
                     switch (part)
@@ -1713,6 +1739,12 @@ namespace PCManager
                 case PLibrary: Render(); AnchorAt(PanelOf(Box(Sec.Music)).Y); app.OpenPlayerLibrary(); break;
                 case PToolsBead: Render(); AnchorAt(V3Glass.Bezel); app.ToggleTools(); break;
                 case PPowerBead: Render(); app.ShowPowerMenu(ScreenRect(BeadRect(BeadCount - 1))); break;
+                case PPill:
+                    Render();
+                    var pill = PillRect;
+                    var powerAt = ScreenRect(BeadRect(BeadCount - 1));
+                    PowerTimer.ShowMenu(this, new Point((int)(pill.X * K), (int)(pill.Bottom * K) + 2), app.Settings.PowerButton ? (Action)(() => app.ShowPowerMenu(powerAt)) : null);
+                    break;
                 case PDate: Render(); AnchorAt(PanelOf(Box(Sec.System)).Y); app.ToggleCalendar(); break;
                 case PPrev: Render(); p.Prev(); break;
                 case PNext: Render(); p.Next(); break;

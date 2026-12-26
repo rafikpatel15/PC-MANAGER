@@ -593,7 +593,12 @@ namespace PCManager
                 if (today.Year != holidayYear) LoadHolidays(null);
                 calDrawer.Render();
             }
-            if (tray != null) tray.Text = CastTrayText() ?? TrayText(d.CpuNow, d.Net.Down, d.Net.Up);
+            if (tray != null)
+            {
+                string tip = CastTrayText() ?? TrayText(d.CpuNow, d.Net.Down, d.Net.Up);
+                if (PowerTimer.Active) tip = PowerTimer.TrayLine + "\n" + tip; // the power timer's countdown first
+                tray.Text = tip.Length > 63 ? tip.Substring(0, 63) : tip;
+            }
             if (taskbarStrip != null && !taskbarStrip.IsDisposed && !locked) taskbarStrip.Render();
             CheckReminders();
             if (DateTime.Now.Minute != upcomingMinute) { upcomingMinute = DateTime.Now.Minute; RefreshUpcoming(); }
@@ -1359,6 +1364,25 @@ namespace PCManager
             Settings.Save();
         }
 
+        // Right-click > What's using this? is added once by itself (only for an installed copy, so test
+        // builds don't put their own path in the menu); after that it's the user's to switch in Context menu.
+        void AddWhatsUsingOnce()
+        {
+            try
+            {
+                string flag = Path.Combine(PCManager.Downloads.AppPaths.Data, "whats-using-menu-added");
+                if (File.Exists(flag) || !File.Exists(Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "unins000.exe"))) return;
+                File.WriteAllText(flag, DateTime.Now.ToString("o"));
+                var extra = ContextMenus.Extras.First(x => x.Id == "WhatsUsing");
+                System.Threading.Tasks.Task.Run(() =>
+                {
+                    string err = ContextMenus.SetExtra(extra, true);
+                    if (err != null) Log.Error(new Exception("What's using this? menu: " + err));
+                });
+            }
+            catch (Exception ex) { Log.Error(ex); }
+        }
+
         // ---- buttons --------------------------------------------------------
         public static void Open(string target)
         {
@@ -1571,12 +1595,14 @@ namespace PCManager
             updateTimer.Tick += delegate { QuietUpdateCheck(); };
             updateTimer.Start();
             TimerService.Init(this);
+            PowerTimer.Init(this);
             AutoActions.Load();
             var first = new System.Windows.Forms.Timer { Interval = 45000 };
             first.Tick += delegate { first.Stop(); first.Dispose(); QuietUpdateCheck(); WeeklyDue(); };
             first.Start();
             BrowserRegistration.Register();
             OfferBrowserSetup();
+            AddWhatsUsingOnce();
             PCManager.Downloads.SpeedLimit.BytesPerSecond = Math.Max(0, engine.SpeedLimitKB) * 1024L;
             BrowserLink.Refreshed += d => Inform("Link refreshed", d.FileName + " carries on with its new link.");
         }
@@ -1814,6 +1840,14 @@ namespace PCManager
                     SnapPlayer();
                     Save(PowerPanel.Snapshot(PopupK, -1), "power.png");
                     Save(PowerPanel.Snapshot(PopupK, 2), "power-confirm.png");
+                    // A power timer running (read-only: never saved): the panel, the Mini pill and the Full pill.
+                    PowerTimer.Set("shutdown", DateTime.Now.Add(new TimeSpan(1, 24, 37)));
+                    Save(PowerPanel.Snapshot(PopupK, -1), "power-timer-on.png");
+                    main.Render();
+                    Save(main.Snapshot(), "widget-power-timer.png");
+                    full.Render();
+                    Save(full.Snapshot(), "full-power-timer.png");
+                    PowerTimer.Cancel();
                     File.WriteAllText(Path.Combine(snapshotDir, "info.txt"),
                         "Migration: " + Migration.Report + "\r\n" +
                         "Calendar entries: " + Calendar.Items.Count + "\r\n" +

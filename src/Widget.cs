@@ -59,7 +59,7 @@ namespace PCManager
             }
         }
 
-        enum Zone { None, Header, Title, Play, StripButton, Strip, Button, Card, CardWidth, RowHeight, Speaker, Volume, Grip, CastStop, DlOpen }
+        enum Zone { None, Header, Title, Play, StripButton, Strip, Button, Card, CardWidth, RowHeight, Speaker, Volume, Grip, CastStop, DlOpen, PowerPill, PillStop }
 
         FontSet fonts, cardFonts;
         Size pixelSize;
@@ -202,6 +202,46 @@ namespace PCManager
             return new RectangleF(x, HeaderY + (HeaderH - ButtonD) / 2, ButtonD, ButtonD);
         }
 
+        // ---- the power timer's pill: in the band between the beads and Power while a timer runs. Its words
+        // shrink to fit: "⏻ Shuts down in 1:24:37", "⏻ 1:24:37", "1:24:37". The × cancels; the rest opens a menu.
+        RectangleF PillRect
+        {
+            get
+            {
+                float left = X0 + 3 * (ButtonD + ButtonGap), right = app.Settings.PowerButton ? X1 - ButtonD - ButtonGap : X1, h = 28;
+                return new RectangleF(left, HeaderY + (HeaderH - h) / 2, right - left, h);
+            }
+        }
+        bool HasPill { get { return !Bare && PowerTimer.Active && PillRect.Width >= 46; } }
+        bool PillHasStop { get { return PillRect.Width >= 120; } }
+        RectangleF PillStopRect { get { var r = PillRect; return new RectangleF(r.Right - 24, r.Y, 24, r.Height); } }
+
+        void DrawPill(Graphics g, float k)
+        {
+            var u = PillRect;
+            bool stop = PillHasStop;
+            string key = PowerTimer.LongText + "|" + hot + "|" + u.Width.ToString("0.0", CultureInfo.InvariantCulture);
+            Cached(g, "pill", S(u, k), 6 * k + 2, key, cg =>
+            {
+                var r = S(u, k);
+                V3Glass.CardShadow(cg, r, r.Height / 2, k);
+                Gfx.SolidCard(cg, r, r.Height / 2, k, Color.FromArgb(226, 60, 72), hot == Zone.PowerPill);
+                float left = r.X + 10 * k, right = stop ? r.Right - 24 * k : r.Right - 8 * k, avail = right - left;
+                string clock = PowerTimer.Clock(PowerTimer.Left);
+                var font = fonts.Bold;
+                string s = new[] { "\u23FB  " + PowerTimer.LongText, "\u23FB  " + clock, clock }.FirstOrDefault(x => Gfx.Measure(cg, x, font) <= avail);
+                if (s == null) { s = clock; font = fonts.SmallBold; }
+                float tw = Gfx.Measure(cg, s, font);
+                V3Glass.ShadowText(cg, s, font, Color.White, left + Math.Max(0, (avail - tw) / 2), r.Y + (r.Height - font.GetHeight(cg)) / 2, k);
+                if (stop)
+                {
+                    var x = S(PillStopRect, k);
+                    if (hot == Zone.PillStop) Gfx.FillRounded(cg, RectangleF.Inflate(x, -3 * k, -4 * k), 8 * k, Color.FromArgb(60, 255, 255, 255));
+                    Gfx.Text(cg, "\u00D7", fonts.Bold, Color.White, x.X + x.Width / 2 - 2 * k, x.Y + (x.Height - fonts.Bold.GetHeight(cg)) / 2, StringAlignment.Center);
+                }
+            });
+        }
+
         // ---- the LED meter along the bottom, in a recessed track: the speaker (click to mute), the
         // segments (click or drag to set the volume), then the percentage. The wheel anywhere on the
         // widget turns it in 2% steps.
@@ -216,6 +256,7 @@ namespace PCManager
             var u = new PointF(pt.X / K, pt.Y / K);
             for (int i = 0; i < ButtonCount; i++)
                 if (RectangleF.Inflate(ButtonRect(i), 2, 2).Contains(u)) { index = i; return Zone.Button; }
+            if (HasPill && PillRect.Contains(u)) return PillHasStop && PillStopRect.Contains(u) ? Zone.PillStop : Zone.PowerPill;
             if (GripRect.Contains(u)) return Zone.Grip;
             var rects = CardRects();
             for (int i = 0; i < rects.Count; i++)
@@ -405,6 +446,7 @@ namespace PCManager
                 string key = hot + "|" + hotIndex + "|" + pressing + "|" + downZone + "|" + downIndex + "|" + ButtonLit(b);
                 Cached(g, "button" + b, S(ButtonRect(b), k), 6 * k + 2, key, cg => DrawButton(cg, k, b));
             }
+            if (HasPill) DrawPill(g, k);
             if (HasStrip) DrawStrip(g, k);
             if (HasCast) DrawCast(g, k);
             if (HasDl) DrawDl(g, k);
@@ -1130,6 +1172,16 @@ namespace PCManager
                         case TodayButton: app.ToggleToday(); break;
                         default: app.ShowPowerMenu(at); break;
                     }
+                    break;
+                case Zone.PillStop:
+                    PowerTimer.Cancel();
+                    break;
+                case Zone.PowerPill:
+                    Render();
+                    var pr = PillRect;
+                    var pb = ButtonRect(PowerButton);
+                    var pbAt = RectangleToScreen(Rectangle.Round(new RectangleF(pb.X * K, pb.Y * K, pb.Width * K, pb.Height * K)));
+                    PowerTimer.ShowMenu(this, new Point((int)(pr.X * K), (int)(pr.Bottom * K) + 2), () => app.ShowPowerMenu(pbAt));
                     break;
                 case Zone.StripButton:
                     if (index == StripPrev) app.Player.Prev();

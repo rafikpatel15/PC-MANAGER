@@ -310,6 +310,9 @@ namespace PCManager
                 case "media-download":
                     MediaDownload(app, c, id, m);
                     break;
+                case "media-subtitles":
+                    MediaSubtitles(app, c, id, m);
+                    break;
                 case "media-playlist":
                     MediaPlaylist(app, c, id, m);
                     break;
@@ -394,6 +397,33 @@ namespace PCManager
             catch (Exception ex)
             {
                 Bridge.Reply(c, id, new Dictionary<string, object> { { "error", ex is OperationCanceledException ? "Took too long to find the media" : ex.Message } });
+            }
+        }
+
+        // "Subtitles" in the page's Download menu: one track saved as an .srt beside the videos.
+        static async void MediaSubtitles(MonitorApp app, Bridge.Client c, object id, Dictionary<string, object> m)
+        {
+            try
+            {
+                var probe = Media.FindProbe(Bridge.Str(m, "probeId"));
+                var lang = Bridge.Str(m, "lang");
+                if (probe == null || string.IsNullOrEmpty(lang))
+                {
+                    Bridge.Reply(c, id, new Dictionary<string, object> { { "error", "Open the Download menu again, then pick the subtitles" } });
+                    return;
+                }
+                bool auto = Media.Get(m, "auto") is bool b && b;
+                using (var cts = new CancellationTokenSource(TimeSpan.FromMinutes(2)))
+                {
+                    var file = await Media.SaveSubtitles(probe, lang, auto, app.Downloads.Settings.FolderFor("Video"), cts.Token);
+                    Bridge.Reply(c, id, new Dictionary<string, object> { { "file", file }, { "name", Path.GetFileName(file) } });
+                    app.Inform("Subtitles saved", Path.GetFileName(file));
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex);
+                Bridge.Reply(c, id, new Dictionary<string, object> { { "error", ex is OperationCanceledException ? "Took too long to get the subtitles" : ex.Message } });
             }
         }
 

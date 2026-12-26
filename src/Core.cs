@@ -20,9 +20,9 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyDescription("PC Manager")]
 [assembly: System.Reflection.AssemblyCompany("INNOVATION HUB")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (c) 2026 Rafik Patel. MIT License.")]
-[assembly: System.Reflection.AssemblyVersion("2.2.23.0")]
-[assembly: System.Reflection.AssemblyFileVersion("2.2.23.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("2.2.23")] // shown by the installer and About
+[assembly: System.Reflection.AssemblyVersion("2.3.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("2.3.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("2.3.0")] // shown by the installer and About
 
 namespace PCManager
 {
@@ -860,6 +860,14 @@ namespace PCManager
             if (args.Contains("--toggle-hidden", StringComparer.OrdinalIgnoreCase)) { RegTools.ToggleExplorerSetting("hidden"); return; }
             if (args.Contains("--toggle-extensions", StringComparer.OrdinalIgnoreCase)) { RegTools.ToggleExplorerSetting("ext"); return; }
             if (args.Contains("--restart-explorer", StringComparer.OrdinalIgnoreCase)) { RegTools.RestartExplorer(); return; }
+            // Right-click a file or folder > What's using this?: a window of its own (no tray icon, no widget).
+            int wu = Array.FindIndex(args, a => a.StartsWith("--whats-using", StringComparison.OrdinalIgnoreCase));
+            if (wu >= 0)
+            {
+                string target = args[wu].Length > 14 && args[wu][13] == '=' ? args[wu].Substring(14) : wu + 1 < args.Length ? args[wu + 1] : null;
+                WhatsUsingWindow.RunStandalone(target == null ? null : target.Trim('"'));
+                return;
+            }
 
             // Started with Windows: wait two minutes, so the PC settles first. Opened by hand meanwhile,
             // that copy runs at once and this one then finds it running and leaves.

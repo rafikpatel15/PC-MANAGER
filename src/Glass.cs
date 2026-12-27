@@ -172,10 +172,12 @@ namespace PCManager
         // Today amber into orange.
         public static readonly Color[] FaceBead = { C(110, 230, 255), C(30, 170, 240), C(30, 90, 220) };
         public static readonly Color[] ToolsBead = { C(255, 200, 120), C(240, 150, 50), C(190, 100, 20) };
+        // The Downloads bead: orange, pink and violet, always in colour (the user picked it on 2026-12-27).
+        public static readonly Color[] DownloadsBead = { C(255, 176, 58), C(240, 69, 142), C(122, 74, 224) };
         public static readonly Color[] TodayBead = { C(255, 225, 120), C(255, 175, 40), C(235, 110, 20) };
         // Every bead at rest: steel blue, a little lighter than the band.
         public static readonly Color[] PlainBead = { C(150, 190, 235), C(78, 128, 196), C(40, 74, 140) };
-        public const string FullGlyph = "\uE740", MiniGlyph = "\uE73F", HideGlyph = "\uE896", TodayGlyph = "\uE9D2", ToolsGlyph = "\uE713";
+        public const string FullGlyph = "\uE740", MiniGlyph = "\uE73F", HideGlyph = "\uE921", DownloadsGlyph = "\uE896", TodayGlyph = "\uE9D2", ToolsGlyph = "\uE713";
         public const string MusicGlyph = "", PowerGlyph = "";
 
         // A bead in r: hot (under the mouse) brightens it, down (pressed) deepens it, lit (its
@@ -191,7 +193,7 @@ namespace PCManager
         {
             // All beads wear one calm steel blue, so they don't compete with the cards; a bead takes
             // its own colour only for a state: lit (its pop-out open), or Power under the mouse (red).
-            if (!lit && !(isHot && c == PowerBead)) c = PlainBead;
+            if (!lit && !(isHot && c == PowerBead) && c != DownloadsBead) c = PlainBead;
             float lift = down ? -0.18f : isHot ? 0.16f : 0;
             Func<Color, Color> tone = x => lift >= 0 ? Gfx.Lighten(x, lift) : Gfx.Mix(x, Color.Black, -lift);
             Color top = tone(c[0]), mid = tone(c[1]), bottom = tone(c[2]);

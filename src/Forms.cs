@@ -257,7 +257,7 @@ namespace PCManager
             int y = 10;
             var cardChecks = new List<CheckBox>();
             AddSection("FULL MONITOR", Theme.Magenta, y);
-            string[] fullCards = { "System", "Battery", "Weather", "Network", "Music", "Volume", "Downloads" };
+            string[] fullCards = { "System", "Battery", "Weather", "Network", "Music", "Volume" }; // no Downloads card since 2.3.5
             for (int i = 0; i < fullCards.Length; i++)
             {
                 string card = fullCards[i];

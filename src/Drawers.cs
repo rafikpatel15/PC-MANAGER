@@ -1053,12 +1053,14 @@ namespace PCManager
     // over when clicked and back when clicked again. It's redrawn once a second while open.
     class NetworkDrawer : Drawer
     {
-        const float W = 300, Pad = 14, Gap = 8, Row1 = 44, SpeedH = 78, IpH = 72, UsedH = 124, ToolH = 40;
-        const int ResetPart = 1, AddrPart = 2, UsedPart = 3, LinkPart = 4, ToolPart = 10; // ToolPart + 0..4 (0 = Network monitor)
+        const float W = 300, Pad = 14, Gap = 8, Row1 = 44, SpeedH = 78, IpH = 72, ToolH = 50;
+        const int ResetPart = 1, AddrPart = 2, UsedPart = 3, LinkPart = 4, ToolPart = 10; // ToolPart + 0..5
 
-        // The network tools, a row of buttons under Data used: Live opens the Network monitor, the others their page of the Network tools window.
-        static readonly string[] ToolNames = { "Live", "Ping", "Devices", "Wi-Fi", "Speed", "DNS" };
-        static readonly Color[] ToolColors = { TCyan, TTeal, TBlue, TViolet, TOrange, TGreen };
+        // Two rows of labelled buttons since 2026-12-27, when the Network monitor and DNS switcher left PC tools.
+        static readonly string[] ToolNames = { "Network monitor", "DNS switcher", "Speed test", "Ping", "Devices", "Wi-Fi passwords" };
+        static readonly string[] ToolIcons = { "\uE9D2", "\uE774", "\uEC4A", "\uE968", "\uE772", "\uE701" };
+        static readonly Color[] ToolColors = { TCyan, TTeal, TOrange, TGreen, TBlue, TViolet };
+        static readonly int[] ToolPage = { -1, -2, 3, 0, 1, 2 }; // NetToolsWindow page; -1 Network monitor, -2 DNS switcher
         const double FlipSeconds = 0.4;
 
         // Download is mint/ocean and upload amber everywhere (the widget's Network card too).
@@ -1084,10 +1086,12 @@ namespace PCManager
         float Row3 { get { return Row2 + IpH + Gap; } }
         RectangleF AddrRect { get { return new RectangleF(Pad, Row2, Half, IpH); } }
         RectangleF LinkRect { get { return new RectangleF(Pad + Half + Gap, Row2, Half, IpH); } }
+        // Data used is one short tile; flipped to its history graph it grows to full height.
+        float UsedH { get { return showHistory ? 124 : 66; } }
         RectangleF UsedRect { get { return new RectangleF(Pad, Row3, W - 2 * Pad, UsedH); } }
         float Row4 { get { return Row3 + UsedH + Gap; } }
-        RectangleF ToolRect(int i) { int n = ToolNames.Length; float w = (W - 2 * Pad - (n - 1) * Gap) / n; return new RectangleF(Pad + i * (w + Gap), Row4, w, ToolH); }
-        float FootY { get { return Row4 + ToolH + 10; } }
+        RectangleF ToolRect(int i) { float w = (W - 2 * Pad - 2 * Gap) / 3; return new RectangleF(Pad + i % 3 * (w + Gap), Row4 + i / 3 * (ToolH + Gap), w, ToolH); }
+        float FootY { get { return Row4 + 2 * ToolH + Gap + 10; } }
         float H { get { return FootY + 26 + Pad; } }
         RectangleF ResetRect { get { return new RectangleF(W - Pad - 76, FootY, 76, 26); } }
 
@@ -1127,11 +1131,11 @@ namespace PCManager
         protected override void ClickPart(int part, PointF u)
         {
             if (part == ResetPart) app.ConfirmResetNetworkUsage();
-            else if (part >= ToolPart && part < ToolPart + ToolNames.Length) { int page = part - ToolPart; app.CloseDrawers(); if (page == 0) NetMonitorWindow.ShowWindow(); else if (page == 5) DnsWindow.ShowWindow(); else NetToolsWindow.ShowWindow(page - 1); }
+            else if (part >= ToolPart && part < ToolPart + ToolNames.Length) { int page = ToolPage[part - ToolPart]; app.CloseDrawers(); if (page == -1) NetMonitorWindow.ShowWindow(); else if (page == -2) DnsWindow.ShowWindow(); else NetToolsWindow.ShowWindow(page); }
             else if (part >= RangePart && part < RangePart + 3) app.SetHistoryRange(part - RangePart);
             else if (part == AddrPart) { if (OnFull) app.LookUpPublicIp(); else { showPublic = !showPublic; flipAddr = Stopwatch.StartNew(); StartLive(); } }
             else if (part == LinkPart) { showDrops = !showDrops; flipLink = Stopwatch.StartNew(); StartLive(); }
-            else if (part == UsedPart) { showHistory = !showHistory; flipUsed = Stopwatch.StartNew(); StartLive(); }
+            else if (part == UsedPart) { showHistory = !showHistory; flipUsed = Stopwatch.StartNew(); StartLive(); Follow(true); }
         }
 
         protected override void Draw(Graphics g, float k)
@@ -1158,13 +1162,15 @@ namespace PCManager
                 var u = ToolRect(i);
                 Tile(g, k, u, ToolColors[i], hotPart == ToolPart + i);
                 var r = S(u, k);
-                // Six buttons: a long name drops a size, or two.
-                var tf = g.MeasureString(ToolNames[i], f.SmallBold).Width <= r.Width - 4 * k ? f.SmallBold : f.Tiny;
-                using (var smaller = new Font(f.Tiny.FontFamily, f.Tiny.Size * 0.82f, FontStyle.Bold, f.Tiny.Unit))
-                {
-                    if (g.MeasureString(ToolNames[i], tf).Width > r.Width - 4 * k) tf = smaller;
-                    Gfx.TextFit(g, ToolNames[i], tf, Color.White, r.X + 1 * k, r.Y + (r.Height - tf.GetHeight(g)) / 2, r.Width - 2 * k, StringAlignment.Center);
-                }
+                // An icon over the name; a name too wide for one line goes onto two.
+                string name = ToolNames[i];
+                string[] lines = Gfx.Measure(g, name, f.Tiny) > r.Width - 8 * k && name.Contains(" ")
+                    ? new[] { name.Substring(0, name.LastIndexOf(' ')), name.Substring(name.LastIndexOf(' ') + 1) } : new[] { name };
+                float lh = f.Tiny.GetHeight(g) * 0.92f, iconH = 17 * k;
+                float top = r.Y + (r.Height - iconH - lines.Length * lh) / 2;
+                Gfx.Icon(g, ToolIcons[i], new RectangleF(r.X, top, r.Width, iconH), Color.White, 13 * k);
+                for (int li = 0; li < lines.Length; li++)
+                    Gfx.TextFit(g, lines[li], f.Tiny, Color.White, r.X + 2 * k, top + iconH + li * lh, r.Width - 4 * k, StringAlignment.Center);
             }
             Gfx.Text(g, "Counted while PC Manager runs.", f.Tiny, Gfx.InkSoft, (Pad + 2) * k, (FootY + 6) * k);
             PillButton(g, k, ResetRect, "Reset", TRed, hotPart == ResetPart);
@@ -1268,10 +1274,11 @@ namespace PCManager
             var s = app.Settings;
             Tile(g, k, u, TTeal, hot);
             TileLabel(g, k, u, "Data used");
-            Used(g, k, u.X + 10, u.Y + 30, "Today", s.NetTodayDown, s.NetTodayUp);
-            Used(g, k, u.X + u.Width / 2 + 4, u.Y + 30, "Since " + s.NetSince.ToString("d MMM", CultureInfo.CurrentCulture), s.NetTotalDown, s.NetTotalUp);
+            // One short tile: two columns, each a title over "down  up".
+            Used(g, k, u.X + 10, u.Y + 25, "Today", s.NetTodayDown, s.NetTodayUp);
+            Used(g, k, u.X + u.Width / 2 + 4, u.Y + 25, "Since " + s.NetSince.ToString("d MMM", CultureInfo.CurrentCulture), s.NetTotalDown, s.NetTotalUp);
             using (var pen = new Pen(Color.FromArgb(70, 255, 255, 255), 1f * k))
-                g.DrawLine(pen, (u.X + u.Width / 2 - 4) * k, (u.Y + 34) * k, (u.X + u.Width / 2 - 4) * k, (u.Bottom - 14) * k);
+                g.DrawLine(pen, (u.X + u.Width / 2 - 4) * k, (u.Y + 28) * k, (u.X + u.Width / 2 - 4) * k, (u.Bottom - 8) * k);
         }
 
         // Download and upload over the last minute, hour or day.
@@ -1308,10 +1315,9 @@ namespace PCManager
 
         void Used(Graphics g, float k, float x, float y, string title, long down, long up)
         {
-            float w = (W - 2 * Pad) / 2 - 20;
-            Gfx.TextFit(g, title, fonts.SmallBold, Color.FromArgb(225, 255, 255, 255), x * k, y * k, w * k);
-            Big(g, Fmt.Down + " " + Fmt.Bytes(down), 19 * k, 12 * k, Color.White, x * k, (y + 20) * k, w * k);
-            Big(g, Fmt.Up + " " + Fmt.Bytes(up), 15 * k, 11 * k, Color.FromArgb(235, 255, 255, 255), x * k, (y + 46) * k, w * k);
+            float w = (W - 2 * Pad) / 2 - 18;
+            Gfx.TextFit(g, title, fonts.Tiny, Color.FromArgb(225, 255, 255, 255), x * k, y * k, w * k);
+            Big(g, Fmt.Down + " " + Fmt.Bytes(down) + "  " + Fmt.Up + " " + Fmt.Bytes(up), 15 * k, 10 * k, Color.White, x * k, (y + 16) * k, w * k);
         }
     }
 
@@ -1321,7 +1327,7 @@ namespace PCManager
     class SystemDrawer : Drawer
     {
         const float W = 320, Pad = 14, Gap = 8, Row1 = 44, TopH = 80, MemH = 84, DriveH = 88;
-        const int TaskPart = 1;
+        const int TaskPart = 1, ReportPart = 2;
         static readonly Color[] DriveColors = { TOrange, TPink, TGreen, TViolet, TGold, TRed };
 
         public SystemDrawer(MonitorApp app) : base(app) { }
@@ -1342,6 +1348,8 @@ namespace PCManager
         float FootY { get { int rows = Math.Max(1, (drives.Count + 1) / 2); return DrivesTop + rows * (DriveH + Gap) + 2; } }
         float H { get { return FootY + 28 + Pad; } }
         RectangleF TaskRect { get { return new RectangleF(W - Pad - 128, FootY, 128, 28); } }
+        // The Today / Yesterday / Week report (screen time), moved here from the Full monitor's top bar on 2026-12-27.
+        RectangleF ReportRect { get { return new RectangleF(Pad, FootY, 128, 28); } }
 
         protected override SizeF BaseSize { get { return new SizeF(W, H); } }
 
@@ -1350,11 +1358,12 @@ namespace PCManager
         // Looked at again just before it opens, so it opens at the right height.
         protected override void Opening() { app.Data.RefreshDrives(true); }
 
-        protected override int PartAt(PointF u) { return TaskRect.Contains(u) ? TaskPart : -1; }
+        protected override int PartAt(PointF u) { return TaskRect.Contains(u) ? TaskPart : ReportRect.Contains(u) ? ReportPart : -1; }
 
         protected override void ClickPart(int part, PointF u)
         {
             if (part == TaskPart) { app.CloseDrawers(); MonitorApp.Open("taskmgr.exe"); }
+            else if (part == ReportPart) { app.CloseDrawers(); app.ToggleToday(); }
         }
 
         protected override void Draw(Graphics g, float k)
@@ -1412,6 +1421,7 @@ namespace PCManager
                 TileBar(g, k, u, full);
             }
 
+            PillButton(g, k, ReportRect, "Daily report", TViolet, hotPart == ReportPart);
             PillButton(g, k, TaskRect, "Task Manager", TTeal, hotPart == TaskPart);
         }
 

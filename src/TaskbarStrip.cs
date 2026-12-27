@@ -49,8 +49,8 @@ namespace PCManager
         // Color is the reading's text colour (amber or red when it needs looking at).
         sealed class Card { public CardKind Kind; public string Label, Value, Unit = "", Line2, Unit2 = ""; public Color Color = Color.White; public bool Power; public float W; }
 
-        // The bar behind the sections: deep blue, so white text reads well (the user asked on 2026-12-27).
-        static readonly Color BarColor = Color.FromArgb(22, 46, 118), PowerColor = Color.FromArgb(226, 60, 72);
+        // The bar behind the sections: teal (the user picked it on 2026-12-27 over deep navy, which was too dark).
+        static readonly Color BarColor = Color.FromArgb(0, 122, 108), PowerColor = Color.FromArgb(226, 60, 72);
         static readonly Color Amber = Color.FromArgb(255, 190, 80), Red = Color.FromArgb(255, 112, 112);
         public static readonly string[] TextNames = { "Small", "Normal", "Large", "Extra large" };
 
@@ -74,7 +74,7 @@ namespace PCManager
                 {
                     case CardKind.Cpu:
                         c.Value = d.CpuNow.ToString("0"); c.Unit = "%";
-                        c.Color = d.CpuNow >= 85 ? Red : d.CpuNow >= 60 ? Amber : Color.FromArgb(111, 240, 212);
+                        c.Color = d.CpuNow >= 85 ? Red : d.CpuNow >= 60 ? Amber : Color.White; // white: teal text would vanish on the teal bar
                         break;
                     case CardKind.Memory:
                         c.Label = "RAM"; c.Color = Color.FromArgb(255, 178, 210);
@@ -178,7 +178,8 @@ namespace PCManager
             // Sizes, in pixels. Network: the download 2.5x the upload, units tiny. Others: a tiny label over
             // the reading (none on Small). Each shrinks to fit the bar's height at the larger text sizes.
             float down = Math.Min(0.55f * ch * ts, room / (Cap * 1.4f + 0.15f)), upPx = down / 2.5f, unit = Math.Min(5.6f * k * ts, upPx);
-            float val = z == 0 ? Math.Min(0.62f * ch * ts, room / Cap) : Math.Min(0.44f * ch * ts, room / (Cap + 0.12f + Cap * 0.34f)), lab = z == 0 ? 0 : Math.Max(6.5f * k, val * 0.34f);
+            // The other readings (CPU first) as big as the download number, the label about a third of that (the user asked for a bigger CPU).
+            float val = z == 0 ? Math.Min(0.62f * ch * ts, room / Cap) : Math.Min(0.55f * ch * ts, room / (Cap + 0.12f + Cap * 0.36f)), lab = z == 0 ? 0 : Math.Max(7.5f * k, val * 0.36f);
             Font fDown = Px(down, true), fDownArrow = Px(down * 0.6f, true), fUp = Px(upPx, false), fUpArrow = Px(upPx, false), fUnit = Px(unit, false);
             Font fVal = Px(val, true), fValUnit = Px(val * 0.45f, true), fLab = Px(Math.Max(1, lab), true);
 

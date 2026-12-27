@@ -2,7 +2,7 @@
 
 One Windows app for everyday PC care: a live desktop monitor, a download manager that works with your browser, a music player, casting of all PC sound to Google speakers, and a set of PC tools: junk cleaner, uninstaller, network monitor and more.
 
-**Current version: 2.3.4** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
+**Current version: 2.3.5** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
 
 - Built on .NET Framework 4.8, which is already part of Windows 10 and 11, so there is nothing else to install.
 - It stays light: no background services, and parts like the Network monitor do nothing until you start them.
@@ -33,18 +33,18 @@ One Windows app for everyday PC care: a live desktop monitor, a download manager
 The monitor has two views. Choose one in **Settings > General > Layout**, or right-click the widget.
 
 ### Full
-A tall frosted-glass panel on the desktop. Its top-left button (an arrow into a bar) hides it into the taskbar strip; click the strip to bring it back:
+A tall frosted-glass panel on the desktop. Its top bar has, from the left: a minimize button (hides it into the taskbar strip; click the strip to bring it back), a rainbow **Downloads** button that opens the Downloads window (an orange badge counts running downloads), PC tools and Power:
 - **CPU tile:** load, speed in GHz, and up time.
 - **Date tile:** a red dot shows how many things are on today, and a white dot means something later this week. Click it for the calendar.
 - **Battery section** (laptops only).
 - **Network:** a big blue Download tile, the local IP, and a yellow Upload tile.
 - **Weather and Volume cards.**
 - **Music row:** a slim row under Volume, shown only while music plays: song, artist, a small spectrum, previous/play/next and progress.
-- **Downloads card:** each download with its progress.
 - While a power timer runs, a red countdown pill takes the Power button's place in the top band.
 
 ### Taskbar only
-- One deep-blue glass bar drawn inside the Windows taskbar, just left of the tray, split into sections by thin lines. Each section has a tiny label over a big reading in its own colour (CPU teal, turning amber or red when busy).
+- One teal glass bar drawn inside the Windows taskbar, just left of the tray, split into sections by thin lines. Each section has a small label over a big reading (CPU in white, turning amber or red when busy).
+- Network: the download speed large, the upload small under it, and tiny Kbps / Mbps / Gbps units.
 - Pick the sections in **Settings > Widgets > Taskbar monitor**: CPU, Memory, Network, Weather, Disk space, Battery, Ping, Up time and Timer.
 - Three bar sizes: Small (reading only), Medium (label over the reading) and Large. Four text sizes: Small, Normal, Large and Extra large.
 - Left-click shows or hides the widget. Right-click opens its menu.
@@ -53,13 +53,13 @@ A tall frosted-glass panel on the desktop. Its top-left button (an arrow into a 
 
 ### Pop-outs
 Click a card for more. Pop-outs never repeat what the card already shows.
-- **System:** memory and drives.
-- **Network:** public IP, ping, data used today, the adapter and its link speed, plus buttons for the Network tools (Ping, Devices, Wi-Fi, Speed, DNS) and the Live network monitor.
+- **System:** memory and drives, with **Daily report** (the Today pop-out) and **Task Manager** buttons.
+- **Network:** public IP, ping, a short data-used tile, the adapter and its link speed, plus six labelled buttons: Network monitor, DNS switcher, Speed test, Ping, Devices and Wi-Fi passwords.
 - **Power** (the power button): Sleep, Restart and Shut down, each asking first, and the **power timer** (see [Power timer](#power-timer)).
 - **Weather:** forecast, feels-like, humidity, wind, air quality, sunrise and sunset.
 - **Calendar:** the month and your agenda, with quick timers.
 - **Volume / Speakers:** sound output, casting, and the music library.
-- **Today:** Today / Yesterday / Week tabs with time in use, CPU, memory, data and the busiest apps. Week opens the weekly report.
+- **Today** (from the System pop-out's Daily report button): Today / Yesterday / Week tabs with time in use, CPU, memory, data and the busiest apps. Week opens the weekly report.
 - **PC tools:** a button for each tool (see [PC tools](#pc-tools)).
 
 The tray menu is kept short: Downloads, PC tools, Settings, Exit.
@@ -176,25 +176,21 @@ The tray menu is kept short: Downloads, PC tools, Settings, Exit.
 
 ## PC tools
 
-Open **PC tools** from the Tools card or the tray. The tools are sorted into five coloured groups: **Clean up** (Junk cleaner, Disk space, Duplicates, Registry cleaner), **Apps** (Uninstaller, App updates, Built-in apps), **Windows** (Privacy, Context menu, What's using this?, Old devices), **Network** (Network monitor, DNS switcher) and **Automate** (Power timer, Auto actions). Each tool opens its own window in one click.
+Open **PC tools** from the Tools card or the tray. The tools are sorted into three coloured groups: **Clean up** (Junk cleaner, Disk space, Duplicates, Registry cleaner), **Apps** (Uninstaller, App updates, Built-in apps) and **Windows** (Privacy, Context menu, What's using this?, Old devices). Each tool opens its own window in one click. The Network monitor and DNS switcher are in the Network pop-out (see [Network tools](#network-tools)); the power timer is in the Power pop-out.
 
 | Tool | What it does |
 |---|---|
 | **Junk cleaner** | Finds temp files, Windows Update downloads, crash dumps, thumbnail and browser caches, and the Recycle Bin. Scan first, then tick what to delete. |
 | **Uninstaller** | Lists installed apps with size and install date, and runs each app's own uninstaller. Afterwards it offers the folders and registry keys left behind. Registry keys are backed up first, and shared or system folders are never touched. |
 | **Built-in apps** | Removes Windows' Store-type apps for your account (Xbox, Clipchamp, News, Solitaire…). Core parts of Windows are never listed. "Get it back" opens the Store page. |
-| **Network monitor** | Does nothing until you press Start. Then it shows a live download/upload graph, the apps that are online, and each app's connections: site, company, IP, what the port is for, count, time and state. It also has Show closed, search and a details line. |
 | **Duplicates** | Finds files with exactly the same content (size, then a quick hash, then a full SHA-256). **Tick extras** keeps the oldest copy. Never removes every copy of a file. Removed files go to the Recycle Bin. |
 | **Privacy** | Switches for what Windows shares and shows: advertising ID, tips and ads, Copilot, Recall, Bing in Start search, activity history and more. Off puts Windows' default back. |
-| **Auto actions** | "When this happens, do that" rules (see [Alerts and auto actions](#alerts-and-auto-actions)). |
 | **Context menu** | Switches right-click menu items off and on for the desktop, files, folders, drives, This PC, the Recycle Bin, Send to and Windows' own items. Adds extras such as *PowerShell here*, *Take ownership* and *Show/hide hidden files*. Can bring back the full Windows 10 style menu on Windows 11. |
 | **Registry cleaner** | Finds leftovers of uninstalled programs that point at missing files. Saves a backup before removing anything, and **Undo** puts it back. |
 | **Disk space** | Shows what fills a drive or folder, biggest first, plus a Biggest files list. Deleted files go to the Recycle Bin. |
 | **App updates** | Updates installed apps through Windows' own winget, one at a time or all together, with a log. |
-| **DNS switcher** | Shows the DNS each connected adapter uses, and switches to Automatic, Cloudflare (1.1.1.1), Google (8.8.8.8), Quad9, Cloudflare Family or your own. **Test speed** times each one and marks the fastest; **Flush DNS** empties Windows' DNS cache. Windows asks for administrator rights once per switch. Also in the Network pop-out. |
 | **What's using this?** | Which programs have a file or folder open, when Windows says it's in use. Drop a file or folder on the window, browse for it or paste its path. **Close it nicely**, **Force close** (asks first) or **Show in folder**. Folders are checked file by file (up to 3,000). **Check as administrator** also finds other accounts' programs and services. |
 | **Old devices** | Devices Windows remembers that aren't connected now (like Device Manager's hidden devices): name, type, when last connected, driver. **Tick old ones (6+ months)**, then **Remove**: it's Device Manager's Uninstall device, in one administrator run; drivers stay, so plugging one in again sets it up again. Connected devices are never listed, and Windows' own entries are hidden unless you show them. |
-| **Power timer** | Shut down, restart or sleep later (see [Power timer](#power-timer)). |
 
 **Weekly report:** seven days of time in use, CPU, memory, data and the busiest apps, plus what's on disk and what starts with Windows. It opens as one page. Open it from the Today pop-out's Week tab.
 
@@ -207,7 +203,8 @@ Open them from the buttons in the Network pop-out.
 - **Devices:** who is on your network, with as much as can be found out about each device.
 - **Wi-Fi:** the Wi-Fi passwords this PC has saved.
 - **Speed test:** Cloudflare's public speed server, 6 connections at once like the big speed tests. The start-up is left out and the result is the 90th percentile of the 1-second speeds, shown in Mbps, the same unit as the widget and Task Manager. Uses up to 300 MB.
-- **DNS:** the DNS switcher (see [PC tools](#pc-tools)).
+- **Network monitor:** Does nothing until you press Start. Then it shows a live download/upload graph, the apps that are online, and each app's connections: site, company, IP, what the port is for, count, time and state. It also has Show closed, search and a details line.
+- **DNS switcher:** Shows the DNS each connected adapter uses, and switches to Automatic, Cloudflare (1.1.1.1), Google (8.8.8.8), Quad9, Cloudflare Family or your own. **Test speed** times each one and marks the fastest; **Flush DNS** empties Windows' DNS cache. Windows asks for administrator rights once per switch.
 
 ---
 
@@ -269,6 +266,14 @@ To uninstall, use Windows' **Installed apps**. Your settings stay in `%APPDATA%\
 ## Version history
 
 Newest first. Every release adds its changes here, and features that are removed come out of the list above.
+
+### 2.3.5 · 2026-12-27
+- **Downloads button on the Full monitor:** a rainbow button in the top bar opens the Downloads window, with an orange badge counting running downloads. The “Downloads: None yet” card at the bottom is gone (the download pop-ups already show running downloads).
+- **Minimize button:** the hide-to-taskbar button is now a plain line, so it can't be mixed up with the Downloads arrow.
+- **Daily report moved:** the Today / Yesterday / Week report opens from a Daily report button in the System pop-out, beside Task Manager.
+- **Network pop-out:** a short Data used tile and six labelled buttons: Network monitor, DNS switcher, Speed test, Ping, Devices and Wi-Fi passwords.
+- **PC tools:** three groups (Clean up, Apps, Windows). The Network monitor and DNS switcher moved to the Network pop-out; Power timer and Auto actions left PC tools (the Power pop-out still sets a power timer).
+- **Taskbar strip:** teal instead of deep navy, and a bigger CPU reading in white.
 
 ### 2.3.4 · 2026-12-27
 - **Hide to taskbar button:** the Full monitor's top-left button now shows an arrow into a bar and hides the widget into the taskbar strip (it used to switch to the removed Mini monitor).

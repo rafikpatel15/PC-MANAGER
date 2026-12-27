@@ -1,10 +1,10 @@
-// PC Manager - the PC tools widget: a pop-out from the Tools card. The tools are sorted into five
-// coloured groups (Clean up, Apps, Windows, Network, Automate), each a glossy panel holding small tiles,
-// two to a row; every tile opens its window in one click (Junk cleaner, Disk space, Duplicates, Registry
-// cleaner, Uninstaller, App updates, Built-in apps, Privacy, Context menu, What's using this?, Old
-// devices, Network monitor, DNS switcher, Power timer, Auto actions). The user picked this grouped
-// layout on 2026-12-27 over 15 same-size tiles. The weekly report is the Week tab of the Today pop-out.
-// (Network tools are in the Network pop-out, timers in the Calendar pop-out.)
+// PC Manager - the PC tools widget: a pop-out from the Tools card. The tools are sorted into three
+// coloured groups (Clean up, Apps, Windows), each a glossy panel holding small tiles, two to a row;
+// every tile opens its window in one click (Junk cleaner, Disk space, Duplicates, Registry cleaner,
+// Uninstaller, App updates, Built-in apps, Privacy, Context menu, What's using this?, Old devices).
+// The user picked this grouped layout on 2026-12-27. The weekly report is the Week tab of the Today
+// pop-out. (Network tools, the Network monitor and the DNS switcher are in the Network pop-out, timers
+// in the Calendar pop-out, the power timer in the Power pop-out.)
 
 using System;
 using System.Collections.Generic;
@@ -67,13 +67,9 @@ namespace PCManager
                     B("Context menu", "right-click items", Win(ContextMenuWindow.ShowWindow)),
                     B("What's using this?", "who has a file open", Win(() => WhatsUsingWindow.ShowWindow())),
                     B("Old devices", "unplugged ones", Win(OldDevicesWindow.ShowWindow)) } },
-                new Group { Name = "Network", Color = TCyan, Tools = {
-                    B("Network monitor", "live speed, apps", Win(NetMonitorWindow.ShowWindow)),
-                    B("DNS switcher", "faster, safer DNS", Win(DnsWindow.ShowWindow)) } },
-                new Group { Name = "Automate", Color = TOrange, Tools = {
-                    B("Power timer", PowerTimer.Active ? PowerTimer.LongText : "shut down later", Win(() => PowerTimer.TimerForm.ShowWindow())),
-                    B("Auto actions", AutoActions.Rules.Count + (AutoActions.Rules.Count == 1 ? " rule" : " rules"), Win(AutoActionsWindow.ShowWindow)) } },
             };
+            // Gone on 2026-12-27 (the user's call): Network monitor and DNS switcher live in the Network pop-out;
+            // Automate (Power timer, Auto actions) is dropped; the Power pop-out still sets a power timer.
             btns = new List<Btn>();
             float y = Top, colW = (W - 2 * Pad - 2 * Inner - TileGap) / 2;
             foreach (var grp in groups)

@@ -45,7 +45,7 @@ namespace PCManager
         // What the mouse can be over: a few fixed parts, or a section's body (SectionPart + Sec).
         const int PNone = -1, PHeader = 0, PTitle = 1, PPowerBead = 3,
                   PPrev = 6, PPlay = 7, PNext = 8, PSpeaker = 9, PVolume = 10, PGrip = 11, PFaceBead = 13,
-                  PTodayBead = 15, PLibrary = 16, PAddLink = 17, PNetReset = 18, PToolsBead = 19, PDate = 20, PPill = 21, SectionPart = 100;
+                  PTodayBead = 15, PLibrary = 16, PAddLink = 17, PNetReset = 18, PToolsBead = 19, PDate = 20, PPill = 21, PDownloadsBead = 22, SectionPart = 100;
 
         // Each section's colours: its own hue (Tint) running diagonally into a partner hue (Tint2)
         // across its glass panel.
@@ -160,6 +160,20 @@ namespace PCManager
         const float DownloadsIdleH = 17, DlHeadH = 19, DlRowH = 16;
         const int DlRows = 3;
 
+        // The Downloads bead's badge: how many downloads are running, in an orange dot at its top right.
+        void DownloadsBadge(Graphics g, RectangleF r, float k)
+        {
+            int n = ActiveDownloads().Count;
+            if (n == 0) return;
+            string s = n > 9 ? "9+" : n.ToString();
+            float d = r.Width * 0.46f;
+            var b = new RectangleF(r.Right - d * 0.72f, r.Y - d * 0.22f, d, d);
+            using (var fill = new SolidBrush(Color.FromArgb(255, 122, 26))) g.FillEllipse(fill, b);
+            using (var pen = new Pen(Color.White, 1.3f * k)) g.DrawEllipse(pen, b);
+            using (var f = new Font("Segoe UI", d * 0.62f, FontStyle.Bold, GraphicsUnit.Pixel))
+                Gfx.Text(g, s, f, Color.White, b.X + b.Width / 2, b.Y + (b.Height - f.GetHeight(g)) / 2, StringAlignment.Center);
+        }
+
         // The downloads under way, those moving first, at most DlRows.
         List<DownloadItem> ActiveDownloads()
         {
@@ -196,7 +210,8 @@ namespace PCManager
                 if (s == Sec.Calendar) continue; // the date sits beside the CPU tile now; the agenda opens from it
                 if (s == Sec.Music && !music) continue;
                 if (s == Sec.Battery && !app.Data.HasBattery) continue; // a battery section only on laptops
-                if (!app.Settings.FullShows(s.ToString())) continue; // turned off in Settings > General
+                if (s == Sec.Downloads) continue; // gone since 2.3.5: the download pop-ups show running ones, the top bar's Downloads button opens the window
+                if (!app.Settings.FullShows(s.ToString())) continue; // turned off in Settings > Widgets
                 if (items.Count > 0) y += Gap;
                 float h = SecHeight(s);
                 items.Add(new Item { Kind = s, Box = new RectangleF(X0, y, CW, h) });
@@ -217,9 +232,10 @@ namespace PCManager
 
         float BandCy { get { return V3Glass.Bezel + 0.5f + BandH / 2; } }
         const float BandLeft = 12; // where the band's first bead sits
-        // The band's beads: the other face, Today and PC tools from the left, and Power (when on in
-        // Settings) at the right end. No player bead: the Volume card's Speakers pop-out opens the library.
-        static readonly int[] BeadParts = { PFaceBead, PTodayBead, PToolsBead, PPowerBead };
+        // The band's beads, from the left, then Power (when on in Settings) at the right end. No player
+        // bead: the Volume card's Speakers pop-out opens the library.
+        // Hide to taskbar, Downloads (the Today report moved to the System pop-out on 2026-12-27), Tools, Power.
+        static readonly int[] BeadParts = { PFaceBead, PDownloadsBead, PToolsBead, PPowerBead };
         int BeadCount { get { return 3 + (app.Settings.PowerButton ? 1 : 0); } }
         RectangleF BeadRect(int i)
         {
@@ -434,7 +450,7 @@ namespace PCManager
         // The title band: the beads.
         void DrawBand(Graphics g, float k)
         {
-            string key = hot + "|" + pressing + "|" + downPart + "|" + BeadLit(PTodayBead) + BeadLit(PToolsBead) + "|" + BeadCount + "|" + PowerTimer.Active;
+            string key = hot + "|" + pressing + "|" + downPart + "|" + BeadLit(PToolsBead) + "|" + ActiveDownloads().Count + "|" + BeadCount + "|" + PowerTimer.Active;
             var band = new RectangleF(V3Glass.Bezel, V3Glass.Bezel, W - 2 * V3Glass.Bezel, BandH + 1);
             Cached(g, "band", S(band, k), 2, key, cg =>
             {
@@ -447,6 +463,7 @@ namespace PCManager
                     switch (part)
                     {
                         case PFaceBead: V3Glass.Bead(cg, r, k, V3Glass.FaceBead, V3Glass.HideGlyph, 0.5f, isHot, down, lit); break;
+                        case PDownloadsBead: V3Glass.Bead(cg, r, k, V3Glass.DownloadsBead, V3Glass.DownloadsGlyph, 0.5f, isHot, down, lit); DownloadsBadge(cg, r, k); break;
                         case PTodayBead: V3Glass.Bead(cg, r, k, V3Glass.TodayBead, V3Glass.TodayGlyph, 0.52f, isHot, down, lit); break;
                         case PToolsBead: V3Glass.Bead(cg, r, k, V3Glass.ToolsBead, V3Glass.ToolsGlyph, 0.52f, isHot, down, lit); break;
                         default: V3Glass.Bead(cg, r, k, false, isHot, down, lit); break;
@@ -1736,6 +1753,7 @@ namespace PCManager
             {
                 case PFaceBead: Render(); app.HideToTaskbar(); break;
                 case PTodayBead: Render(); AnchorAt(V3Glass.Bezel); app.ToggleToday(); break;
+                case PDownloadsBead: Render(); app.CloseDrawers(); app.OpenManager(ManagerTab.Downloads); break;
                 case PLibrary: Render(); AnchorAt(PanelOf(Box(Sec.Music)).Y); app.OpenPlayerLibrary(); break;
                 case PToolsBead: Render(); AnchorAt(V3Glass.Bezel); app.ToggleTools(); break;
                 case PPowerBead: Render(); app.ShowPowerMenu(ScreenRect(BeadRect(BeadCount - 1))); break;

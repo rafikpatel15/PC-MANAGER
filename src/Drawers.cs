@@ -452,17 +452,11 @@ namespace PCManager
     class CalendarDrawer : Drawer
     {
         const float MX = 18, MW = 294, PaperTop = 48, GridTop = 84, CellH = 36;
-        const float W = MX + MW + 18, H = GridTop + 6 * CellH + 6 + 71 + 20 + 24 + 16;
+        const float W = MX + MW + 18, H = GridTop + 6 * CellH + 6 + 68;
         DateTime month = First(DateTime.Today), selected = DateTime.Today;
 
         // Parts: 0..41 the day cells, then these.
-        const int PrevPart = 100, NextPart = 101, TodayPart = 102, AddPart = 103, TimerPart = 110; // TimerPart + 0..5
-
-        // The timers row under the next reminder: quick timers, Pomodoro, and the Timers window.
-        static readonly string[] TimerNames = { "5m", "10m", "25m", "45m", "Pomodoro", "All…" };
-        static readonly int[] TimerMinutes = { 5, 10, 25, 45 };
-        static readonly float[] TimerWidths = { 38, 38, 38, 38, 68, 44 };
-        static readonly Color TimerGold = Color.FromArgb(240, 184, 60);
+        const int PrevPart = 100, NextPart = 101, TodayPart = 102, AddPart = 103;
 
         static readonly Color Coral = MainWidget.DateColor, Pink = MainWidget.EdgeC, Violet = MainWidget.EdgeB;
         // The month is on a faint glass card: light dates, Sundays red, Saturdays blue. Past days
@@ -497,13 +491,6 @@ namespace PCManager
         static readonly RectangleF Paper = new RectangleF(MX - 8, PaperTop, MW + 16, GridTop + 6 * CellH + 6 - PaperTop);
         static readonly RectangleF TodayRect = new RectangleF(MX, Paper.Bottom + 12, 64, 24);
         static readonly RectangleF AddRect = new RectangleF(MX + 72, Paper.Bottom + 12, 70, 24);
-        static readonly float TimerTop = Paper.Bottom + 71;
-        static RectangleF TimerRect(int i)
-        {
-            float x = MX;
-            for (int j = 0; j < i; j++) x += TimerWidths[j] + 5;
-            return new RectangleF(x, TimerTop + 20, TimerWidths[i], 24);
-        }
 
         protected override int PartAt(PointF u)
         {
@@ -511,7 +498,6 @@ namespace PCManager
             if (NextRect.Contains(u)) return NextPart;
             if (TodayRect.Contains(u)) return TodayPart;
             if (AddRect.Contains(u)) return AddPart;
-            for (int i = 0; i < TimerNames.Length; i++) if (TimerRect(i).Contains(u)) return TimerPart + i;
             for (int i = 0; i < 42; i++) if (Cell(i).Contains(u)) return i;
             return -1;
         }
@@ -521,13 +507,6 @@ namespace PCManager
             if (part == PrevPart || part == NextPart) month = month.AddMonths(part == PrevPart ? -1 : 1);
             else if (part == TodayPart) ShowDay(DateTime.Today);
             else if (part == AddPart) { app.OpenCalendar(selected, null, true); return; }
-            else if (part >= TimerPart && part < TimerPart + TimerNames.Length)
-            {
-                int i = part - TimerPart;
-                if (i < TimerMinutes.Length) TimerService.AddMinutes(TimerMinutes[i] + " minute timer", TimerMinutes[i]);
-                else if (TimerNames[i] == "Pomodoro") TimerService.StartPomodoro();
-                else { app.CloseDrawers(); TimersWindow.ShowWindow(); return; }
-            }
             else if (part >= 0 && part < 42)
             {
                 selected = GridStart.AddDays(part);
@@ -636,14 +615,6 @@ namespace PCManager
                 float lw = Gfx.Text(g, "Next  ", f.SmallBold, CalendarStore.ColorOf(next), nx, ny);
                 Gfx.TextFit(g, when + " · " + OneLine(next.Text), f.Small, Gfx.InkSoft, nx + lw, ny, room - lw);
             }
-
-            // Timers: how many are running, then a pill for each quick timer.
-            float tx2 = MX * k, ty2 = TimerTop * k;
-            float tl = Gfx.Text(g, "Timers  ", f.SmallBold, TimerGold, tx2, ty2);
-            int running = TimerService.Items.Count;
-            Gfx.Text(g, running == 0 ? "none running" : running + " running", f.Small, Gfx.InkSoft, tx2 + tl, ty2);
-            for (int i = 0; i < TimerNames.Length; i++)
-                Pill(g, k, TimerRect(i), TimerNames[i], i == 4 ? Red : TimerGold, hotPart == TimerPart + i, false);
         }
 
         static string OneLine(string s) { return s.Replace("\r\n", " / ").Replace("\n", " / ").Trim(); }

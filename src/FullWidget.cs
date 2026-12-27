@@ -31,7 +31,7 @@ namespace PCManager
         // glass; Top before the first section, Gap between sections, Bottom after the last.
         const float W = 200, BandH = 38, X0 = 10, TopGap = 7, Gap = 14, BottomGap = 8;
         const float BeadD = 32, BeadGap = 4;
-        const float WeatherH = 60, SysH = 58, BatteryH = 40, NetworkH = 64, MusicH = 31, VolumeH = 37, DownloadsH = 37;
+        const float WeatherH = 60, SysH = 58, BatteryH = 40, NetworkH = 64, MusicH = 31, VolumeH = 48, DownloadsH = 37;
         const float CalHead = 27, CalWeek = 15, CalRow = 18, CalFoot = 29, CalPad = 7;
         // The music card goes this soon after the music pauses or stops (long enough not to blink
         // between two songs), and the column closes up.
@@ -270,9 +270,12 @@ namespace PCManager
         RectangleF ProgressRect { get { var b = Box(Sec.Music); return new RectangleF(b.X + 5, b.Bottom - 3, b.Width - 10, 2); } }
 
         // The volume section's parts (v3's): the track, the speaker and the LED bar.
-        RectangleF VolTrack { get { var b = Box(Sec.Volume); return new RectangleF(b.X, b.Y + 19, b.Width, 18); } }
-        RectangleF VolSpeaker { get { var t = VolTrack; return new RectangleF(t.X + 3, t.Y + 2, 14, 14); } }
-        RectangleF VolBar { get { var t = VolTrack; var s = VolSpeaker; return new RectangleF(s.Right + 6, t.Y + 5, t.Right - s.Right - 12, t.Height - 8); } }
+        // The volume card: the speaker button beside the heading, then the live area (VolTrack) with the
+        // slider (VolBar) over the level bars (VolLevels).
+        RectangleF VolSpeaker { get { var b = Box(Sec.Volume); return new RectangleF(b.X + 1, b.Y, 16, 16); } }
+        RectangleF VolTrack { get { var b = Box(Sec.Volume); return new RectangleF(b.X, b.Y + 19, b.Width, b.Height - 19); } }
+        RectangleF VolBar { get { var t = VolTrack; return new RectangleF(t.X + 7, t.Y + 4, t.Width - 14, 6); } }
+        RectangleF VolLevels { get { var t = VolTrack; return new RectangleF(t.X + 7, t.Y + 15, t.Width - 14, t.Bottom - t.Y - 16); } }
 
         // The downloads section's parts: the "+" (add a link) at the heading's right, the bar under it.
 
@@ -462,11 +465,11 @@ namespace PCManager
                     var r = S(BeadRect(i), k);
                     switch (part)
                     {
-                        case PFaceBead: V3Glass.Bead(cg, r, k, V3Glass.FaceBead, V3Glass.HideGlyph, 0.5f, isHot, down, lit); break;
-                        case PDownloadsBead: V3Glass.Bead(cg, r, k, V3Glass.DownloadsBead, V3Glass.DownloadsGlyph, 0.5f, isHot, down, lit); DownloadsBadge(cg, r, k); break;
-                        case PTodayBead: V3Glass.Bead(cg, r, k, V3Glass.TodayBead, V3Glass.TodayGlyph, 0.52f, isHot, down, lit); break;
-                        case PToolsBead: V3Glass.Bead(cg, r, k, V3Glass.ToolsBead, V3Glass.ToolsGlyph, 0.52f, isHot, down, lit); break;
-                        default: V3Glass.Bead(cg, r, k, false, isHot, down, lit); break;
+                        case PFaceBead: V3Glass.NeonBead(cg, r, k, V3Glass.NeonCyan, V3Glass.HideGlyph, 0.48f, isHot, down, lit); break;
+                        case PDownloadsBead: V3Glass.NeonBead(cg, r, k, V3Glass.NeonPink, V3Glass.DownloadsGlyph, 0.48f, isHot, down, lit); DownloadsBadge(cg, r, k); break;
+                        case PTodayBead: V3Glass.NeonBead(cg, r, k, V3Glass.NeonCyan, V3Glass.TodayGlyph, 0.5f, isHot, down, lit); break;
+                        case PToolsBead: V3Glass.NeonBead(cg, r, k, V3Glass.NeonViolet, V3Glass.ToolsGlyph, 0.5f, isHot, down, lit); break;
+                        default: V3Glass.NeonBead(cg, r, k, V3Glass.NeonRed, V3Glass.PowerGlyph, 0.52f, isHot, down, lit); break;
                     }
                 }
             });
@@ -499,6 +502,7 @@ namespace PCManager
 
         void Panel(Graphics g, RectangleF r, float k, Sec s, bool lit)
         {
+            if (s == Sec.Volume || s == Sec.Music) { DarkPanel(g, r, k, s, lit); return; }
             Color a = Tint(s), b = Tint2(s);
             float radius = 6 * k, glow = glowLevel[(int)s];
             if (glow > 0.01f)
@@ -528,6 +532,31 @@ namespace PCManager
             }
             V3Glass.Highlight(g, r, radius, 200);
             if (lit) Gfx.StrokeRounded(g, RectangleF.Inflate(r, 0.5f, 0.5f), radius + 0.5f, Color.FromArgb((int)(120 + 115 * glow), 255, 255, 255), 1.3f * k);
+        }
+
+        // Volume and the music row (the user picked this on 2026-12-27): deep indigo glass with a cyan
+        // edge, glowing cyan when lit.
+        void DarkPanel(Graphics g, RectangleF r, float k, Sec s, bool lit)
+        {
+            float radius = 6 * k, glow = glowLevel[(int)s];
+            var edge = VolumeMeter.Accent;
+            if (glow > 0.01f)
+                for (int i = 4; i >= 1; i--)
+                {
+                    float o = i * 1.1f * k;
+                    Gfx.StrokeRounded(g, RectangleF.Inflate(r, o, o), radius + o, Color.FromArgb((int)(glow * (78 - i * 16)), edge), 1.8f * k);
+                }
+            V3Glass.CardShadow(g, r, radius, k);
+            using (var path = Gfx.Rounded(r, radius))
+            {
+                using (var fill = new LinearGradientBrush(RectangleF.Inflate(r, 1, 1), C(36, 32, 74), C(20, 26, 51), LinearGradientMode.ForwardDiagonal)) g.FillPath(fill, path);
+                var state = g.Save();
+                g.SetClip(path, CombineMode.Intersect);
+                var gloss = new RectangleF(r.X, r.Y, r.Width, r.Height * 0.45f);
+                using (var gb = Gfx.Vertical(gloss, Color.FromArgb(lit ? 34 : 22, 255, 255, 255), Color.FromArgb(0, 255, 255, 255))) g.FillRectangle(gb, gloss);
+                g.Restore(state);
+                using (var pen = new Pen(Color.FromArgb(lit ? 170 : 80, edge), 1f)) g.DrawPath(pen, path);
+            }
         }
 
         // The recessed dark panel behind a section's graph, text or meter, deep in the section's own
@@ -1053,7 +1082,6 @@ namespace PCManager
             var p = app.Player;
             var info = p.NowInfo;
             bool playing = p.NowState == PlayState.Playing;
-            Track(g, box, k, Sec.Music);
             float x = box.X + 6 * k, w = S(SpectrumRect, k).X - 5 * k - x;
             string title = info == null ? "Music" : string.IsNullOrEmpty(info.Title) ? "Unknown title" : info.Title;
             V3Glass.ShadowTextFit(g, title, f.Bold, playing ? Color.White : C(205, 216, 230), x, box.Y + 2.5f * k, w, k);
@@ -1123,7 +1151,8 @@ namespace PCManager
         }
 
         // ---- volume: v3's section, with the shared LED meter --------------------------------
-        readonly LedMeter meter = new LedMeter();
+        readonly VolumeMeter meter = new VolumeMeter();
+        static readonly Color VolInk = C(220, 248, 255), VolSoft = C(150, 196, 222), VolPct = C(127, 233, 255);
 
         // Casting to a Google speaker: the card shows the speaker and its volume, and the bar sets it.
         bool Casting { get { return app.Caster.Active && app.Caster.Target != null; } }
@@ -1142,22 +1171,24 @@ namespace PCManager
             var a = app.Data.Audio;
             bool casting = Casting;
             bool on = a.Available || casting;
-            Gfx.Text(g, "Volume", f.Heading, Ink, box.X, box.Y);
+            bool spHot = hot == PSpeaker;
+            var sp = S(VolSpeaker, k);
+            meter.DrawSpeaker(g, sp, k, on, muted, ShownVolume, spHot, spHot && pressing && downPart == PSpeaker);
+            float tx = sp.Right + 6 * k;
+            Gfx.Text(g, "Volume", f.Heading, VolInk, tx, box.Y);
             string level = !on ? "" : muted ? "Muted" : casting && app.Caster.Volume < 0 ? "…" : Fmt.Percent(ShownVolume);
             float lw = Gfx.Measure(g, level, f.Bold);
-            Gfx.Text(g, level, f.Bold, muted ? Hot : Ink, box.Right, box.Y + 1.5f * k, StringAlignment.Far);
-            float left = box.X + Gfx.Measure(g, "Volume", f.Heading) + 6 * k, right = box.Right - lw;
+            Gfx.Text(g, level, f.Bold, muted ? VolumeMeter.Muted : VolPct, box.Right, box.Y + 1.5f * k, StringAlignment.Far);
+            float left = tx + Gfx.Measure(g, "Volume", f.Heading) + 6 * k, right = box.Right - lw;
             if (casting)
             {
                 // A cast icon, then the speaker's name in violet.
                 var ic = new RectangleF(left, box.Y + 2 * k, 13 * k, 13 * k);
-                Gfx.Icon(g, "", ic, C(110, 60, 200), 10 * k);
-                Gfx.TextFit(g, app.Caster.Target.Name, f.Small, C(95, 50, 185), ic.Right + 3 * k, box.Y + 2.5f * k, right - 6 * k - ic.Right - 3 * k);
+                Gfx.Icon(g, "", ic, C(176, 150, 255), 10 * k);
+                Gfx.TextFit(g, app.Caster.Target.Name, f.Small, C(196, 178, 255), ic.Right + 3 * k, box.Y + 2.5f * k, right - 6 * k - ic.Right - 3 * k);
             }
-            else Gfx.TextFit(g, a.Available ? Fmt.Device(a.DeviceName) : "No sound output", f.Small, InkSoft, left, box.Y + 2.5f * k, right - 6 * k - left);
-            Track(g, S(VolTrack, k), k, Sec.Volume);
-            bool spHot = hot == PSpeaker;
-            meter.DrawStill(g, S(VolSpeaker, k), S(VolBar, k), k, on, muted, ShownVolume, spHot, spHot && pressing && downPart == PSpeaker);
+            else Gfx.TextFit(g, a.Available ? Fmt.Device(a.DeviceName) : "No sound output", f.Small, VolSoft, left, box.Y + 2.5f * k, right - 6 * k - left);
+            meter.DrawStill(g, S(VolBar, k), S(VolLevels, k), k, on, muted, ShownVolume, hot == PVolume || draggingVolume);
         }
 
         void DrawMeterLive(Graphics g, float k)
@@ -1165,8 +1196,7 @@ namespace PCManager
             if (Box(Sec.Volume).IsEmpty) return; // the card is turned off
             var a = app.Data.Audio;
             bool on = a.Available || Casting, muted = !Casting && a.Available && (a.Muted || previewMuted);
-            meter.DrawLive(g, S(VolTrack, k), S(VolSpeaker, k), S(VolBar, k), k, on, muted, ShownVolume,
-                           muted ? 0 : a.Level, muted ? 0 : a.PeakHold, muted ? 0 : a.Beat, hot == PVolume || draggingVolume);
+            meter.DrawLive(g, S(VolTrack, k), S(VolLevels, k), k, on && !muted, a.Level, a.PeakHold, a.Beat);
         }
 
         // ---- downloads: "Downloads" with a "+" button, then a row per download under way ------------

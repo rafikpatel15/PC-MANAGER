@@ -230,6 +230,59 @@ namespace PCManager
             Gfx.Icon(g, glyph, new RectangleF(r.X + 0.25f * k, r.Y, r.Width, r.Height), Color.White, px);
         }
 
+        // Full's top bar beads (the user picked these on 2026-12-27): a dark glass centre inside a
+        // bright neon ring of the bead's own colour that glows outward, and a white glyph. Hot
+        // brightens the ring and its glow, down dims them, lit adds a thin white rim inside.
+        public static readonly Color NeonCyan = Color.FromArgb(46, 230, 255), NeonPink = Color.FromArgb(255, 79, 163),
+            NeonViolet = Color.FromArgb(168, 120, 255), NeonRed = Color.FromArgb(255, 74, 92);
+
+        public static void NeonBead(Graphics g, RectangleF r, float k, Color ring, string glyph, float glyphShare, bool isHot, bool down, bool lit)
+        {
+            float power = down ? 0.55f : isHot || lit ? 1.35f : 1f;
+            var core = RectangleF.Inflate(r, -1.6f * k, -1.6f * k);
+            // The outer glow: widening, fading rings of its colour.
+            for (int i = 4; i >= 1; i--)
+            {
+                int a = (int)Math.Min(255, (14 + 10 * (4 - i)) * power);
+                using (var pen = new Pen(Gfx.A(a, ring), (1.6f + i * 1.25f) * k)) g.DrawEllipse(pen, core);
+            }
+            // The dark glass centre, lighter at the top left.
+            using (var path = new GraphicsPath())
+            {
+                path.AddEllipse(core);
+                using (var b = new PathGradientBrush(path))
+                {
+                    b.CenterPoint = new PointF(core.X + core.Width * 0.38f, core.Y + core.Height * 0.3f);
+                    b.CenterColor = down ? Color.FromArgb(30, 40, 64) : isHot ? Color.FromArgb(58, 74, 112) : Color.FromArgb(44, 59, 92);
+                    b.SurroundColors = new[] { Color.FromArgb(13, 20, 38) };
+                    g.FillPath(b, path);
+                }
+                // A faint tint of the ring's colour inside, and a small gloss at the top.
+                using (var b = new SolidBrush(Gfx.A(isHot ? 40 : 24, ring))) g.FillPath(b, path);
+                var state = g.Save();
+                g.SetClip(path);
+                var gloss = new RectangleF(core.X + core.Width * 0.22f, core.Y + core.Height * 0.06f, core.Width * 0.56f, core.Height * 0.32f);
+                using (var b = Gfx.Vertical(gloss, Color.FromArgb(down ? 30 : 70, 255, 255, 255), Color.FromArgb(0, 255, 255, 255)))
+                using (var gp = new GraphicsPath())
+                {
+                    gp.AddEllipse(gloss);
+                    g.FillPath(b, gp);
+                }
+                g.Restore(state);
+            }
+            // The neon ring: its colour, with a lighter hot line along it.
+            Color bright = down ? Gfx.Mix(ring, Color.Black, 0.3f) : isHot || lit ? Gfx.Lighten(ring, 0.25f) : ring;
+            using (var pen = new Pen(bright, 2.4f * k)) g.DrawEllipse(pen, core);
+            using (var pen = new Pen(Gfx.A(down ? 90 : 170, Gfx.Lighten(ring, 0.6f)), 0.8f * k)) g.DrawEllipse(pen, core);
+            if (lit) using (var pen = new Pen(Color.FromArgb(200, 255, 255, 255), 1f * k)) g.DrawEllipse(pen, RectangleF.Inflate(core, -2.6f * k, -2.6f * k));
+            // The white glyph, with a faint glow of the ring's colour behind it.
+            float px = core.Height * glyphShare;
+            Gfx.Icon(g, glyph, new RectangleF(core.X, core.Y + 0.4f * k, core.Width, core.Height), Gfx.A(down ? 60 : 120, ring), px * 1.06f);
+            var ink = down ? Color.FromArgb(210, 220, 230) : Color.White;
+            Gfx.Icon(g, glyph, new RectangleF(core.X - 0.2f * k, core.Y, core.Width, core.Height), ink, px);
+            Gfx.Icon(g, glyph, new RectangleF(core.X + 0.2f * k, core.Y, core.Width, core.Height), ink, px);
+        }
+
         // The play/pause button at the start of the band (units across).
         public const float PlayD = 18;
 

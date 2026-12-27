@@ -334,7 +334,40 @@ namespace PCManager
                 sizeSeg.Add(b);
             }
             markSeg();
-            pageHeight = Math.Max(pageHeight, sy + 44);
+
+            // The bar's text size, apart from its height (the user asked for it on 2026-12-27).
+            int ty = sy + 34;
+            AddLabel("Text", ContentX + 4, ty + 6, Theme.Muted);
+            var textSeg = new List<Button>();
+            Action markText = delegate
+            {
+                for (int i = 0; i < textSeg.Count; i++)
+                {
+                    bool on = settings.TaskbarText == i;
+                    textSeg[i].BackColor = on ? Theme.Selected : Theme.Card;
+                    textSeg[i].ForeColor = on ? Color.White : Theme.Muted;
+                }
+            };
+            for (int i = 0; i < TaskbarStrip.TextNames.Length; i++)
+            {
+                int ts = i;
+                var b = new UiButton
+                {
+                    Accent = PCManager.Ui.HCyan, Text = TaskbarStrip.TextNames[i], Location = new Point(ContentX + 44 + i * 92, ty + 1), Size = new Size(88, 26),
+                    FlatStyle = FlatStyle.Flat, BackColor = Theme.Card, ForeColor = Theme.Muted,
+                };
+                b.FlatAppearance.BorderColor = Theme.MenuHover;
+                b.Click += delegate
+                {
+                    settings.TaskbarText = ts;
+                    markText();
+                    app.ApplySettings();
+                };
+                page.Controls.Add(b);
+                textSeg.Add(b);
+            }
+            markText();
+            pageHeight = Math.Max(pageHeight, ty + 44);
         }
 
         List<Button> layoutSeg;

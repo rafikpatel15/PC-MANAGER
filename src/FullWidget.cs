@@ -446,7 +446,7 @@ namespace PCManager
                     var r = S(BeadRect(i), k);
                     switch (part)
                     {
-                        case PFaceBead: V3Glass.Bead(cg, r, k, V3Glass.FaceBead, V3Glass.MiniGlyph, 0.5f, isHot, down, lit); break;
+                        case PFaceBead: V3Glass.Bead(cg, r, k, V3Glass.FaceBead, V3Glass.HideGlyph, 0.5f, isHot, down, lit); break;
                         case PTodayBead: V3Glass.Bead(cg, r, k, V3Glass.TodayBead, V3Glass.TodayGlyph, 0.52f, isHot, down, lit); break;
                         case PToolsBead: V3Glass.Bead(cg, r, k, V3Glass.ToolsBead, V3Glass.ToolsGlyph, 0.52f, isHot, down, lit); break;
                         default: V3Glass.Bead(cg, r, k, false, isHot, down, lit); break;
@@ -1734,7 +1734,7 @@ namespace PCManager
             var p = app.Player;
             switch (part)
             {
-                case PFaceBead: Render(); app.SetView(2); break;
+                case PFaceBead: Render(); app.HideToTaskbar(); break;
                 case PTodayBead: Render(); AnchorAt(V3Glass.Bezel); app.ToggleToday(); break;
                 case PLibrary: Render(); AnchorAt(PanelOf(Box(Sec.Music)).Y); app.OpenPlayerLibrary(); break;
                 case PToolsBead: Render(); AnchorAt(V3Glass.Bezel); app.ToggleTools(); break;

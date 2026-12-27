@@ -2,7 +2,7 @@
 
 One Windows app for everyday PC care: a live desktop monitor, a download manager that works with your browser, a music player, casting of all PC sound to Google speakers, and a set of PC tools: junk cleaner, uninstaller, network monitor and more.
 
-**Current version: 2.3.3** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
+**Current version: 2.3.4** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
 
 - Built on .NET Framework 4.8, which is already part of Windows 10 and 11, so there is nothing else to install.
 - It stays light: no background services, and parts like the Network monitor do nothing until you start them.
@@ -33,7 +33,7 @@ One Windows app for everyday PC care: a live desktop monitor, a download manager
 The monitor has two views. Choose one in **Settings > General > Layout**, or right-click the widget.
 
 ### Full
-A tall frosted-glass panel on the desktop. Its top-left button sends it to the taskbar:
+A tall frosted-glass panel on the desktop. Its top-left button (an arrow into a bar) hides it into the taskbar strip; click the strip to bring it back:
 - **CPU tile:** load, speed in GHz, and up time.
 - **Date tile:** a red dot shows how many things are on today, and a white dot means something later this week. Click it for the calendar.
 - **Battery section** (laptops only).
@@ -44,9 +44,9 @@ A tall frosted-glass panel on the desktop. Its top-left button sends it to the t
 - While a power timer runs, a red countdown pill takes the Power button's place in the top band.
 
 ### Taskbar only
-- Small coloured cards drawn inside the Windows taskbar, just left of the tray. The Network card is deep blue so its white text is easy to read.
-- Pick the cards in **Settings > Widgets > Taskbar monitor**: CPU, Memory, Network, Weather, Disk space, Battery, Ping, Up time and Timer.
-- Three sizes: Small (reading only), Medium (label over the reading) and Large.
+- One deep-blue glass bar drawn inside the Windows taskbar, just left of the tray, split into sections by thin lines. Each section has a tiny label over a big reading in its own colour (CPU teal, turning amber or red when busy).
+- Pick the sections in **Settings > Widgets > Taskbar monitor**: CPU, Memory, Network, Weather, Disk space, Battery, Ping, Up time and Timer.
+- Three bar sizes: Small (reading only), Medium (label over the reading) and Large. Four text sizes: Small, Normal, Large and Extra large.
 - Left-click shows or hides the widget. Right-click opens its menu.
 - Follows the screen's scaling, and comes back by itself after Explorer restarts.
 - While a power timer runs, a red card counts down first in the row.
@@ -176,7 +176,7 @@ The tray menu is kept short: Downloads, PC tools, Settings, Exit.
 
 ## PC tools
 
-Open **PC tools** from the Tools card or the tray. Each tool has its own window and colour.
+Open **PC tools** from the Tools card or the tray. The tools are sorted into five coloured groups: **Clean up** (Junk cleaner, Disk space, Duplicates, Registry cleaner), **Apps** (Uninstaller, App updates, Built-in apps), **Windows** (Privacy, Context menu, What's using this?, Old devices), **Network** (Network monitor, DNS switcher) and **Automate** (Power timer, Auto actions). Each tool opens its own window in one click.
 
 | Tool | What it does |
 |---|---|
@@ -269,6 +269,12 @@ To uninstall, use Windows' **Installed apps**. Your settings stay in `%APPDATA%\
 ## Version history
 
 Newest first. Every release adds its changes here, and features that are removed come out of the list above.
+
+### 2.3.4 · 2026-12-27
+- **Hide to taskbar button:** the Full monitor's top-left button now shows an arrow into a bar and hides the widget into the taskbar strip (it used to switch to the removed Mini monitor).
+- **Taskbar strip is one bar:** a single deep-blue glass bar split into sections. The download speed is large, the upload small under it, and the units tiny. Other sections have a tiny label over a bigger reading.
+- **Taskbar text size:** Settings > Widgets > Taskbar monitor has a new Text row (Small, Normal, Large, Extra large).
+- **PC tools grouped:** the 15 tools are sorted into five coloured groups (Clean up, Apps, Windows, Network, Automate) with smaller tiles. Still one click each.
 
 ### 2.3.3 · 2026-12-26
 - **Network speeds in Mbps, like Task Manager:** the Full monitor, the taskbar strip, the tray, the Network pop-out and the Network monitor now show bits per second (Kbps / Mbps / Gbps). Before, they showed megabytes per second, which looked 8 times lower than Task Manager. File download speeds stay in MB/s.

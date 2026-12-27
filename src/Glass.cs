@@ -175,7 +175,7 @@ namespace PCManager
         public static readonly Color[] TodayBead = { C(255, 225, 120), C(255, 175, 40), C(235, 110, 20) };
         // Every bead at rest: steel blue, a little lighter than the band.
         public static readonly Color[] PlainBead = { C(150, 190, 235), C(78, 128, 196), C(40, 74, 140) };
-        public const string FullGlyph = "\uE740", MiniGlyph = "\uE73F", TodayGlyph = "\uE9D2", ToolsGlyph = "\uE713";
+        public const string FullGlyph = "\uE740", MiniGlyph = "\uE73F", HideGlyph = "\uE896", TodayGlyph = "\uE9D2", ToolsGlyph = "\uE713";
         public const string MusicGlyph = "", PowerGlyph = "";
 
         // A bead in r: hot (under the mouse) brightens it, down (pressed) deepens it, lit (its

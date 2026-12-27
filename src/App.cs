@@ -1314,6 +1314,14 @@ namespace PCManager
 
         public void ToggleWidget() { ToggleHidden(); }
 
+        // The Full monitor's top-left button: the widget goes away into the taskbar strip. In the Full view
+        // that turns the Taskbar only view on (which hides it); already there, it just hides the widget.
+        public void HideToTaskbar()
+        {
+            if (!Settings.TaskbarOnly) SetView(2);
+            else if (!hidden) ToggleHidden();
+        }
+
         void ToggleHidden()
         {
             if (hidden) ShowWidget();
@@ -1775,6 +1783,7 @@ namespace PCManager
                     Settings.Layout = layoutWas;
                     toolsDrawer.Preview();
                     Save(toolsDrawer.DrawForSnapshot(PopupK), "tools.png");
+                    SnapshotTaskbar();
                     todayDrawer.Preview = SampleDay();
                     Save(todayDrawer.DrawForSnapshot(PopupK), "today.png");
                     todayDrawer.ShowTab(2);
@@ -2288,6 +2297,47 @@ namespace PCManager
             s.Apps["Notepad"] = 6 * 60;
             try { System.IO.File.WriteAllText(System.IO.Path.Combine(snapshotDir, "report.html"), DayLog.ReportHtml(s), new System.Text.UTF8Encoding(false)); } catch (Exception logEx) { Log.Error(logEx); }
             return s;
+        }
+
+        // --snapshot: the taskbar strip on a dark 125% taskbar (60 px), real size over 2x, for each bar
+        // size (Normal text) and each text size (Large bar), with CPU + Network and with every section on.
+        void SnapshotTaskbar()
+        {
+            int sizeWas = Settings.TaskbarSize, textWas = Settings.TaskbarText;
+            string cardsWas = Settings.TaskbarCards;
+            var strip = new TaskbarStrip(this);
+            try
+            {
+                Action<string> shot = name =>
+                {
+                    var b = strip.Paint(60, 1.25f);
+                    var img = new Bitmap(b.Width * 3 + 60, 60 + 120 + 20);
+                    using (var g = Graphics.FromImage(img))
+                    {
+                        g.Clear(Color.FromArgb(20, 23, 31));
+                        using (var tb = new SolidBrush(Color.FromArgb(31, 33, 38))) g.FillRectangle(tb, 0, 0, img.Width, 60);
+                        g.DrawImage(b, 10, 0, b.Width, b.Height);
+                        g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
+                        using (var tb = new SolidBrush(Color.FromArgb(31, 33, 38))) g.FillRectangle(tb, 0, 70, b.Width * 2 + 20, 120);
+                        g.DrawImage(b, new Rectangle(10, 70, b.Width * 2, b.Height * 2));
+                    }
+                    Save(img, name);
+                };
+                foreach (var cards in new[] { "Cpu,Net", "Cpu,Memory,Net,Weather,Disk,Battery,Ping,Uptime,Timer" })
+                {
+                    Settings.TaskbarCards = cards;
+                    string tag = cards == "Cpu,Net" ? "" : "-all";
+                    Settings.TaskbarText = 1;
+                    for (int z = 0; z < 3; z++) { Settings.TaskbarSize = z; shot("taskbar" + tag + "-" + TaskbarStrip.SizeNames[z].ToLowerInvariant() + ".png"); }
+                    Settings.TaskbarSize = 2;
+                    for (int t = 0; t < 4; t++) { Settings.TaskbarText = t; shot("taskbar" + tag + "-large-text-" + TaskbarStrip.TextNames[t].Replace(" ", "").ToLowerInvariant() + ".png"); }
+                }
+            }
+            finally
+            {
+                Settings.TaskbarSize = sizeWas; Settings.TaskbarText = textWas; Settings.TaskbarCards = cardsWas;
+                strip.Dispose();
+            }
         }
 
         void Save(Bitmap b, string name)

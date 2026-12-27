@@ -20,9 +20,9 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyDescription("PC Manager")]
 [assembly: System.Reflection.AssemblyCompany("INNOVATION HUB")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (c) 2026 Rafik Patel. MIT License.")]
-[assembly: System.Reflection.AssemblyVersion("2.3.3.0")]
-[assembly: System.Reflection.AssemblyFileVersion("2.3.3.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("2.3.3")] // shown by the installer and About
+[assembly: System.Reflection.AssemblyVersion("2.3.4.0")]
+[assembly: System.Reflection.AssemblyFileVersion("2.3.4.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("2.3.4")] // shown by the installer and About
 
 namespace PCManager
 {
@@ -302,6 +302,7 @@ namespace PCManager
         public bool TaskbarOnly;                            // the third view: only the strip in the taskbar, no widget
         public string TaskbarCards = "Cpu,Memory,Net";      // the cards the taskbar monitor shows (CardKind names)
         public int TaskbarSize = 1;                         // taskbar cards: 0 Small, 1 Medium, 2 Large
+        public int TaskbarText = 1;                         // taskbar text: 0 Small, 1 Normal, 2 Large, 3 Extra large
         public bool TaskbarShows(CardKind k) { return (TaskbarCards ?? "").Split(',').Contains(k.ToString()); }
         public void SetTaskbarCard(CardKind k, bool on)
         {
@@ -545,6 +546,7 @@ namespace PCManager
                     case "TaskbarOnly": if (bool.TryParse(v, out b)) s.TaskbarOnly = b; break;
                     case "TaskbarCards": s.TaskbarCards = v; break;
                     case "TaskbarSize": { int tsz; if (int.TryParse(v, out tsz)) s.TaskbarSize = Math.Max(0, Math.Min(2, tsz)); } break;
+                    case "TaskbarText": { int ttx; if (int.TryParse(v, out ttx)) s.TaskbarText = Math.Max(0, Math.Min(3, ttx)); } break;
                         case "CastLastId": s.CastLastId = v; break;
                         case "CastLastName": s.CastLastName = v; break;
                         case "CastWas": if (bool.TryParse(v, out b)) s.CastWas = b; break;
@@ -639,6 +641,7 @@ namespace PCManager
             lines.Add("TaskbarOnly=" + TaskbarOnly);
             lines.Add("TaskbarCards=" + TaskbarCards);
             lines.Add("TaskbarSize=" + TaskbarSize);
+            lines.Add("TaskbarText=" + TaskbarText);
             lines.Add("CastLastId=" + CastLastId);
             lines.Add("CastLastName=" + CastLastName);
             lines.Add("CastWas=" + CastWas);

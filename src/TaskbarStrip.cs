@@ -17,7 +17,7 @@ namespace PCManager
     sealed class TaskbarStrip : LayeredWindow
     {
         // The cards the taskbar can show, in the order they appear.
-        public static readonly CardKind[] Choices = { CardKind.Cpu, CardKind.Memory, CardKind.Net, CardKind.Weather, CardKind.Disk, CardKind.Battery, CardKind.Ping, CardKind.Uptime, CardKind.Timer };
+        public static readonly CardKind[] Choices = { CardKind.Cpu, CardKind.Memory, CardKind.Net, CardKind.Weather, CardKind.Disk, CardKind.Battery, CardKind.Ping, CardKind.Uptime }; // no Timer: the user removed the timers on 2026-12-27
         public static readonly string[] SizeNames = { "Small", "Medium", "Large" };
 
         IntPtr tray;
@@ -112,16 +112,7 @@ namespace PCManager
                         c.Value = up.TotalDays >= 1 ? (int)up.TotalDays + "d " + up.Hours + "h" : up.Hours + "h " + up.Minutes + "m";
                         break;
                     default:
-                        c.Color = Color.FromArgb(255, 214, 130);
-                        var next = TimerService.Items.OrderBy(t => t.End).FirstOrDefault();
-                        if (next == null) c.Value = "None";
-                        else
-                        {
-                            var left = next.End - DateTime.Now;
-                            if (left < TimeSpan.Zero) left = TimeSpan.Zero;
-                            c.Value = left.TotalHours >= 1 ? (int)left.TotalHours + ":" + left.Minutes.ToString("00") : (int)left.TotalMinutes + ":" + left.Seconds.ToString("00");
-                        }
-                        break;
+                        continue;
                 }
                 list.Add(c);
             }

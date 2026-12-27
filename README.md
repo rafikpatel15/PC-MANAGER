@@ -2,7 +2,7 @@
 
 One Windows app for everyday PC care: a live desktop monitor, a download manager that works with your browser, a music player, casting of all PC sound to Google speakers, and a set of PC tools: junk cleaner, uninstaller, network monitor and more.
 
-**Current version: 2.3.6** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
+**Current version: 2.3.7** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
 
 - Built on .NET Framework 4.8, which is already part of Windows 10 and 11, so there is nothing else to install.
 - It stays light: no background services, and parts like the Network monitor do nothing until you start them.
@@ -37,16 +37,16 @@ A tall frosted-glass panel on the desktop. Its top bar has glowing neon-ring but
 - **CPU tile:** load, speed in GHz, and up time.
 - **Date tile:** a red dot shows how many things are on today, and a white dot means something later this week. Click it for the calendar.
 - **Battery section** (laptops only).
-- **Network:** a big blue Download tile, the local IP, and a yellow Upload tile.
+- **Network:** a big blue Download tile, the local IP on a deep indigo tile, and an orange Upload tile.
 - **Weather card.**
-- **Volume card:** dark indigo glass with a cyan speaker button (opens the Speakers pop-out), a cyan-to-violet slider with a glowing knob, and slim level bars that glow green, amber and red with the sound. Muted turns it red.
+- **Volume card:** dark indigo glass with a cyan speaker button (click to mute), the volume as a glowing ring round the percentage, and a bouncing equaliser: rounded bars that jump with the sound, green to amber to red, with falling white peak caps. Drag across the bars or scroll over the widget to change the volume. Muted turns it red.
 - **Music row:** a slim dark-glass row under Volume, shown only while music plays: song, artist, a small spectrum, previous/play/next and progress.
 - While a power timer runs, a red countdown pill takes the Power button's place in the top band.
 
 ### Taskbar only
 - One teal glass bar drawn inside the Windows taskbar, just left of the tray, split into sections by thin lines. Each section has a small label over a big reading (CPU in orange, turning red when busy).
 - Network: the download speed large, the upload small under it, and tiny Kbps / Mbps / Gbps units.
-- Pick the sections in **Settings > Widgets > Taskbar monitor**: CPU, Memory, Network, Weather, Disk space, Battery, Ping, Up time and Timer.
+- Pick the sections in **Settings > Widgets > Taskbar monitor**: CPU, Memory, Network, Weather, Disk space, Battery, Ping and Up time.
 - Three bar sizes: Small (reading only), Medium (label over the reading) and Large. Four text sizes: Small, Normal, Large and Extra large.
 - Left-click shows or hides the widget. Right-click opens its menu.
 - Follows the screen's scaling, and comes back by itself after Explorer restarts.
@@ -261,6 +261,11 @@ To uninstall, use Windows' **Installed apps**. Your settings stay in `%APPDATA%\
 ## Version history
 
 Newest first. Every release adds its changes here, and features that are removed come out of the list above.
+
+### 2.3.7 · 2026-12-27
+- **Volume card:** the slider is gone. The volume is now a glowing ring round the percentage, and the level bars are a bouncing equaliser (rounded bars, green to amber to red, with falling peak caps). Drag across the bars or scroll to change the volume.
+- **MY IP tile** is deep indigo instead of pink.
+- **Taskbar strip:** the Timer section is gone (timers were removed in 2.3.6).
 
 ### 2.3.6 · 2026-12-27
 - **Neon top bar buttons:** minimize, Downloads, PC tools and Power on the Full monitor are now dark glass with a glowing neon ring in their own colour (cyan, pink, violet, red), brighter under the mouse.

@@ -31,7 +31,7 @@ namespace PCManager
         // glass; Top before the first section, Gap between sections, Bottom after the last.
         const float W = 200, BandH = 38, X0 = 10, TopGap = 7, Gap = 14, BottomGap = 8;
         const float BeadD = 32, BeadGap = 4;
-        const float WeatherH = 60, SysH = 58, BatteryH = 40, NetworkH = 64, MusicH = 31, VolumeH = 48, DownloadsH = 37;
+        const float WeatherH = 60, SysH = 58, BatteryH = 40, NetworkH = 64, MusicH = 31, VolumeH = 58, DownloadsH = 37;
         const float CalHead = 27, CalWeek = 15, CalRow = 18, CalFoot = 29, CalPad = 7;
         // The music card goes this soon after the music pauses or stops (long enough not to blink
         // between two songs), and the column closes up.
@@ -270,12 +270,14 @@ namespace PCManager
         RectangleF ProgressRect { get { var b = Box(Sec.Music); return new RectangleF(b.X + 5, b.Bottom - 3, b.Width - 10, 2); } }
 
         // The volume section's parts (v3's): the track, the speaker and the LED bar.
-        // The volume card: the speaker button beside the heading, then the live area (VolTrack) with the
-        // slider (VolBar) over the level bars (VolLevels).
-        RectangleF VolSpeaker { get { var b = Box(Sec.Volume); return new RectangleF(b.X + 1, b.Y, 16, 16); } }
-        RectangleF VolTrack { get { var b = Box(Sec.Volume); return new RectangleF(b.X, b.Y + 19, b.Width, b.Height - 19); } }
-        RectangleF VolBar { get { var t = VolTrack; return new RectangleF(t.X + 7, t.Y + 4, t.Width - 14, 6); } }
-        RectangleF VolLevels { get { var t = VolTrack; return new RectangleF(t.X + 7, t.Y + 15, t.Width - 14, t.Bottom - t.Y - 16); } }
+        // The volume card: the speaker button, "Volume" over the device, the ring with the % at the
+        // right, then the live area (VolTrack) with the equaliser bars (VolLevels). There's no slider
+        // (the user dropped it on 2026-12-27): dragging across the bars (VolBar) or the wheel sets it.
+        RectangleF VolSpeaker { get { var b = Box(Sec.Volume); return new RectangleF(b.X + 1, b.Y + 5, 18, 18); } }
+        RectangleF VolRing { get { var b = Box(Sec.Volume); return new RectangleF(b.Right - 31, b.Y - 1, 31, 31); } }
+        RectangleF VolTrack { get { var b = Box(Sec.Volume); return new RectangleF(b.X, b.Y + 31, b.Width, b.Height - 31); } }
+        RectangleF VolLevels { get { var t = VolTrack; return new RectangleF(t.X + 3, t.Y + 1, t.Width - 6, t.Height - 1); } }
+        RectangleF VolBar { get { return VolLevels; } }
 
         // The downloads section's parts: the "+" (add a link) at the heading's right, the bar under it.
 
@@ -1035,7 +1037,7 @@ namespace PCManager
             var ipBox = new RectangleF(up.X, up.Y, up.Width, half);
             var upBox = new RectangleF(up.X, up.Y + half + gap, up.Width, half);
 
-            Gfx.SolidCard(g, ipBox, 8 * k, k, C(200, 52, 140), false);
+            Gfx.SolidCard(g, ipBox, 8 * k, k, C(58, 52, 128), false); // deep indigo (the user picked it on 2026-12-27)
             Gfx.TextFit(g, "MY IP", fonts.Tiny, soft, ipBox.X + 7 * k, ipBox.Y + 3 * k, ipBox.Width - 14 * k);
             string ip = !n.Connected && d.Ready ? "Offline" : string.IsNullOrEmpty(n.Ip) ? "-" : n.Ip;
             BigText(g, ip, 11.5f * k, 7.5f * k, Color.White, ipBox.X + 7 * k, ipBox.Y + 14 * k, ipBox.Width - 13 * k);
@@ -1174,21 +1176,34 @@ namespace PCManager
             bool spHot = hot == PSpeaker;
             var sp = S(VolSpeaker, k);
             meter.DrawSpeaker(g, sp, k, on, muted, ShownVolume, spHot, spHot && pressing && downPart == PSpeaker);
-            float tx = sp.Right + 6 * k;
+            float tx = sp.Right + 7 * k;
             Gfx.Text(g, "Volume", f.Heading, VolInk, tx, box.Y);
-            string level = !on ? "" : muted ? "Muted" : casting && app.Caster.Volume < 0 ? "…" : Fmt.Percent(ShownVolume);
-            float lw = Gfx.Measure(g, level, f.Bold);
-            Gfx.Text(g, level, f.Bold, muted ? VolumeMeter.Muted : VolPct, box.Right, box.Y + 1.5f * k, StringAlignment.Far);
-            float left = tx + Gfx.Measure(g, "Volume", f.Heading) + 6 * k, right = box.Right - lw;
+
+            // The ring with the percentage in it (a big number and a small %).
+            var ring = S(VolRing, k);
+            bool unknown = casting && app.Caster.Volume < 0;
+            meter.DrawRing(g, ring, k, on && !unknown, muted, ShownVolume);
+            if (on)
+            {
+                string num = unknown ? "…" : Math.Round(ShownVolume * 100).ToString("0", CultureInfo.InvariantCulture);
+                var nf = num.Length >= 3 ? f.Small : f.Bold;
+                float nw = Gfx.Measure(g, num, nf), pw = unknown ? 0 : Gfx.Measure(g, "%", f.Tiny) * 0.9f;
+                float nx = ring.X + (ring.Width - nw - pw) / 2, ny = ring.Y + (ring.Height - nf.GetHeight(g)) / 2;
+                Gfx.Text(g, num, nf, muted ? VolumeMeter.Muted : Color.White, nx, ny);
+                if (!unknown) Gfx.Text(g, "%", f.Tiny, muted ? VolumeMeter.Muted : VolPct, nx + nw - 0.5f * k, ny + nf.GetHeight(g) - f.Tiny.GetHeight(g) - 1.2f * k);
+            }
+
+            float left = tx, right = ring.X + 4 * k;
+            float dy = box.Y + 15.5f * k;
             if (casting)
             {
                 // A cast icon, then the speaker's name in violet.
-                var ic = new RectangleF(left, box.Y + 2 * k, 13 * k, 13 * k);
+                var ic = new RectangleF(left, dy, 13 * k, 13 * k);
                 Gfx.Icon(g, "", ic, C(176, 150, 255), 10 * k);
-                Gfx.TextFit(g, app.Caster.Target.Name, f.Small, C(196, 178, 255), ic.Right + 3 * k, box.Y + 2.5f * k, right - 6 * k - ic.Right - 3 * k);
+                Gfx.TextFit(g, app.Caster.Target.Name, f.Small, C(196, 178, 255), ic.Right + 3 * k, dy + 0.5f * k, right - 6 * k - ic.Right - 3 * k);
             }
-            else Gfx.TextFit(g, a.Available ? Fmt.Device(a.DeviceName) : "No sound output", f.Small, VolSoft, left, box.Y + 2.5f * k, right - 6 * k - left);
-            meter.DrawStill(g, S(VolBar, k), S(VolLevels, k), k, on, muted, ShownVolume, hot == PVolume || draggingVolume);
+            else Gfx.TextFit(g, muted ? "Muted" : a.Available ? Fmt.Device(a.DeviceName) : "No sound output", f.Small, muted ? VolumeMeter.Muted : VolSoft, left, dy + 0.5f * k, right - 6 * k - left);
+            meter.DrawStill(g, S(VolLevels, k), k);
         }
 
         void DrawMeterLive(Graphics g, float k)

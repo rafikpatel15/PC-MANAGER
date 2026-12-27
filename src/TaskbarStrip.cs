@@ -51,7 +51,7 @@ namespace PCManager
 
         // The bar behind the sections: teal (the user picked it on 2026-12-27 over deep navy, which was too dark).
         static readonly Color BarColor = Color.FromArgb(0, 122, 108), PowerColor = Color.FromArgb(226, 60, 72);
-        static readonly Color Amber = Color.FromArgb(255, 190, 80), Red = Color.FromArgb(255, 112, 112);
+        static readonly Color Amber = Color.FromArgb(255, 190, 80), Red = Color.FromArgb(255, 112, 112), CpuOrange = Color.FromArgb(255, 179, 71);
         public static readonly string[] TextNames = { "Small", "Normal", "Large", "Extra large" };
 
         // "512 GB" -> "512" and "GB".
@@ -74,7 +74,7 @@ namespace PCManager
                 {
                     case CardKind.Cpu:
                         c.Value = d.CpuNow.ToString("0"); c.Unit = "%";
-                        c.Color = d.CpuNow >= 85 ? Red : d.CpuNow >= 60 ? Amber : Color.White; // white: teal text would vanish on the teal bar
+                        c.Color = d.CpuNow >= 85 ? Red : CpuOrange; // orange reads well on the teal bar and stands apart from the white network text; red when busy
                         break;
                     case CardKind.Memory:
                         c.Label = "RAM"; c.Color = Color.FromArgb(255, 178, 210);
@@ -173,7 +173,7 @@ namespace PCManager
         {
             int z = Math.Max(0, Math.Min(2, app.Settings.TaskbarSize));
             float ts = new[] { 0.85f, 1f, 1.15f, 1.3f }[Math.Max(0, Math.Min(3, app.Settings.TaskbarText))];
-            float ch = Math.Min(h - 4 * k, new[] { 28f, 38f, 44f }[z] * k), gap = 3 * k, rad = 7 * k, padX = 5 * k, room = ch - 6 * k;
+            float ch = Math.Min(h - 4 * k, new[] { 28f, 38f, 44f }[z] * k), gap = 3 * k, rad = 5 * k, padX = 3.5f * k, room = ch - 6 * k;
 
             // Sizes, in pixels. Network: the download 2.5x the upload, units tiny. Others: a tiny label over
             // the reading (none on Small). Each shrinks to fit the bar's height at the larger text sizes.
@@ -196,7 +196,7 @@ namespace PCManager
                     else
                     {
                         bool pct = c.Unit == "%";
-                        string widest = pct ? "100" : c.Value;
+                        string widest = pct ? "88" : c.Value; // two digits; 100 widens it only while it lasts
                         tw = Math.Max(Gfx.Measure(pg, widest, fVal), Gfx.Measure(pg, c.Value, fVal)) + (c.Unit.Length > 0 ? 1.5f * k + Gfx.Measure(pg, c.Unit, fValUnit) : 0);
                         if (z > 0) tw = Math.Max(tw, Gfx.Measure(pg, c.Label, fLab));
                     }

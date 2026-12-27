@@ -2,7 +2,7 @@
 
 One Windows app for everyday PC care: a live desktop monitor, a download manager that works with your browser, a music player, casting of all PC sound to Google speakers, and a set of PC tools: junk cleaner, uninstaller, network monitor and more.
 
-**Current version: 2.3.5** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
+**Current version: 2.3.6** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
 
 - Built on .NET Framework 4.8, which is already part of Windows 10 and 11, so there is nothing else to install.
 - It stays light: no background services, and parts like the Network monitor do nothing until you start them.
@@ -16,7 +16,7 @@ One Windows app for everyday PC care: a live desktop monitor, a download manager
 - [Download manager](#download-manager)
 - [Music player and library](#music-player-and-library)
 - [Speakers (cast PC sound)](#speakers-cast-pc-sound)
-- [Calendar, weather and timers](#calendar-weather-and-timers)
+- [Calendar and weather](#calendar-and-weather)
 - [PC tools](#pc-tools)
 - [Network tools](#network-tools)
 - [Alerts and auto actions](#alerts-and-auto-actions)
@@ -33,17 +33,18 @@ One Windows app for everyday PC care: a live desktop monitor, a download manager
 The monitor has two views. Choose one in **Settings > General > Layout**, or right-click the widget.
 
 ### Full
-A tall frosted-glass panel on the desktop. Its top bar has, from the left: a minimize button (hides it into the taskbar strip; click the strip to bring it back), a rainbow **Downloads** button that opens the Downloads window (an orange badge counts running downloads), PC tools and Power:
+A tall frosted-glass panel on the desktop. Its top bar has glowing neon-ring buttons, from the left: a cyan minimize button (hides it into the taskbar strip; click the strip to bring it back), a pink **Downloads** button that opens the Downloads window (an orange badge counts running downloads), violet PC tools and red Power:
 - **CPU tile:** load, speed in GHz, and up time.
 - **Date tile:** a red dot shows how many things are on today, and a white dot means something later this week. Click it for the calendar.
 - **Battery section** (laptops only).
 - **Network:** a big blue Download tile, the local IP, and a yellow Upload tile.
-- **Weather and Volume cards.**
-- **Music row:** a slim row under Volume, shown only while music plays: song, artist, a small spectrum, previous/play/next and progress.
+- **Weather card.**
+- **Volume card:** dark indigo glass with a cyan speaker button (opens the Speakers pop-out), a cyan-to-violet slider with a glowing knob, and slim level bars that glow green, amber and red with the sound. Muted turns it red.
+- **Music row:** a slim dark-glass row under Volume, shown only while music plays: song, artist, a small spectrum, previous/play/next and progress.
 - While a power timer runs, a red countdown pill takes the Power button's place in the top band.
 
 ### Taskbar only
-- One teal glass bar drawn inside the Windows taskbar, just left of the tray, split into sections by thin lines. Each section has a small label over a big reading (CPU in white, turning amber or red when busy).
+- One teal glass bar drawn inside the Windows taskbar, just left of the tray, split into sections by thin lines. Each section has a small label over a big reading (CPU in orange, turning red when busy).
 - Network: the download speed large, the upload small under it, and tiny Kbps / Mbps / Gbps units.
 - Pick the sections in **Settings > Widgets > Taskbar monitor**: CPU, Memory, Network, Weather, Disk space, Battery, Ping, Up time and Timer.
 - Three bar sizes: Small (reading only), Medium (label over the reading) and Large. Four text sizes: Small, Normal, Large and Extra large.
@@ -57,7 +58,7 @@ Click a card for more. Pop-outs never repeat what the card already shows.
 - **Network:** public IP, ping, a short data-used tile, the adapter and its link speed, plus six labelled buttons: Network monitor, DNS switcher, Speed test, Ping, Devices and Wi-Fi passwords.
 - **Power** (the power button): Sleep, Restart and Shut down, each asking first, and the **power timer** (see [Power timer](#power-timer)).
 - **Weather:** forecast, feels-like, humidity, wind, air quality, sunrise and sunset.
-- **Calendar:** the month and your agenda, with quick timers.
+- **Calendar:** the month and your agenda.
 - **Volume / Speakers:** sound output, casting, and the music library.
 - **Today** (from the System pop-out's Daily report button): Today / Yesterday / Week tabs with time in use, CPU, memory, data and the busiest apps. Week opens the weekly report.
 - **PC tools:** a button for each tool (see [PC tools](#pc-tools)).
@@ -147,7 +148,7 @@ The tray menu is kept short: Downloads, PC tools, Settings, Exit.
 
 ---
 
-## Calendar, weather and timers
+## Calendar and weather
 
 ### Calendar
 - Notes and events, with Quick add.
@@ -160,12 +161,6 @@ The tray menu is kept short: Downloads, PC tools, Settings, Exit.
 - Search for your city.
 - A notice when the reading is old.
 
-### Timers
-- Quick 5, 10, 25 and 45 minute timers.
-- **Pomodoro.**
-- **Turn the PC off at** a set time.
-- When a timer ends you get a note and a chime.
-
 ### Power timer
 - Shut down, restart or sleep later: from the Power pop-out pick the action, then 15 min, 30 min, 1 h, 2 h, a custom length or a clock time. Also in PC tools > Power timer.
 - The countdown shows on the widget (a red pill), on the taskbar monitor (a red card) and in the tray icon's tooltip.
@@ -176,7 +171,7 @@ The tray menu is kept short: Downloads, PC tools, Settings, Exit.
 
 ## PC tools
 
-Open **PC tools** from the Tools card or the tray. The tools are sorted into three coloured groups: **Clean up** (Junk cleaner, Disk space, Duplicates, Registry cleaner), **Apps** (Uninstaller, App updates, Built-in apps) and **Windows** (Privacy, Context menu, What's using this?, Old devices). Each tool opens its own window in one click. The Network monitor and DNS switcher are in the Network pop-out (see [Network tools](#network-tools)); the power timer is in the Power pop-out.
+Open **PC tools** from the Tools card or the tray. The tools are sorted into three coloured groups: **Clean up** (Junk cleaner, Disk space, Duplicates, Registry cleaner), **Apps** (Uninstaller, App updates, Built-in apps) and **Windows** (Privacy, Context menu, What's using this?, Old devices). Each tool is a small tile in its own colour and opens its window in one click. The Network monitor and DNS switcher are in the Network pop-out (see [Network tools](#network-tools)); the power timer is in the Power pop-out.
 
 | Tool | What it does |
 |---|---|
@@ -266,6 +261,13 @@ To uninstall, use Windows' **Installed apps**. Your settings stay in `%APPDATA%\
 ## Version history
 
 Newest first. Every release adds its changes here, and features that are removed come out of the list above.
+
+### 2.3.6 · 2026-12-27
+- **Neon top bar buttons:** minimize, Downloads, PC tools and Power on the Full monitor are now dark glass with a glowing neon ring in their own colour (cyan, pink, violet, red), brighter under the mouse.
+- **New Volume card:** dark indigo glass, a cyan speaker button, a thick cyan-to-violet slider with a glowing knob, and slim rounded level bars (green, amber, red) instead of the old LED blocks. The music row matches it.
+- **Calendar timers removed:** the Timers row (5m, 10m, 25m, 45m, Pomodoro, All) at the bottom of the Calendar pop-out is gone. The power timer stays in the Power pop-out.
+- **PC tools pop-out is tighter:** narrower, with small coloured group headings and each tool in its own colour.
+- **Taskbar strip is tighter:** less padding and smaller corners, and the CPU reading is orange (red when busy) so it stands apart from the white network speeds.
 
 ### 2.3.5 · 2026-12-27
 - **Downloads button on the Full monitor:** a rainbow button in the top bar opens the Downloads window, with an orange badge counting running downloads. The “Downloads: None yet” card at the bottom is gone (the download pop-ups already show running downloads).

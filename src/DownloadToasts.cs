@@ -285,8 +285,13 @@ namespace PCManager
                 float w = Math.Max(18 * k, r.Width * part);
                 var clip = g.Clip;
                 g.SetClip(path);
-                using (var b = new SolidBrush(Color.FromArgb(st == State.Failed ? 70 : 90, fill))) g.FillRectangle(b, r.X, r.Y, w, r.Height);
-                using (var b = new SolidBrush(fill)) g.FillRectangle(b, r.X, r.Bottom - 3 * k, w, 3 * k);
+                // While it downloads (or waits), the filled part is a solid, deeper shade of the
+                // category colour (the faint tint looked too light, the user said on 2026-12-28),
+                // with the full colour along the bottom; done/failed keep their soft wash.
+                bool solid = st == State.Running || st == State.Paused || st == State.Waiting;
+                var body = solid ? Gfx.Mix(fill, Color.Black, 0.2f) : Color.FromArgb(st == State.Failed ? 70 : 90, fill);
+                using (var b = new SolidBrush(body)) g.FillRectangle(b, r.X, r.Y, w, r.Height);
+                using (var b = new SolidBrush(solid ? Gfx.Lighten(fill, 0.15f) : fill)) g.FillRectangle(b, r.X, r.Bottom - 3 * k, w, 3 * k);
                 g.Clip = clip;
                 using (var pen = new Pen(hover ? EdgeHot : Edge, 1f)) g.DrawPath(pen, path);
             }

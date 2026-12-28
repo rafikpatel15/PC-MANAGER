@@ -2,7 +2,7 @@
 
 One Windows app for everyday PC care: a live desktop monitor, a download manager that works with your browser, a music player, casting of all PC sound to Google speakers, and a set of PC tools: junk cleaner, uninstaller, network monitor and more.
 
-**Current version: 2.3.9** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
+**Current version: 2.3.10** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
 
 - Built on .NET Framework 4.8, which is already part of Windows 10 and 11, so there is nothing else to install.
 - It stays light: no background services, and parts like the Network monitor do nothing until you start them.
@@ -258,6 +258,9 @@ To uninstall, use Windows' **Installed apps**. Your settings stay in `%APPDATA%\
 ## Version history
 
 Newest first. Every release adds its changes here, and features that are removed come out of the list above.
+
+### 2.3.10 · 2026-12-28
+- **Download pop-ups:** the progress fill is a solid, deeper shade of the category colour instead of a faint tint, so it's easier to see.
 
 ### 2.3.9 · 2026-12-28
 - **Download folders by category:** Video, Audio, Compressed and Other each have their own folder in Settings > Downloads. A folder you pick is used as it is: files go straight into it, with no category folder made inside. Documents, pictures and programs now count as Other.

@@ -273,7 +273,7 @@ namespace PCManager
                 var key = apps.SelectedItems.Count > 0 ? apps.SelectedItems[0].Tag as string : null;
                 var line = key == null ? null : lines.Values.FirstOrDefault(l => l.AppKey == key && l.Path.Length > 0);
                 if (line == null) { footer.Text = "Pick an app with a known file first."; return; }
-                try { Process.Start("explorer.exe", "/select,\"" + line.Path + "\""); } catch (Exception ex) { Log.Error(ex); }
+                try { Launch.Run("explorer.exe", "/select,\"" + line.Path + "\""); } catch (Exception ex) { Log.Error(ex); }
             };
             closed.CheckedChanged += delegate { ShowAll(); };
             search.TextChanged += delegate { ShowAll(); };

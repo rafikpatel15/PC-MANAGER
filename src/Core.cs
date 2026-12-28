@@ -20,9 +20,9 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyDescription("PC Manager")]
 [assembly: System.Reflection.AssemblyCompany("INNOVATION HUB")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (c) 2026 Rafik Patel. MIT License.")]
-[assembly: System.Reflection.AssemblyVersion("2.3.7.0")]
-[assembly: System.Reflection.AssemblyFileVersion("2.3.7.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("2.3.7")] // shown by the installer and About
+[assembly: System.Reflection.AssemblyVersion("2.3.8.0")]
+[assembly: System.Reflection.AssemblyFileVersion("2.3.8.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("2.3.8")] // shown by the installer and About
 
 namespace PCManager
 {
@@ -53,6 +53,18 @@ namespace PCManager
         public static readonly Color Green = Color.FromArgb(0, 230, 118);
         public static readonly Color Amber = Color.FromArgb(255, 171, 0);
         public static readonly Color Red = Color.FromArgb(255, 90, 90);
+    }
+
+    // Starts a program, file, folder or link and lets go of the process handle at once (Process.Start
+    // hands back a Process holding a handle until the garbage collector gets to it).
+    static class Launch
+    {
+        public static void Run(System.Diagnostics.ProcessStartInfo info) { using (System.Diagnostics.Process.Start(info)) { } }
+        public static void Run(string file) { using (System.Diagnostics.Process.Start(file)) { } }
+        public static void Run(string file, string args)
+        {
+            using (args == null ? System.Diagnostics.Process.Start(file) : System.Diagnostics.Process.Start(file, args)) { }
+        }
     }
 
     static class Fmt
@@ -137,13 +149,6 @@ namespace PCManager
         {
             string hm = t.Hours.ToString("00") + ":" + t.Minutes.ToString("00");
             return t.Days == 0 ? hm + ":" + t.Seconds.ToString("00") : t.Days + "d " + hm;
-        }
-
-        // Battery time remaining, e.g. "2 h 15 min left".
-        public static string TimeLeft(int seconds)
-        {
-            int h = seconds / 3600, m = seconds / 60 % 60;
-            return (h > 0 ? h + " h " : "") + m + " min left";
         }
 
         // A track's time, e.g. "3:07" or "1:02:45".

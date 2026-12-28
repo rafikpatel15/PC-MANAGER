@@ -221,7 +221,7 @@ namespace PCManager
             store.Click += delegate
             {
                 var a = list.SelectedItems.Count > 0 ? list.SelectedItems[0].Tag as AppxApp : null;
-                try { Process.Start("ms-windows-store://pdp/?PFN=" + (a != null ? a.Family : "")); } catch (Exception ex) { Log.Error(ex); }
+                try { Launch.Run("ms-windows-store://pdp/?PFN=" + (a != null ? a.Family : "")); } catch (Exception ex) { Log.Error(ex); }
             };
             Fill();
         }

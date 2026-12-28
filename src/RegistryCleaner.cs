@@ -373,7 +373,7 @@ namespace PCManager
             all.Click += delegate { foreach (var f in found) f.Marked = true; Fill(); };
             none.Click += delegate { foreach (var f in found) f.Marked = false; Fill(); };
             undo.Click += delegate { RunUndo(); };
-            folder.Click += delegate { Process.Start("explorer.exe", "\"" + RegTools.BackupDir + "\""); };
+            folder.Click += delegate { Launch.Run("explorer.exe", "\"" + RegTools.BackupDir + "\""); };
             list.MouseClick += (s, e) =>
             {
                 var hit = list.HitTest(e.Location);
@@ -477,7 +477,7 @@ namespace PCManager
             {
                 using (var k = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Applets\Regedit"))
                     k.SetValue("LastKey", "Computer\\" + key);
-                Process.Start(new ProcessStartInfo("regedit.exe") { UseShellExecute = true });
+                Launch.Run(new ProcessStartInfo("regedit.exe") { UseShellExecute = true });
             }
             catch (Exception logEx) { Log.Error(logEx); }
         }

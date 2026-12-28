@@ -309,7 +309,12 @@ namespace PCManager
                     using (var c = new TcpClient())
                     {
                         var t = c.ConnectAsync(ip, p);
-                        if (t.Wait(500) && c.Connected) lock (open) open.Add(p);
+                        // A port that doesn't answer in time fails later, inside the disposed client: seen here,
+                        // so it isn't reported as an unobserved task error (289 of them were in the log).
+                        t.ContinueWith(x => { var seen = x.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
+                        bool done;
+                        try { done = t.Wait(500); } catch (AggregateException) { done = false; } // refused: the port is closed
+                        if (done && c.Connected) lock (open) open.Add(p);
                     }
                 }
                 catch (Exception logEx) { Log.Error(logEx); }
@@ -380,7 +385,7 @@ namespace PCManager
                 var d = Selected();
                 if (d == null) return;
                 string scheme = d.Ports.Contains(443) && !d.Ports.Contains(80) ? "https" : "http";
-                try { Process.Start(scheme + "://" + d.Ip + "/"); } catch (Exception logEx) { Log.Error(logEx); }
+                try { Launch.Run(scheme + "://" + d.Ip + "/"); } catch (Exception logEx) { Log.Error(logEx); }
             };
         }
 

@@ -2,7 +2,7 @@
 
 One Windows app for everyday PC care: a live desktop monitor, a download manager that works with your browser, a music player, casting of all PC sound to Google speakers, and a set of PC tools: junk cleaner, uninstaller, network monitor and more.
 
-**Current version: 2.3.7** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
+**Current version: 2.3.8** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
 
 - Built on .NET Framework 4.8, which is already part of Windows 10 and 11, so there is nothing else to install.
 - It stays light: no background services, and parts like the Network monitor do nothing until you start them.
@@ -19,7 +19,7 @@ One Windows app for everyday PC care: a live desktop monitor, a download manager
 - [Calendar and weather](#calendar-and-weather)
 - [PC tools](#pc-tools)
 - [Network tools](#network-tools)
-- [Alerts and auto actions](#alerts-and-auto-actions)
+- [Alerts](#alerts)
 - [Settings](#settings)
 - [Privacy and security](#privacy-and-security)
 - [Install](#install)
@@ -39,7 +39,7 @@ A tall frosted-glass panel on the desktop. Its top bar has glowing neon-ring but
 - **Battery section** (laptops only).
 - **Network:** a big blue Download tile, the local IP on a deep indigo tile, and an orange Upload tile.
 - **Weather card.**
-- **Volume card:** dark indigo glass with a cyan speaker button (click to mute), the volume as a glowing ring round the percentage, and a bouncing equaliser: rounded bars that jump with the sound, green to amber to red, with falling white peak caps. Drag across the bars or scroll over the widget to change the volume. Muted turns it red.
+- **Volume card:** dark indigo glass with a cyan speaker button (click to mute), the volume as a glowing ring round the percentage, and a liquid level: a glass capsule that fills with glowing cyan-violet-pink liquid as loud as the sound, with a rippling edge, drifting bubbles and a faint line at the recent peak. While nothing plays, only a faint line shows where it sits. Drag across it or scroll over the widget to change the volume. Muted turns it red.
 - **Music row:** a slim dark-glass row under Volume, shown only while music plays: song, artist, a small spectrum, previous/play/next and progress.
 - While a power timer runs, a red countdown pill takes the Power button's place in the top band.
 
@@ -143,6 +143,7 @@ The tray menu is kept short: Downloads, PC tools, Settings, Exit.
 - Remembers the last speaker and can resume casting when PC Manager starts.
 - Reconnects by itself if the link drops.
 - Volume for each speaker.
+- **App volume:** each app playing sound (Chrome, Spotify, games, System sounds) with its own volume bar, like Windows' volume mixer. Drag or scroll to change it; click an app's icon to mute it.
 - Can mute the PC's own speakers while casting.
 - Asks once to allow itself through Windows Firewall.
 
@@ -162,7 +163,7 @@ The tray menu is kept short: Downloads, PC tools, Settings, Exit.
 - A notice when the reading is old.
 
 ### Power timer
-- Shut down, restart or sleep later: from the Power pop-out pick the action, then 15 min, 30 min, 1 h, 2 h, a custom length or a clock time. Also in PC tools > Power timer.
+- Shut down, restart or sleep later: from the Power pop-out pick the action, then 15 min, 30 min, 1 h, 2 h, a custom length or a clock time.
 - The countdown shows on the widget (a red pill), on the taskbar monitor (a red card) and in the tray icon's tooltip.
 - Ten minutes before, a pop-up in the corner offers **Cancel**, **+15 min** or **Shut down now**. The last minute is a countdown you can still cancel.
 - It survives a restart of PC Manager. If the time passed while PC Manager was closed, it's dropped (with a note), never run late.
@@ -203,9 +204,8 @@ Open them from the buttons in the Network pop-out.
 
 ---
 
-## Alerts and auto actions
+## Alerts
 
-### Alerts
 You can turn each one on or off and set its level:
 - CPU or memory high for a while;
 - a drive nearly full;
@@ -214,17 +214,12 @@ You can turn each one on or off and set its level:
 - battery fully charged;
 - the PC has been on for days.
 
-### Auto actions
-"When this happens, do that" rules.
-- **When:** the PC goes on battery or back on power, an app starts or stops, the internet is lost or comes back, or the sound output changes.
-- **Do:** show a note, pause or resume downloads, mute or unmute the PC, set the volume or brightness, run a program, or sleep.
-
 ---
 
 ## Settings
 
 - **Tabs:** General, Widgets, Weather & Calendar, Downloads, Alerts, Tools and About.
-- **Export / import settings:** everything in one `.zip`: settings, calendar, queue, playlists, download list and rules.
+- **Export / import settings:** everything in one `.zip`: settings, calendar, queue, playlists and download list.
 - **Start with Windows:** PC Manager waits two minutes after Windows starts, so signing in stays quick. Opening it yourself starts it at once.
 - **Updates:** **Settings > About > Check for updates**, plus a quiet check every 6 hours that you can switch off. No GitHub sign-in is needed.
 
@@ -234,7 +229,7 @@ You can turn each one on or off and set its level:
 - Redirects never send cookies to another site, and never step down from https to http.
 - Updates, yt-dlp and ffmpeg are checked against published SHA-256 checksums before they are used.
 - The browser relay only talks to the PC Manager installed beside it.
-- Importing a settings backup asks before bringing in "Run a program" rules.
+- Importing a settings backup never brings in rules that could start programs (old backups' Auto actions are left out).
 - Registry changes are backed up before they are made.
 - Weather requests send only your city or its coordinates.
 - Errors are written to a small local log (`%APPDATA%\PCManager\logs`). Nothing is sent anywhere.
@@ -253,6 +248,7 @@ To uninstall, use Windows' **Installed apps**. Your settings stay in `%APPDATA%\
 
 - Needs the .NET SDK (for its C# compiler).
 - `build.cmd`, or `.\build.ps1 <outdir>`, builds `PCManager.exe` and `PCManagerHost.exe`.
+- `.\snapcheck.ps1` draws every screen of this code and of the installed version and opens a before / after page, with the changes marked in red.
 - `build-installer.cmd` builds the setup. It needs Inno Setup 6.
 - No NuGet packages; all Windows interop is written by hand.
 
@@ -261,6 +257,14 @@ To uninstall, use Windows' **Installed apps**. Your settings stay in `%APPDATA%\
 ## Version history
 
 Newest first. Every release adds its changes here, and features that are removed come out of the list above.
+
+### 2.3.8 · 2026-12-28
+- **Volume card:** the equaliser bars are replaced by a liquid level: a glass capsule that fills with glowing liquid as loud as the sound, with a rippling edge and bubbles.
+- **App volume** in the Speakers pop-out: every app playing sound with its own volume and mute, like Windows' volume mixer.
+- **Tidier Volume card:** while nothing plays, the empty capsule is gone; a faint line shows where it fills.
+- **Downloads badge** on the Full monitor now counts every running download (it stopped at 3).
+- **Clean-up:** the old Mini monitor's code, Auto actions and the timers (none had a way to open them any more) are gone, about 2,800 lines in all, so PC Manager starts lighter and does less in the background.
+- **Fixes:** fonts made for an old size are now freed when the widget is resized; the Devices scan no longer fills the log with errors for closed ports; a few windows let go of their links to the app when closed; programs and folders PC Manager opens no longer keep a handle open.
 
 ### 2.3.7 · 2026-12-27
 - **Volume card:** the slider is gone. The volume is now a glowing ring round the percentage, and the level bars are a bouncing equaliser (rounded bars, green to amber to red, with falling peak caps). Drag across the bars or scroll to change the volume.

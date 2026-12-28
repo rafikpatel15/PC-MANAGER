@@ -152,7 +152,7 @@ namespace PCManager
         public static void Install(string setup)
         {
             string args = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /relaunch=1";
-            Process.Start(new ProcessStartInfo("cmd.exe", "/c ping -n 3 127.0.0.1 >nul & start \"\" \"" + setup + "\" " + args)
+            Launch.Run(new ProcessStartInfo("cmd.exe", "/c ping -n 3 127.0.0.1 >nul & start \"\" \"" + setup + "\" " + args)
             {
                 UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden,
             });

@@ -252,7 +252,7 @@ namespace PCManager
         /// by another program, so the page address goes to the clipboard instead.
         public static void Open(Info b)
         {
-            try { Process.Start(new ProcessStartInfo(b.Exe, "--new-window") { UseShellExecute = false }); } catch (Exception logEx) { Log.Error(logEx); }
+            try { Launch.Run(new ProcessStartInfo(b.Exe, "--new-window") { UseShellExecute = false }); } catch (Exception logEx) { Log.Error(logEx); }
         }
 
         /// The extension folder: beside the app when installed, the project's extension\ in a dev build.
@@ -357,7 +357,6 @@ namespace PCManager
         public static event Action<DownloadItem> Refreshed;
 
         public static void AwaitRefresh(DownloadItem item) { refreshing = item; refreshSince = DateTime.UtcNow; }
-        public static void CancelRefresh() { refreshing = null; }
         public static DownloadItem Refreshing { get { return refreshing != null && DateTime.UtcNow - refreshSince < RefreshWindow ? refreshing : null; } }
 
         static DownloadItem Find(DownloadManager manager, Dictionary<string, object> m)
@@ -705,12 +704,12 @@ namespace PCManager
         {
             try
             {
-                if (File.Exists(path)) Process.Start("explorer.exe", "/select,\"" + path + "\"");
-                else if (Directory.Exists(path)) Process.Start("explorer.exe", "\"" + path + "\"");
+                if (File.Exists(path)) Launch.Run("explorer.exe", "/select,\"" + path + "\"");
+                else if (Directory.Exists(path)) Launch.Run("explorer.exe", "\"" + path + "\"");
                 else
                 {
                     var dir = Path.GetDirectoryName(path);
-                    if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir)) Process.Start("explorer.exe", "\"" + dir + "\"");
+                    if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir)) Launch.Run("explorer.exe", "\"" + dir + "\"");
                 }
             }
             catch (Exception logEx) { Log.Error(logEx); }
@@ -718,7 +717,7 @@ namespace PCManager
 
         public static void Open(string path)
         {
-            try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); } catch (Exception logEx) { Log.Error(logEx); }
+            try { Launch.Run(new ProcessStartInfo(path) { UseShellExecute = true }); } catch (Exception logEx) { Log.Error(logEx); }
         }
     }
 }

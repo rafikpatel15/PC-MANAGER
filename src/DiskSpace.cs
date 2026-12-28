@@ -207,7 +207,7 @@ namespace PCManager
             {
                 var n = Selected() ?? here;
                 if (n == null) return;
-                try { if (n.Small) Process.Start("explorer.exe", "\"" + n.Path + "\""); else Process.Start("explorer.exe", "/select,\"" + n.Path + "\""); } catch (Exception logEx) { Log.Error(logEx); }
+                try { if (n.Small) Launch.Run("explorer.exe", "\"" + n.Path + "\""); else Launch.Run("explorer.exe", "/select,\"" + n.Path + "\""); } catch (Exception logEx) { Log.Error(logEx); }
             };
             del.Click += delegate { DeleteSelected(); };
             tick.Tick += delegate { ShowProgress(); };
@@ -290,7 +290,7 @@ namespace PCManager
         {
             var n = Selected();
             if (n == null) return;
-            try { Process.Start(n.IsDir || n.Small ? "explorer.exe" : n.Path, n.IsDir || n.Small ? "\"" + n.Path + "\"" : null); }
+            try { Launch.Run(n.IsDir || n.Small ? "explorer.exe" : n.Path, n.IsDir || n.Small ? "\"" + n.Path + "\"" : null); }
             catch (Exception ex) { MessageBox.Show(this, ex.Message, AppInfo.Name); }
         }
 

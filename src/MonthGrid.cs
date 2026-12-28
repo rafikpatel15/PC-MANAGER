@@ -90,7 +90,7 @@ namespace PCManager
                 bool sel = d == selected;
                 if (sel) using (var b = new SolidBrush(Theme.Selected)) g.FillEllipse(b, circle);
                 else if (i == hot) using (var b = new SolidBrush(Theme.MenuHover)) g.FillEllipse(b, circle);
-                if (d == today) using (var pen = new Pen(MainWidget.DateColor, 1.5f * u)) g.DrawEllipse(pen, circle);
+                if (d == today) using (var pen = new Pen(Palette.DateColor, 1.5f * u)) g.DrawEllipse(pen, circle);
                 bool holiday = cal.Has(CalendarItem.Holiday, d);
                 var col = sel ? Color.White : holiday ? CalendarStore.HolidayColor : d < today ? Theme.Muted : Theme.Text;
                 TextRenderer.DrawText(g, d.Day.ToString(CultureInfo.InvariantCulture), sel || d == today ? boldFont : dayFont,

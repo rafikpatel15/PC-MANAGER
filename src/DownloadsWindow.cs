@@ -273,7 +273,9 @@ namespace PCManager
                 else if (e.KeyCode == Keys.A && e.Control && list.Focused) { foreach (ListViewItem it in list.Items) it.Selected = true; e.Handled = true; }
             };
 
-            M.Items.CollectionChanged += delegate { dirty = true; };
+            System.Collections.Specialized.NotifyCollectionChangedEventHandler onItems = delegate { dirty = true; };
+            M.Items.CollectionChanged += onItems;
+            FormClosed += delegate { M.Items.CollectionChanged -= onItems; };
             Action onHistory = () => { if (IsDisposed) return; if (InvokeRequired) BeginInvoke((Action)HistoryChanged); else HistoryChanged(); };
             DownloadHistory.Changed += onHistory;
             FormClosed += delegate { DownloadHistory.Changed -= onHistory; };

@@ -30,8 +30,8 @@ namespace PCManager
         {
             try
             {
-                if (action == "restart") Process.Start(new ProcessStartInfo("shutdown.exe", "/r /t 0") { CreateNoWindow = true, UseShellExecute = false });
-                else if (action == "shutdown") Process.Start(new ProcessStartInfo("shutdown.exe", "/s /t 0") { CreateNoWindow = true, UseShellExecute = false });
+                if (action == "restart") Launch.Run(new ProcessStartInfo("shutdown.exe", "/r /t 0") { CreateNoWindow = true, UseShellExecute = false });
+                else if (action == "shutdown") Launch.Run(new ProcessStartInfo("shutdown.exe", "/s /t 0") { CreateNoWindow = true, UseShellExecute = false });
                 else if (action == "hibernate") SetSuspendState(true, false, false);
                 else if (action == "sleep") SetSuspendState(false, false, false);
             }

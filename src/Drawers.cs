@@ -34,8 +34,6 @@ namespace PCManager
         protected virtual void Opening() { }
         // Starts the smooth redraw (it runs while Animated says so), e.g. for a tile flipping over.
         protected void StartLive() { if (Visible && !live.Enabled) live.Start(); }
-        // Which side of the widget it came out on.
-        protected bool OnLeft { get { return !fromRight; } }
 
         protected Drawer(MonitorApp app) : base(app)
         {
@@ -59,7 +57,7 @@ namespace PCManager
         protected Color Fill { get { return Card.HasValue ? app.Settings.CardColor(Card.Value) : Color.Empty; } }
 
         // The panel's tint: the card's chosen colour, else the card's own (a faint wash on the light glass).
-        protected Color Tint { get { return !Card.HasValue ? Color.Empty : Fill.IsEmpty ? MainWidget.OwnColor(Card.Value) : Fill; } }
+        protected Color Tint { get { return !Card.HasValue ? Color.Empty : Fill.IsEmpty ? Palette.OwnColor(Card.Value) : Fill; } }
 
         // ---- tiles: solid glossy squares like the widget's cards, a small label on top and the
         // reading large below. These colours are deep enough for white text.
@@ -458,7 +456,7 @@ namespace PCManager
         // Parts: 0..41 the day cells, then these.
         const int PrevPart = 100, NextPart = 101, TodayPart = 102, AddPart = 103;
 
-        static readonly Color Coral = MainWidget.DateColor, Pink = MainWidget.EdgeC, Violet = MainWidget.EdgeB;
+        static readonly Color Coral = Palette.DateColor, Pink = Palette.EdgeC, Violet = Palette.EdgeB;
         // The month is on a faint glass card: light dates, Sundays red, Saturdays blue. Past days
         // fade toward the glass (Back).
         static readonly Color Ink = Color.FromArgb(232, 236, 246), Red = Color.FromArgb(255, 96, 112), SatBlue = Color.FromArgb(110, 168, 255),
@@ -653,7 +651,7 @@ namespace PCManager
 
         static readonly Color Pink = Color.FromArgb(255, 60, 170), Violet = Color.FromArgb(170, 80, 255), Blue = Color.FromArgb(40, 170, 255);
         // The one colour outside today's card: the weather card's blue (hover, Now, the week bars).
-        static readonly Color Accent = MainWidget.WeatherCard, RainLight = Color.FromArgb(190, 230, 255);
+        static readonly Color Accent = Palette.WeatherCard, RainLight = Color.FromArgb(190, 230, 255);
 
         readonly Stopwatch clock = Stopwatch.StartNew(); // drives the sky
         Stopwatch opened;                                // drives the tiles popping in
@@ -1024,7 +1022,7 @@ namespace PCManager
     // over when clicked and back when clicked again. It's redrawn once a second while open.
     class NetworkDrawer : Drawer
     {
-        const float W = 300, Pad = 14, Gap = 8, Row1 = 44, SpeedH = 78, IpH = 72, ToolH = 50;
+        const float W = 300, Pad = 14, Gap = 8, Row1 = 44, IpH = 72, ToolH = 50;
         const int ResetPart = 1, AddrPart = 2, UsedPart = 3, LinkPart = 4, ToolPart = 10; // ToolPart + 0..5
 
         // Two rows of labelled buttons since 2026-12-27, when the Network monitor and DNS switcher left PC tools.
@@ -1036,7 +1034,6 @@ namespace PCManager
 
         // Download is mint/ocean and upload amber everywhere (the widget's Network card too).
         static readonly Color DownLine = Color.FromArgb(120, 255, 185), UpLine = Color.FromArgb(255, 196, 80);
-        static readonly Color DownTile = Color.FromArgb(14, 128, 160), UpTile = Color.FromArgb(200, 128, 14);
 
         public string PublicAddress;   // null until looked up
         public bool LookingUp;
@@ -1113,7 +1110,7 @@ namespace PCManager
         {
             var f = fonts;
             var net = app.Data.Net;
-            Gfx.GlassPanel(g, new RectangleF(0.5f * k, 0.5f * k, W * k - k, H * k - k), 18 * k, k, MainWidget.NetCard, MainWidget.EdgeC, MainWidget.EdgeB, Tint);
+            Gfx.GlassPanel(g, new RectangleF(0.5f * k, 0.5f * k, W * k - k, H * k - k), 18 * k, k, Palette.NetCard, Palette.EdgeC, Palette.EdgeB, Tint);
             DrawClose(g, k);
             Gfx.Text(g, "Network", f.Title, Gfx.Ink, (Pad + 4) * k, (Pad - 3) * k);
             if (!net.Connected) Gfx.Text(g, "Not connected", f.SmallBold, TRed, (W - 44) * k, (Pad - 1) * k, StringAlignment.Far);
@@ -1341,7 +1338,7 @@ namespace PCManager
         {
             var f = fonts;
             var d = app.Data;
-            Gfx.GlassPanel(g, new RectangleF(0.5f * k, 0.5f * k, W * k - k, H * k - k), 18 * k, k, MainWidget.CpuCard, MainWidget.EdgeA, MainWidget.EdgeB, Tint);
+            Gfx.GlassPanel(g, new RectangleF(0.5f * k, 0.5f * k, W * k - k, H * k - k), 18 * k, k, Palette.CpuCard, Palette.EdgeA, Palette.EdgeB, Tint);
             DrawClose(g, k);
             Gfx.Text(g, "System", f.Title, Gfx.Ink, (Pad + 4) * k, (Pad - 3) * k);
 

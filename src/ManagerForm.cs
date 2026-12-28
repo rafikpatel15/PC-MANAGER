@@ -446,7 +446,9 @@ namespace PCManager
             mini.Click += delegate { MiniPlayer.ShowPlayer(app); };
             lists.Click += delegate { PlaylistMenu(lists); };
             search.TextChanged += delegate { Fill(); };
-            app.Player.Changed += delegate { if (Visible) Fill(); };
+            Action onPlayer = delegate { if (Visible) Fill(); };
+            app.Player.Changed += onPlayer;
+            Disposed += delegate { app.Player.Changed -= onPlayer; };
             VisibleChanged += delegate { if (Visible) Fill(); };
         }
 

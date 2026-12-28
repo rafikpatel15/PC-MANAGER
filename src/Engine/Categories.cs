@@ -31,19 +31,6 @@ namespace PCManager.Downloads
             return byExt.TryGetValue(ext, out var cat) ? cat : "Other";
         }
 
-        // Which category a MIME type suggests, for files whose name has no extension.
-        public static string OfMime(string mime)
-        {
-            if (string.IsNullOrEmpty(mime)) return "Other";
-            if (mime.StartsWith("video/")) return "Video";
-            if (mime.StartsWith("audio/")) return "Audio";
-            if (mime.StartsWith("image/")) return "Pictures";
-            if (mime.Contains("pdf") || mime.StartsWith("text/") || mime.Contains("document") || mime.Contains("msword")) return "Documents";
-            if (mime.Contains("zip") || mime.Contains("compressed") || mime.Contains("x-tar") || mime.Contains("gzip")) return "Compressed";
-            if (mime.Contains("msdownload") || mime.Contains("x-msi") || mime.Contains("android.package")) return "Programs";
-            return "Other";
-        }
-
         public static string DefaultRoot => Path.Combine(DownloadsFolder(), "PC Manager");
 
         // The user's Downloads folder, wherever they have moved it.

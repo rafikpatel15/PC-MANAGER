@@ -133,7 +133,9 @@ namespace PCManager
             int key = (int)Math.Round(Math.Max(4, px) * 4) * 2 + (bold ? 1 : 0);
             Font f;
             if (!fontCache.TryGetValue(key, out f))
+            {
                 fontCache[key] = f = new Font(bold ? "Segoe UI" : "Segoe UI Semibold", (key / 2) / 4f, bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel);
+            }
             return f;
         }
 
@@ -162,6 +164,8 @@ namespace PCManager
         // Draws the strip for a taskbar h pixels tall at scale k, into the window's surface (also used by --snapshot).
         public Bitmap Paint(int h, float k)
         {
+            // DPI and text size changes make new sizes: start afresh now and then, before any is in use.
+            if (fontCache.Count > 48) { foreach (var old in fontCache.Values) old.Dispose(); fontCache.Clear(); }
             int z = Math.Max(0, Math.Min(2, app.Settings.TaskbarSize));
             float ts = new[] { 0.85f, 1f, 1.15f, 1.3f }[Math.Max(0, Math.Min(3, app.Settings.TaskbarText))];
             float ch = Math.Min(h - 4 * k, new[] { 28f, 38f, 44f }[z] * k), gap = 3 * k, rad = 5 * k, padX = 3.5f * k, room = ch - 6 * k;

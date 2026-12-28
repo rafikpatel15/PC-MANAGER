@@ -122,7 +122,7 @@ namespace PCManager
             // Windows 11: rounded corners and a violet edge (ignored on older Windows).
             try
             {
-                int round = 2, edge = ColorTranslator.ToWin32(MainWidget.EdgeB);
+                int round = 2, edge = ColorTranslator.ToWin32(Palette.EdgeB);
                 DwmSetWindowAttribute(Handle, 33, ref round, 4);
                 DwmSetWindowAttribute(Handle, 34, ref edge, 4);
             }

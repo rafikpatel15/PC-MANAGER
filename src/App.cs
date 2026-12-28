@@ -93,8 +93,6 @@ namespace PCManager
             if (list.Count > History) list.RemoveAt(0);
         }
 
-        public double MemFraction { get { return MemTotal > 0 ? MemUsed / (double)MemTotal : 0; } }
-
         // Memory, up time and the battery: cheap, so read every second.
         public void SampleSystem()
         {
@@ -122,7 +120,7 @@ namespace PCManager
         }
     }
 
-    class MonitorApp : ApplicationContext
+    partial class MonitorApp : ApplicationContext
     {
         const int WeatherRefreshMs = 15 * 60000, LinkedRefreshMs = 2 * 3600000, EdgeMargin = 6, SnapDistance = 18;
 
@@ -130,7 +128,6 @@ namespace PCManager
         public readonly MonitorData Data = new MonitorData();
         public CalendarStore Calendar { get { return Data.Calendar; } }
         public readonly float Scale;
-        readonly MainWidget main;
         readonly FullWidget full;
         readonly CalendarDrawer calDrawer;
         readonly WeatherDrawer wxDrawer;
@@ -177,10 +174,9 @@ namespace PCManager
         WinEventDelegate foregroundHook; // kept alive while hooked
         IntPtr hook;
 
-        public MainWidget Main { get { return main; } }
         public FullWidget Full { get { return full; } }
-        // The face that shows (or would, while hidden): Mini or Full, from Settings.Layout.
-        public FaceWindow Face { get { return Settings.Layout == FaceLayout.Full ? (FaceWindow)full : main; } }
+        // The face that shows (or would, while hidden): always Full since the Mini face went.
+        public FaceWindow Face { get { return full; } }
         // The active face's own size (Settings.Size for Mini, Settings.FullSize for Full).
         public float FaceSize { get { return Settings.Layout == FaceLayout.Full ? Settings.FullSize : Settings.Size; } }
         // Where the pop-out opens beside the Full face: units down from its top (the section clicked),
@@ -200,7 +196,6 @@ namespace PCManager
         public bool ToolsOpen { get { return toolsDrawer.IsOpen; } }
         public bool TodayOpen { get { return todayDrawer.IsOpen; } }
         public bool SpeakersOpen { get { return spkDrawer.IsOpen; } }
-        public bool DownloadsOpen { get { return dlDrawer.IsOpen; } }
         // The browsers whose PC Manager extension has reached us (Chrome, Edge, ...).
         public IList<string> LinkedBrowsers { get { return Bridge != null ? Bridge.Browsers : (IList<string>)new List<string>(); } }
 
@@ -221,7 +216,6 @@ namespace PCManager
             // face's height depends on the drives and the battery), so it doesn't jump on the first tick.
             Data.SampleSystem();
             Data.RefreshDrives(true);
-            main = new MainWidget(this);
             full = new FullWidget(this);
             calDrawer = new CalendarDrawer(this);
             wxDrawer = new WeatherDrawer(this);
@@ -242,7 +236,6 @@ namespace PCManager
                 // The Full face's music spectrum moves while it plays.
                 if (FullSpectrum && !hidden && !locked && snapshotDir == null) meterTimer.Start();
             };
-            main.RefreshUpcoming();
             Caster.Changed += delegate { Post(OnCastChanged); };
             if (snapshot == null)
             {
@@ -305,7 +298,7 @@ namespace PCManager
             menu.Closed += delegate { menuCard = null; };
             UpdateTaskbarStrip();
 
-            main.TopMost = full.TopMost = Settings.TopMost;
+            full.TopMost = Settings.TopMost;
             if (Settings.TaskbarOnly)
             {
                 // Taskbar only: the face is placed, ready for when it's asked for, but not shown.
@@ -567,7 +560,6 @@ namespace PCManager
             d.SampleSystem();
             d.RefreshDrives(false, Settings.Layout == FaceLayout.Full && !hidden || sysDrawer.IsOpen ? 15 : 60);
             if (pingTick++ % 10 == 0) PingNow();
-            AutoActions.Tick(this);
             d.Audio.CheckDevice(); // follows the default output device, e.g. headphones plugged in
             d.DownSeries.Add(d.Net.Down);
             d.UpSeries.Add(d.Net.Up);
@@ -583,6 +575,7 @@ namespace PCManager
             if (++unsavedSeconds >= 60) { unsavedSeconds = 0; Settings.Save(); }
             netDrawer.Render();
             sysDrawer.Render();
+            spkDrawer.Tick(); // App volume: the apps playing, read again every 2 s while open
             if (snapshotDir == null) DayLog.Tick(d, locked);
             todayDrawer.Render();
 
@@ -746,37 +739,6 @@ namespace PCManager
                 if (answer == DialogResult.Yes) CastFirewall.Allow();
                 Caster.CastTo(d); // try anyway: the player may still reach us
             });
-        }
-
-        // The "Speakers" tray submenu: the speakers found, a tick on the one in use, Stop, Scan.
-        void AddSpeakersMenu()
-        {
-            var item = new ToolStripMenuItem("Speakers");
-            var drop = (ToolStripDropDownMenu)item.DropDown;
-            drop.Renderer = menu.Renderer;
-            drop.ShowImageMargin = false;
-            drop.ShowCheckMargin = true;
-            var target = Caster.Target;
-            if (Caster.Active)
-            {
-                var stop = new ToolStripMenuItem("Stop casting" + (target == null ? "" : " to " + target.Name), null, delegate { StopCasting(); });
-                stop.Font = new Font(menu.Font, FontStyle.Bold);
-                drop.Items.Add(stop);
-                drop.Items.Add(new ToolStripSeparator());
-            }
-            var devices = Caster.Devices;
-            foreach (var d in devices)
-            {
-                var dev = d;
-                bool current = Caster.Active && target != null && target.Id == dev.Id;
-                drop.Items.Add(new ToolStripMenuItem(dev.Name + (dev.IsGroup ? " (group)" : ""), null, delegate { if (!current) CastToSpeaker(dev); }) { Checked = current });
-            }
-            if (devices.Count == 0)
-                drop.Items.Add(new ToolStripMenuItem(Caster.Scanning ? "Looking for speakers..." : "No speakers found") { Enabled = false });
-            drop.Items.Add(new ToolStripSeparator());
-            drop.Items.Add(new ToolStripMenuItem("Scan for speakers", null, delegate { Caster.ScanAsync(); }) { Enabled = !Caster.Scanning });
-            drop.Items.Add(new ToolStripMenuItem("Speaker settings...", null, delegate { ShowSpeakers(); }));
-            menu.Items.Add(item);
         }
 
         // ---- the LED meter ----------------------------------------------------
@@ -944,30 +906,10 @@ namespace PCManager
             RefreshUpcoming();
         }
 
-        // The Date card widens while an entry is coming up (MainWidget.RefreshUpcoming). Against the
-        // right edge of the screen the widget grows and shrinks to the left, so it stays there. The
-        // Full face's calendar shows the next reminder too, so it redraws.
+        // The Full face's calendar shows the next reminder, so it redraws.
         void RefreshUpcoming()
         {
-            var before = main.Bounds;
-            bool changed = main.RefreshUpcoming();
-            if (snapshotDir != null) return;
-            if (Face != main)
-            {
-                if (!hidden) full.Render();
-                return;
-            }
-            if (!changed) return;
-            var wa = Screen.FromRectangle(before).WorkingArea;
-            if (wa.Right - before.Right <= S(SnapDistance))
-            {
-                main.Location = new Point(before.Right - main.PixelSize.Width, before.Top);
-                Settings.X = main.Left;
-                Settings.Save();
-            }
-            main.Render();
-            KeepOnScreen(main);
-            FollowDrawers();
+            if (snapshotDir == null && !hidden) full.Render();
         }
 
         // ---- drawers --------------------------------------------------------
@@ -998,7 +940,6 @@ namespace PCManager
         public void ToggleToday() { Toggle(todayDrawer); }
         public void ToggleSpeakers() { Toggle(spkDrawer); }
         public void ShowSpeakers() { ShowWidget(); if (!spkDrawer.IsOpen) Toggle(spkDrawer); }
-        public void ToggleDownloads() { Toggle(dlDrawer); }
 
         // The New download window (a link typed or pasted in), and the browser link's setup window.
         public void NewDownload()
@@ -1015,7 +956,6 @@ namespace PCManager
         // (the Full face's Network card no longer shows it).
         DateTime publicIpAt = DateTime.MinValue;
         public string PublicAddress { get { return netDrawer.PublicAddress; } }
-        public bool LookingUpPublicIp { get { return netDrawer.LookingUp; } }
         public void LookUpPublicIp(int maxAgeMinutes = 10)
         {
             if (netDrawer.LookingUp || DateTime.Now - publicIpAt < TimeSpan.FromMinutes(maxAgeMinutes) && netDrawer.PublicAddress != null) return;
@@ -1122,9 +1062,6 @@ namespace PCManager
             if (FullSpectrum && !locked) meterTimer.Start();
         }
 
-        // ---- moving and sizing ----------------------------------------------
-        public void BeginMove() { }
-
         // Each face remembers its own place.
         void SaveFacePlace()
         {
@@ -1162,17 +1099,6 @@ namespace PCManager
             SaveFacePlace();
             Settings.Save();
             f.Render();
-            FollowDrawers();
-        }
-
-        // After a card was moved, resized or turned on or off: the widget changes size to fit.
-        public void EndLayout()
-        {
-            main.RefreshUpcoming();
-            Settings.Save();
-            if (hidden) return;
-            Face.Render();
-            KeepOnScreen(Face);
             FollowDrawers();
         }
 
@@ -1334,7 +1260,6 @@ namespace PCManager
                 // The whole monitor goes: both faces and every pop-out, at once.
                 foreach (var d in Drawers) d.HideNow();
                 if (powerPanel != null && !powerPanel.IsDisposed) powerPanel.Close();
-                main.Hide();
                 full.Hide();
             }
         }
@@ -1367,7 +1292,7 @@ namespace PCManager
 
         public void ApplyTopMost()
         {
-            main.TopMost = full.TopMost = Settings.TopMost;
+            full.TopMost = Settings.TopMost;
             foreach (var d in Drawers) d.TopMost = Settings.TopMost;
             Settings.Save();
         }
@@ -1375,7 +1300,7 @@ namespace PCManager
         // ---- buttons --------------------------------------------------------
         public static void Open(string target)
         {
-            try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); }
+            try { Launch.Run(new ProcessStartInfo(target) { UseShellExecute = true }); }
             catch (Exception ex)
             {
                 MessageBox.Show("Couldn't open " + target + "\n\n" + ex.Message, AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -1403,7 +1328,7 @@ namespace PCManager
             try
             {
                 if (what == "Sleep") Application.SetSuspendState(PowerState.Suspend, false, false);
-                else Process.Start(new ProcessStartInfo("shutdown.exe", what == "Restart" ? "/r /t 0" : "/s /t 0") { UseShellExecute = false, CreateNoWindow = true });
+                else Launch.Run(new ProcessStartInfo("shutdown.exe", what == "Restart" ? "/r /t 0" : "/s /t 0") { UseShellExecute = false, CreateNoWindow = true });
             }
             catch (Exception ex)
             {
@@ -1424,12 +1349,16 @@ namespace PCManager
         void PickCardColor(CardKind kind)
         {
             var own = Settings.CardColor(kind);
-            var quick = new[] { MainWidget.CpuCard, MainWidget.DateCard, MainWidget.WeatherCard, MainWidget.NetCard, MainWidget.HeaderColor,
+            var quick = new[] { Palette.CpuCard, Palette.DateCard, Palette.WeatherCard, Palette.NetCard, Palette.HeaderColor,
                                 Color.FromArgb(92, 52, 176), Color.FromArgb(196, 40, 140), Color.FromArgb(0, 150, 200), Color.FromArgb(70, 160, 60), Color.FromArgb(62, 72, 94) };
-            using (var dialog = new ColorDialog { Color = own.IsEmpty ? MainWidget.OwnColor(kind) : own, FullOpen = true, AnyColor = true,
+            using (var dialog = new ColorDialog { Color = own.IsEmpty ? Palette.OwnColor(kind) : own, FullOpen = true, AnyColor = true,
                                                  CustomColors = quick.Select(c => c.R | c.G << 8 | c.B << 16).ToArray() })
                 if (dialog.ShowDialog() == DialogResult.OK) SetCardColor(kind, Color.FromArgb(255, dialog.Color));
         }
+
+        // The bold font for the menus' main items, made once (the menus are rebuilt on every opening).
+        Font menuBold;
+        Font MenuBold { get { return menuBold ?? (menuBold = new Font(menu.Font, FontStyle.Bold)); } }
 
         void BuildMenu()
         {
@@ -1442,7 +1371,7 @@ namespace PCManager
                 Add("Original " + title + " colour", () => SetCardColor(kind, Color.Empty)).Enabled = !Settings.CardColor(kind).IsEmpty;
                 menu.Items.Add(new ToolStripSeparator());
             }
-            Add(hidden ? "Show PC Manager" : "Hide PC Manager", ToggleHidden).Font = new Font(menu.Font, FontStyle.Bold);
+            Add(hidden ? "Show PC Manager" : "Hide PC Manager", ToggleHidden).Font = MenuBold;
             menu.Items.Add(new ToolStripSeparator());
 
             // The two views: Full (the tall column) or Taskbar only. Mini was removed in 2.3.3.
@@ -1490,7 +1419,7 @@ namespace PCManager
             Add("PC tools", ToggleTools);
             AddManagerMenu();
             menu.Items.Add(new ToolStripSeparator());
-            Add("Settings...", () => OpenSettings()).Font = new Font(menu.Font, FontStyle.Bold);
+            Add("Settings...", () => OpenSettings()).Font = MenuBold;
             Add("Exit", Exit);
         }
 
@@ -1509,21 +1438,6 @@ namespace PCManager
         // The widget's downloads row: shown while something downloads or waits.
         bool dlWasActive;
         public bool DownloadsActive { get { return Downloads != null && Downloads.Items.Any(i => i.Status == PCManager.Downloads.Status.Downloading || i.Status == PCManager.Downloads.Status.Queued); } }
-        public string DownloadsText
-        {
-            get
-            {
-                if (Downloads == null) return "";
-                var live = Downloads.Items.Where(i => i.Status == PCManager.Downloads.Status.Downloading || i.Status == PCManager.Downloads.Status.Queued).ToList();
-                if (live.Count == 0) return "";
-                var running = live.Where(i => i.Status == PCManager.Downloads.Status.Downloading).ToList();
-                string head = live.Count == 1 ? "Downloading " + live[0].FileName : "Downloading " + live.Count + " files";
-                if (running.Count > 0 && running.All(i => i.Size > 0))
-                    head += " · " + (int)(running.Sum(i => (double)i.Done) * 100 / Math.Max(1, running.Sum(i => (double)i.Size))) + "%";
-                if (Downloads.TotalSpeed > 0) head += " · " + PCManager.Downloads.Format.Bytes((long)Downloads.TotalSpeed) + "/s";
-                return head;
-            }
-        }
 
         void OnDownloadsTick()
         {
@@ -1582,9 +1496,7 @@ namespace PCManager
             updateTimer = new System.Windows.Forms.Timer { Interval = 6 * 3600 * 1000 };
             updateTimer.Tick += delegate { QuietUpdateCheck(); };
             updateTimer.Start();
-            TimerService.Init(this);
             PowerTimer.Init(this);
-            AutoActions.Load();
             var first = new System.Windows.Forms.Timer { Interval = 45000 };
             first.Tick += delegate { first.Stop(); first.Dispose(); QuietUpdateCheck(); WeeklyDue(); };
             first.Start();
@@ -1683,14 +1595,12 @@ namespace PCManager
         public void SetTextSize(int size)
         {
             Settings.TextSize = Math.Max(0, Math.Min(3, size));
-            main.RefreshUpcoming();
             ApplySettings();
         }
 
         public void SetCompact(bool on)
         {
             Settings.CompactCards = on;
-            main.RefreshUpcoming();
             ApplySettings();
         }
 
@@ -1716,635 +1626,6 @@ namespace PCManager
             reminderPopup.Add(due);
         }
 
-        // ---- snapshot -------------------------------------------------------
-        // Waits (up to 25 s) for the CPU readings, the weather and the calendars, then draws the
-        // widget and both drawers to PNG files in the folder and exits.
-        void RunSnapshot()
-        {
-            var watch = Stopwatch.StartNew();
-            var poll = new System.Windows.Forms.Timer { Interval = 500 };
-            poll.Tick += delegate
-            {
-                bool weather = !Settings.HasWeatherPlace || Data.Weather != null || Data.WeatherError != null;
-                if (!(Data.Ready && Data.CpuHistory.Count >= 8 && weather) && watch.Elapsed.TotalSeconds < 25) return;
-                poll.Stop();
-                try
-                {
-                    Directory.CreateDirectory(snapshotDir);
-                    main.Render();
-                    main.RefreshUpcoming();
-                    Save(main.Snapshot(), "widget.png");
-                    // Compact cards, and the extra large text (read-only: never saved).
-                    bool wasCompact = Settings.CompactCards;
-                    int wasText = Settings.TextSize;
-                    Settings.CompactCards = true;
-                    main.RefreshUpcoming();
-                    main.Render();
-                    Save(main.Snapshot(), "widget-compact.png");
-                    Settings.CompactCards = false;
-                    Settings.TextSize = 3;
-                    main.RefreshUpcoming();
-                    main.Render();
-                    Save(main.Snapshot(), "widget-xl.png");
-                    Settings.TextSize = 0;
-                    main.RefreshUpcoming();
-                    main.Render();
-                    Save(main.Snapshot(), "widget-small.png");
-                    Settings.CompactCards = wasCompact;
-                    Settings.TextSize = wasText;
-                    // Every card on the row (read-only: never saved).
-                    var wasShow = Settings.Cards.Select(cc => cc.Show).ToList();
-                    foreach (var cc in Settings.Cards) cc.Show = true;
-                    main.RefreshUpcoming();
-                    main.Render();
-                    Save(main.Snapshot(), "widget-all-cards.png");
-                    for (int ci = 0; ci < Settings.Cards.Count; ci++) Settings.Cards[ci].Show = wasShow[ci];
-                    main.RefreshUpcoming();
-                    main.Render();
-                    SnapWidgetStates();
-                    SnapFull();
-                    foreach (int px in new[] { 16, 32, 64 }) Save(TrayArt.Draw(px), "tray-" + px + ".png");
-                    using (var small = TrayArt.Draw(16)) Save(TrayArt.Enlarge(small, 8), "tray-16-x8.png");
-                    calDrawer.ShowDay(DateTime.Today);
-                    Save(calDrawer.DrawForSnapshot(PopupK), "calendar.png");
-                    Save(wxDrawer.DrawForSnapshot(PopupK), "weather.png");
-                    netDrawer.PublicAddress = PublicIp.Get() ?? "Not available";
-                    Save(netDrawer.DrawForSnapshot(PopupK), "network.png");
-                    netDrawer.ShowBacks(true);
-                    Save(netDrawer.DrawForSnapshot(PopupK), "network-flipped.png");
-                    netDrawer.ShowBacks(false);
-                    Save(sysDrawer.DrawForSnapshot(PopupK), "system.png");
-                    // The same pop-outs as the Full monitor opens them (they leave out what its cards already show).
-                    var layoutWas = Settings.Layout;
-                    Settings.Layout = FaceLayout.Full;
-                    Save(sysDrawer.DrawForSnapshot(PopupK), "system-full.png");
-                    Save(netDrawer.DrawForSnapshot(PopupK), "network-full.png");
-                    Save(wxDrawer.DrawForSnapshot(PopupK), "weather-full.png");
-                    Settings.Layout = layoutWas;
-                    toolsDrawer.Preview();
-                    Save(toolsDrawer.DrawForSnapshot(PopupK), "tools.png");
-                    SnapshotTaskbar();
-                    todayDrawer.Preview = SampleDay();
-                    Save(todayDrawer.DrawForSnapshot(PopupK), "today.png");
-                    todayDrawer.ShowTab(2);
-                    Save(todayDrawer.DrawForSnapshot(PopupK), "today-week.png");
-                    todayDrawer.ShowTab(0);
-                    todayDrawer.Preview = null;
-                    // The Speakers pop-out: casting to a made-up speaker, then idle.
-                    spkDrawer.Preview = new List<CastDevice>
-                    {
-                        new CastDevice { Id = "fake", Name = "Living Room speaker", Model = "Google Nest Audio", Port = 8009 },
-                        new CastDevice { Id = "k", Name = "Kitchen", Model = "Google Nest Mini", Port = 8009 },
-                        new CastDevice { Id = "g", Name = "Whole house", Model = "Google Cast Group", Port = 8009 },
-                    };
-                    Caster.FakeForSnapshot("Living Room speaker", CastState.Casting, null);
-                    Caster.Volume = 0.62; Caster.Lag = 1.2;
-                    Save(spkDrawer.DrawForSnapshot(PopupK), "speakers.png");
-                    full.Render();
-                    Save(full.Snapshot(), "full-casting.png");
-                    Caster.FakeForSnapshot(null, CastState.Idle, null);
-                    Caster.Volume = -1; Caster.Lag = -1;
-                    Save(spkDrawer.DrawForSnapshot(PopupK), "speakers-idle.png");
-                    spkDrawer.Preview = null;
-                    // The Downloads pop-out with nothing in the list (with made-up downloads: SnapDownloads).
-                    Save(dlDrawer.DrawForSnapshot(PopupK), "downloads-empty.png");
-                    // The settings window's General and Tools tabs, drawn off screen.
-                    using (var sf = new SettingsForm(this) { StartPosition = FormStartPosition.Manual, Location = new Point(-20000, -20000), ShowInTaskbar = false })
-                    {
-                        sf.Show();
-                        string[] tabNames = { "general", "mini", "weather-calendar", "downloads", "alerts", "tools", "about" };
-                        for (int t = 0; t < tabNames.Length; t++)
-                        {
-                            sf.ShowTab(t);
-                            Application.DoEvents();
-                            using (var b = new Bitmap(sf.Width, sf.Height))
-                            {
-                                sf.DrawToBitmap(b, new Rectangle(Point.Empty, sf.Size));
-                                Save((Bitmap)b.Clone(), "settings-" + tabNames[t] + ".png");
-                            }
-                        }
-                        sf.Close();
-                    }
-                    SnapPlayer();
-                    Save(PowerPanel.Snapshot(PopupK, -1), "power.png");
-                    Save(PowerPanel.Snapshot(PopupK, 2), "power-confirm.png");
-                    // A power timer running (read-only: never saved): the panel, the Mini pill and the Full pill.
-                    PowerTimer.Set("shutdown", DateTime.Now.Add(new TimeSpan(1, 24, 37)));
-                    Save(PowerPanel.Snapshot(PopupK, -1), "power-timer-on.png");
-                    main.Render();
-                    Save(main.Snapshot(), "widget-power-timer.png");
-                    full.Render();
-                    Save(full.Snapshot(), "full-power-timer.png");
-                    PowerTimer.Cancel();
-                    File.WriteAllText(Path.Combine(snapshotDir, "info.txt"),
-                        "Migration: " + Migration.Report + "\r\n" +
-                        "Calendar entries: " + Calendar.Items.Count + "\r\n" +
-                        "Weather: " + (Data.Weather != null ? Fmt.Temp(Data.Weather.Temp) + " " + WeatherService.Describe(Data.Weather.Code) + ", " + Data.Weather.Hours.Count + " hours, " + Data.Weather.Days.Count + " days, " + Data.Weather.Alerts.Count + " alerts" : Data.WeatherError) + "\r\n" +
-                        "Volume: " + (Data.Audio.Available ? Math.Round(Data.Audio.Volume * 100) + "%" + (Data.Audio.Muted ? " (muted)" : "") + " on " + Data.Audio.DeviceName : "no output device") + "\r\n" +
-                        "Holidays: " + Settings.HolidayCountryOrDefault + "-" + Settings.HolidayRegionOrDefault + "\r\n" +
-                        "Busiest app (last 2 s): " + BusiestApp() + "\r\n" +
-                        "App in front: " + Foreground.Name() + "\r\n");
-                }
-                catch (Exception ex) { File.WriteAllText(Path.Combine(snapshotDir, "error.txt"), ex.ToString()); }
-                int benchSeconds;
-                if (int.TryParse(Environment.GetEnvironmentVariable("PCM_BENCH"), out benchSeconds) && benchSeconds > 0)
-                {
-                    // PCM_BENCHFACE=full skips the Mini run.
-                    if (string.Equals(Environment.GetEnvironmentVariable("PCM_BENCHFACE"), "full", StringComparison.OrdinalIgnoreCase))
-                        RunFullBench(benchSeconds, ExitThread);
-                    else RunBench(benchSeconds, () => RunFullBench(benchSeconds, ExitThread));
-                }
-                else ExitThread();
-            };
-            poll.Start();
-            // Sampling runs on the normal timer once the CPU counters are ready.
-        }
-
-        // The widget's header and volume bar in each state, with a made-up track ("Tum Hi Ho") so
-        // they can be seen without playing anything. Nothing on the PC is changed.
-        void SnapWidgetStates()
-        {
-            Player.FakeForSnapshot("Tum Hi Ho", "Arijit Singh", PlayState.Playing);
-            main.Render();
-            Save(main.Snapshot(), "widget-playing.png");
-            main.Preview(true, -1, true);
-            Save(main.Snapshot(), "widget-player-open-muted.png");
-            // Paused, with a title too long to fit, and the mouse over the Power button.
-            Player.FakeForSnapshot("Channa Mereya (From \"Ae Dil Hai Mushkil\") - Extended Version", "Arijit Singh, Pritam", PlayState.Paused);
-            main.Preview(false, 1, false);
-            Save(main.Snapshot(), "widget-paused-long.png");
-            main.Preview(false, -1, false);
-            Player.FakeForSnapshot(null, null, PlayState.Stopped);
-            main.Render();
-            Save(main.Snapshot(), "widget-empty.png");
-
-            // The casting row (a made-up speaker, nothing is cast): casting, then a problem.
-            Player.FakeForSnapshot("Tum Hi Ho", "Arijit Singh", PlayState.Playing);
-            Caster.FakeForSnapshot("Living Room speaker", CastState.Casting, null);
-            main.Render();
-            Save(main.Snapshot(), "widget-casting.png");
-            Caster.FakeForSnapshot("Living Room speaker", CastState.Reconnecting, "Lost the speaker, reconnecting");
-            main.Render();
-            Save(main.Snapshot(), "widget-casting-problem.png");
-            Caster.FakeForSnapshot(null, CastState.Idle, null);
-            Player.FakeForSnapshot(null, null, PlayState.Stopped);
-            main.Render();
-
-            SnapDownloads();
-
-            // The LED meter in its states, made up from the real volume (the PC's sound isn't
-            // touched): silent; mid; a peak mark held above a falling bar; a beat; muted.
-            Player.FakeForSnapshot("Tum Hi Ho", "Arijit Singh", PlayState.Playing);
-            var a = Data.Audio;
-            float v = a.Available ? Math.Max(0.3f, a.Volume) : 0;
-            SnapMeter("meter-silent.png", 0, 0, 0, false);
-            SnapMeter("meter-mid.png", 0.55f * v, 0.6f * v, 0, false);
-            SnapMeter("meter-peakhold.png", 0.32f * v, 0.93f * v, 0, false);
-            SnapMeter("meter-beat.png", 0.9f * v, 0.95f * v, 0.85f, false);
-            SnapMeter("meter-muted.png", 0.55f * v, 0.6f * v, 0, true);
-            a.ResetMeter();
-            Player.EndFake();
-            main.Render();
-        }
-
-        // Made-up downloads (nothing is fetched or saved): the widget's downloads row and the three tabs of the main window.
-        void SnapDownloads()
-        {
-            PCManager.Downloads.AppPaths.Data = Path.Combine(snapshotDir, "profile");
-            Downloads = new PCManager.Downloads.DownloadManager(new PCManager.Downloads.Settings(), new PCManager.Downloads.HostRules());
-            Bridge = new Bridge(Post);
-            var D = PCManager.Downloads.Status.Downloading;
-            Func<string, string, long, long, PCManager.Downloads.Status, double, PCManager.Downloads.DownloadItem> mk = (name, cat, size, done, st, speed) =>
-                new PCManager.Downloads.DownloadItem { FileName = name, Folder = @"C:\Downloads", Category = cat, Size = size, Done = done, Status = st, Speed = speed, Url = "https://example.com/" + name, Resumable = true, Connections = 8 };
-            Downloads.Items.Add(mk("Ubuntu-24.04-desktop-amd64.iso", "Compressed", 6000000000L, 2700000000L, D, 3400000));
-            var lecture = mk("Lecture 12 - Operating systems.mp4", "Video", 840000000L, 300000000L, D, 1800000);
-            lecture.PageUrl = "https://university.edu/courses/os/lecture-12";
-            Downloads.Items.Add(lecture);
-            Downloads.Items.Add(mk("Report-2026.pdf", "Documents", 4200000L, 4200000L, PCManager.Downloads.Status.Completed, 0));
-            Downloads.Items.Add(mk("setup-tools.zip", "Compressed", 90000000L, 21000000L, PCManager.Downloads.Status.Paused, 0));
-            var bad = mk("old-link.rar", "Compressed", 50000000L, 0, PCManager.Downloads.Status.Failed, 0);
-            bad.Error = "HTTP error (403)";
-            Downloads.Items.Add(bad);
-            // Made-up history, in the snapshot's own profile folder.
-            PCManager.Downloads.DownloadHistory.Clear();
-            string[,] past = { { "Report-2026.pdf", "https://example.com/reports" }, { "Lecture 11 - Memory.mp4", "https://university.edu/course" }, { "vlc-3.0.21-win64.exe", "https://videolan.org/vlc" }, { "Holiday photos.zip", "https://drive.example.net/share" } };
-            for (int i = past.GetLength(0) - 1; i >= 0; i--)
-                PCManager.Downloads.DownloadHistory.Add(new PCManager.Downloads.DownloadItem { FileName = past[i, 0], Url = "https://cdn.example.com/f", PageUrl = past[i, 1], FinishedUtc = DateTime.UtcNow.AddHours(-5 * i - 1) });
-            main.Render();
-            Save(main.Snapshot(), "widget-downloading.png");
-            Save(dlDrawer.DrawForSnapshot(PopupK), "downloads.png");
-            full.Render();
-            Save(full.Snapshot(), "full-downloading.png");
-            Caster.FakeForSnapshot("Living Room speaker", CastState.Casting, null);
-            main.Render();
-            Save(main.Snapshot(), "widget-casting-and-downloading.png");
-            ManagerForm.Snap(this, snapshotDir);
-            Caster.FakeForSnapshot(null, CastState.Idle, null);
-            Downloads.Items.Clear();
-            main.Render();
-        }
-
-        void SnapMeter(string name, float level, float hold, float beat, bool muted)
-        {
-            var a = Data.Audio;
-            a.Level = level;
-            a.PeakHold = hold;
-            a.Beat = beat;
-            main.Preview(false, -1, muted);
-            Save(main.Snapshot(), name);
-            main.Preview(false, -1, false);
-        }
-
-        // PCM_BENCH=<seconds> (with --snapshot): shows the widget off screen and times the process's
-        // CPU with the meter animating on a made-up beat, then with no sound (the normal slow
-        // cadence), and writes bench.txt. Nothing on the PC is changed and nothing is heard.
-        void RunBench(int seconds, Action done)
-        {
-            var a = Data.Audio;
-            main.Location = new Point(-6000, -6000);
-            main.Show();
-            main.Render();
-            var report = new StringBuilder();
-            var proc = Process.GetCurrentProcess();
-            var clock = Stopwatch.StartNew();
-            // What one whole frame and one meter-only frame cost.
-            a.Level = 0.5f; a.PeakHold = 0.6f; a.Beat = 0.5f;
-            for (int i = 0; i < 5; i++) main.Render();
-            var sw = Stopwatch.StartNew();
-            for (int i = 0; i < 40; i++) main.Render();
-            double full = sw.Elapsed.TotalMilliseconds / 40;
-            sw.Restart();
-            for (int i = 0; i < 200; i++) main.RenderMeter();
-            double meterOnly = sw.Elapsed.TotalMilliseconds / 200;
-            sw.Restart();
-            bool vc;
-            for (int i = 0; i < 200; i++) a.Tick(out vc);
-            double tick = sw.Elapsed.TotalMilliseconds / 200;
-            sw.Restart();
-            using (var bmp = new Bitmap(main.Width, main.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb))
-            using (var g = Graphics.FromImage(bmp))
-            {
-                Gfx.Prepare(g);
-                for (int i = 0; i < 40; i++) V3Glass.Frame(g, new RectangleF(0, 0, main.Width, main.Height), main.K, 30 * main.K);
-            }
-            double frame = sw.Elapsed.TotalMilliseconds / 40;
-            // A meter-only frame must come out exactly as a whole frame would: draw one meter state
-            // whole, move the meter to another state with RenderMeter, and compare with that state
-            // drawn whole.
-            int differ = 0;
-            {
-                a.Level = 0.2f; a.PeakHold = 0.9f; a.Beat = 0;
-                main.Render();
-                a.Level = 0.75f; a.PeakHold = 0.8f; a.Beat = 0.6f;
-                main.RenderMeter();
-                using (var partial = main.Snapshot())
-                {
-                    main.Render();
-                    using (var whole = main.Snapshot())
-                        for (int y = 0; y < whole.Height; y++)
-                            for (int x = 0; x < whole.Width; x++)
-                                if (partial.GetPixel(x, y) != whole.GetPixel(x, y)) differ++;
-                }
-            }
-            a.ResetMeter();
-            main.Render();
-            report.AppendLine("Meter-only frame vs whole frame: " + differ + " pixels differ");
-            report.AppendLine("Whole frame " + full.ToString("0.00", CultureInfo.InvariantCulture) + " ms (glass frame alone " + frame.ToString("0.00", CultureInfo.InvariantCulture) +
-                              " ms), meter-only frame " + meterOnly.ToString("0.000", CultureInfo.InvariantCulture) + " ms, audio tick " + tick.ToString("0.000", CultureInfo.InvariantCulture) + " ms");
-            var rnd = new Random(1);
-            // About 120 bpm: a kick every half second over a busy, wavering mix.
-            a.FakePeak = () =>
-            {
-                double t = clock.Elapsed.TotalSeconds, beatT = t % 0.5;
-                double p = 0.32 + 0.12 * Math.Sin(t * 7.3) + 0.08 * rnd.NextDouble() + 0.55 * Math.Exp(-beatT * 14);
-                return (float)Math.Max(0, Math.Min(1, p));
-            };
-            Action<string, Action> phase = null;
-            int frames = 0;
-            EventHandler count = (s, e) => frames++;
-            meterTimer.Tick += count;
-            phase = (label, next) =>
-            {
-                proc.Refresh();
-                var cpu0 = proc.TotalProcessorTime;
-                var t0 = clock.Elapsed;
-                frames = 0;
-                var wait = new System.Windows.Forms.Timer { Interval = seconds * 1000 };
-                wait.Tick += delegate
-                {
-                    wait.Stop();
-                    wait.Dispose();
-                    proc.Refresh();
-                    double cpu = (proc.TotalProcessorTime - cpu0).TotalMilliseconds, wall = (clock.Elapsed - t0).TotalMilliseconds;
-                    report.AppendLine(label + ": " + (100 * cpu / wall).ToString("0.00", CultureInfo.InvariantCulture) + "% of one core over " +
-                                      (wall / 1000).ToString("0.0", CultureInfo.InvariantCulture) + " s, meter ticks " + frames +
-                                      " (" + (frames * 1000 / wall).ToString("0.0", CultureInfo.InvariantCulture) + "/s), widget " + main.Width + "x" + main.Height + " px");
-                    next();
-                };
-                wait.Start();
-            };
-            volumeTimer.Start();
-            phase("Playing (made-up beat)", () =>
-            {
-                a.FakePeak = () => 0f;
-                phase("Silent", () =>
-                {
-                    a.FakePeak = null;
-                    phase("Real output level (whatever the PC is playing now)", () =>
-                    {
-                        meterTimer.Tick -= count;
-                        meterTimer.Stop();
-                        volumeTimer.Stop();
-                        report.AppendLine("Partial pushes Windows refused (fell back to whole): " + LayeredWindow.AreaFallbacks);
-                        File.WriteAllText(Path.Combine(snapshotDir, "bench.txt"), report.ToString());
-                        done();
-                    });
-                });
-            });
-        }
-
-        // The player's pop-out and its three tabs. With PCM_SNAPMUSIC set to a folder, its files
-        // are played (silently: the snapshot never makes a sound) first.
-        void SnapPlayer()
-        {
-            Save(playerDrawer.Snap(0, PopupK), "player-empty.png");
-            string dir = Environment.GetEnvironmentVariable("PCM_SNAPMUSIC");
-            if (dir == null || !Directory.Exists(dir)) return;
-            Player.Silent = true;
-            Player.Add(Directory.GetFiles(dir).OrderBy(f => f, StringComparer.OrdinalIgnoreCase));
-            var until = DateTime.Now.AddSeconds(2);
-            while (DateTime.Now < until) { Application.DoEvents(); Thread.Sleep(15); }
-            Save(playerDrawer.Snap(0, PopupK), "player.png");
-            Save(playerDrawer.Snap(1, PopupK), "player-library.png");
-            Save(playerDrawer.Snap(2, PopupK), "player-sound.png");
-            main.Render();
-            Save(main.Snapshot(), "widget-music.png");
-            for (int i = 0; i < 8; i++) { full.Render(); Thread.Sleep(40); } // the spectrum's bars rise
-            Save(full.Snapshot(), "full-music.png");
-        }
-
-        // The Full face: as it is now, then with a made-up track playing (the meter mid-beat),
-        // muted, paused with a long title, and with nothing loaded; then its weather card in each
-        // kind of weather, made up for the picture only (two moments of the rain, to see it fall).
-        // Nothing on the PC is changed.
-        void SnapFull()
-        {
-            var a = Data.Audio;
-            full.Render();
-            Save(full.Snapshot(), "full.png");
-            float v = a.Available ? Math.Max(0.3f, a.Volume) : 0;
-            Player.FakeForSnapshot("Tum Hi Ho", "Arijit Singh", PlayState.Playing);
-            a.Level = 0.62f * v; a.PeakHold = 0.8f * v; a.Beat = 0.7f;
-            full.Preview(true, -1, false);
-            Save(full.Snapshot(), "full-playing.png");
-            full.Preview(false, -1, true);
-            Save(full.Snapshot(), "full-muted.png");
-            a.ResetMeter();
-            Player.FakeForSnapshot("Channa Mereya (From \"Ae Dil Hai Mushkil\") - Extended Version", "Arijit Singh, Pritam", PlayState.Paused);
-            full.Preview(false, -1, false);
-            Save(full.Snapshot(), "full-paused-long.png");
-            Player.FakeForSnapshot(null, null, PlayState.Stopped);
-            full.Render();
-            Save(full.Snapshot(), "full-empty.png");
-            Player.EndFake();
-
-            string city = Settings.WeatherName.Length > 0 ? Settings.WeatherName : "Toronto";
-            var skies = new[]
-            {
-                new { Name = "rain", Code = 63, Day = true }, new { Name = "drizzle", Code = 53, Day = true }, new { Name = "snow", Code = 73, Day = true },
-                new { Name = "storm", Code = 95, Day = true }, new { Name = "sun", Code = 0, Day = true }, new { Name = "clouds", Code = 2, Day = true },
-                new { Name = "overcast", Code = 3, Day = true }, new { Name = "night", Code = 0, Day = false },
-            };
-            foreach (var s in skies)
-            {
-                full.PreviewWeather(FakeWeather(s.Code, s.Day), city, s.Code == 95 ? 0.05 : 12.0);
-                Save(full.Snapshot(), "full-sky-" + s.Name + ".png");
-            }
-            full.PreviewWeather(FakeWeather(63, true), city, 12.25);
-            Save(full.Snapshot(), "full-sky-rain-2.png");
-            // The badges by the city, as on the Mini face's card: a warning, a watch, rain on the way.
-            var warn = FakeWeather(71, true);
-            warn.Alerts.Add(new WeatherAlert { Title = "Snowfall warning", Level = 2 });
-            full.PreviewWeather(warn, city, 12.0);
-            Save(full.Snapshot(), "full-sky-alert.png");
-            var watch = FakeWeather(2, true);
-            watch.Alerts.Add(new WeatherAlert { Title = "Heat watch", Level = 1 });
-            full.PreviewWeather(watch, city, 12.0);
-            Save(full.Snapshot(), "full-sky-watch.png");
-            var soon = FakeWeather(3, true);
-            soon.RainSoon = "Rain around 3 PM";
-            full.PreviewWeather(soon, city, 12.0);
-            Save(full.Snapshot(), "full-sky-rainsoon.png");
-            full.PreviewWeather(null, null, -1);
-        }
-
-        // Made-up weather for the snapshots: the code and day or night, with five hours after it.
-        static WeatherNow FakeWeather(int code, bool day)
-        {
-            var w = new WeatherNow { Temp = day ? 14 : 6, High = 16, Low = 4, Code = code, IsDay = day, Fetched = DateTime.Now };
-            var hour = DateTime.Today.AddHours(DateTime.Now.Hour);
-            for (int i = 0; i < 6; i++)
-                w.Hours.Add(new WeatherHour { Time = hour.AddHours(i), Temp = (day ? 14 : 6) - i, Code = i < 3 ? code : 3, IsDay = day });
-            return w;
-        }
-
-        // PCM_BENCH (after the Mini run): the Full face off screen, timed as it would run: silent
-        // with no weather moving; silent with the weather animating (made-up rain); with the meter
-        // animating on a made-up beat and a made-up track "playing" (the spectrum's area redraws
-        // too); and both at once. Writes bench-full.txt. Nothing on the PC is changed.
-        void RunFullBench(int seconds, Action done)
-        {
-            var a = Data.Audio;
-            var report = new StringBuilder();
-            var proc = Process.GetCurrentProcess();
-            var clock2 = Stopwatch.StartNew();
-            var before = Settings.Layout;
-            Settings.Layout = FaceLayout.Full; // read-only in snapshot mode: never saved
-            main.Hide();
-            full.Location = new Point(-6000, -6000);
-            full.Show();
-            full.PreviewWeather(FakeWeather(63, true), "Toronto", -1);
-            // What a whole frame, a sky frame and a meter frame cost.
-            a.Level = 0.5f; a.PeakHold = 0.6f; a.Beat = 0.5f;
-            for (int i = 0; i < 5; i++) full.Render();
-            var sw = Stopwatch.StartNew();
-            for (int i = 0; i < 40; i++) full.Render();
-            double whole = sw.Elapsed.TotalMilliseconds / 40;
-            sw.Restart();
-            for (int i = 0; i < 200; i++) full.RenderSky();
-            double sky = sw.Elapsed.TotalMilliseconds / 200;
-            sw.Restart();
-            for (int i = 0; i < 200; i++) full.RenderMeter();
-            double meterOnly = sw.Elapsed.TotalMilliseconds / 200;
-            // A sky-only frame must come out as a whole frame at the same moment would.
-            int differ = 0;
-            {
-                var rain = FakeWeather(63, true);
-                full.PreviewWeather(rain, "Toronto", 3.0);   // a whole frame at 3 s
-                full.SetPreviewTime(5.5);
-                full.RenderSky();                             // then only the sky, at 5.5 s
-                using (var partial = full.Snapshot())
-                {
-                    full.PreviewWeather(rain, "Toronto", 5.5); // a whole frame at 5.5 s
-                    using (var wholeBmp = full.Snapshot())
-                        for (int y = 0; y < wholeBmp.Height; y++)
-                            for (int x = 0; x < wholeBmp.Width; x++)
-                                if (partial.GetPixel(x, y) != wholeBmp.GetPixel(x, y)) differ++;
-                }
-                full.PreviewWeather(rain, "Toronto", -1);
-            }
-            a.ResetMeter();
-            full.Render();
-            report.AppendLine("Full face " + full.Width + "x" + full.Height + " px; sky-only frame vs whole frame at the same moment: " + differ + " pixels differ");
-            report.AppendLine("Whole frame " + whole.ToString("0.00", CultureInfo.InvariantCulture) + " ms, sky-only frame " + sky.ToString("0.000", CultureInfo.InvariantCulture) +
-                              " ms, meter (+spectrum) frame " + meterOnly.ToString("0.000", CultureInfo.InvariantCulture) + " ms");
-            var rnd = new Random(1);
-            Func<float> beat = () =>
-            {
-                double t = clock2.Elapsed.TotalSeconds, beatT = t % 0.5;
-                double p = 0.32 + 0.12 * Math.Sin(t * 7.3) + 0.08 * rnd.NextDouble() + 0.55 * Math.Exp(-beatT * 14);
-                return (float)Math.Max(0, Math.Min(1, p));
-            };
-            int meterFrames = 0, skyFrames = 0;
-            EventHandler countMeter = (s, e) => meterFrames++, countSky = (s, e) => skyFrames++;
-            meterTimer.Tick += countMeter;
-            skyTimer.Tick += countSky;
-            Action<string, Action> phase = (label, next) =>
-            {
-                proc.Refresh();
-                var cpu0 = proc.TotalProcessorTime;
-                var t0 = clock2.Elapsed;
-                meterFrames = skyFrames = 0;
-                int whole0 = FullWidget.WholeFrames;
-                var wait = new System.Windows.Forms.Timer { Interval = seconds * 1000 };
-                wait.Tick += delegate
-                {
-                    wait.Stop();
-                    wait.Dispose();
-                    proc.Refresh();
-                    double cpu = (proc.TotalProcessorTime - cpu0).TotalMilliseconds, wall = (clock2.Elapsed - t0).TotalMilliseconds;
-                    report.AppendLine(label + ": " + (100 * cpu / wall).ToString("0.00", CultureInfo.InvariantCulture) + "% of one core over " +
-                                      (wall / 1000).ToString("0.0", CultureInfo.InvariantCulture) + " s, meter ticks " + meterFrames +
-                                      " (" + (meterFrames * 1000 / wall).ToString("0.0", CultureInfo.InvariantCulture) + "/s), sky frames " + skyFrames +
-                                      " (" + (skyFrames * 1000 / wall).ToString("0.0", CultureInfo.InvariantCulture) + "/s), whole frames " +
-                                      ((FullWidget.WholeFrames - whole0) * 1000 / wall).ToString("0.0", CultureInfo.InvariantCulture) + "/s");
-                    next();
-                };
-                wait.Start();
-            };
-            volumeTimer.Start();
-            // 1: idle (silent, no forecast moving, nothing playing).
-            a.FakePeak = () => 0f;
-            full.PreviewWeather(null, null, -1);
-            skyTimer.Stop();
-            phase("Full idle (silent, sky still)", () =>
-            {
-                // 2: the weather animating (made-up rain).
-                full.PreviewWeather(FakeWeather(63, true), "Toronto", -1);
-                skyTimer.Start();
-                phase("Full, weather animating (rain)", () =>
-                {
-                    // 3: the meter animating (made-up beat) and a made-up track playing, sky still.
-                    skyTimer.Stop();
-                    full.PreviewWeather(null, null, -1);
-                    Player.FakeForSnapshot("Tum Hi Ho", "Arijit Singh", PlayState.Playing);
-                    a.FakePeak = beat;
-                    phase("Full, meter animating (made-up beat, track playing)", () =>
-                    {
-                        // 4: both.
-                        full.PreviewWeather(FakeWeather(63, true), "Toronto", -1);
-                        skyTimer.Start();
-                        phase("Full, meter and weather both animating", () =>
-                        {
-                            skyTimer.Stop();
-                            meterTimer.Stop();
-                            volumeTimer.Stop();
-                            meterTimer.Tick -= countMeter;
-                            skyTimer.Tick -= countSky;
-                            a.FakePeak = null;
-                            a.ResetMeter();
-                            Player.EndFake();
-                            full.PreviewWeather(null, null, -1);
-                            Settings.Layout = before;
-                            report.AppendLine("Partial pushes Windows refused (fell back to whole): " + LayeredWindow.AreaFallbacks);
-                            File.WriteAllText(Path.Combine(snapshotDir, "bench-full.txt"), report.ToString());
-                            done();
-                        });
-                    });
-                });
-            });
-        }
-
-        // For --snapshot: the app that used the most CPU over two seconds (checks the process list).
-        static string BusiestApp()
-        {
-            Processes.TopSince();
-            System.Threading.Thread.Sleep(2000);
-            return Processes.TopSince() ?? "(none)";
-        }
-
-        // For --snapshot: a made-up day for the Today pop-out (and its report, written to the
-        // snapshot folder).
-        DayStats SampleDay()
-        {
-            var s = new DayStats { Active = 5 * 3600 + 12 * 60, CpuPeak = 92, CpuPeakAt = DateTime.Today.AddHours(15).AddMinutes(40), CpuPeakApp = "Google Chrome",
-                                   CpuSum = 14 * 1000, CpuN = 1000, RamSum = 41 * 1000, RamN = 1000, RamPeak = 63, Down = 12L << 30, Up = 1200L << 20 };
-            s.Apps["Google Chrome"] = 2 * 3600 + 40 * 60;
-            s.Apps["Visual Studio Code"] = 1 * 3600 + 25 * 60;
-            s.Apps["Spotify"] = 38 * 60;
-            s.Apps["File Explorer"] = 21 * 60;
-            s.Apps["Microsoft Teams"] = 17 * 60;
-            s.Apps["Notepad"] = 6 * 60;
-            try { System.IO.File.WriteAllText(System.IO.Path.Combine(snapshotDir, "report.html"), DayLog.ReportHtml(s), new System.Text.UTF8Encoding(false)); } catch (Exception logEx) { Log.Error(logEx); }
-            return s;
-        }
-
-        // --snapshot: the taskbar strip on a dark 125% taskbar (60 px), real size over 2x, for each bar
-        // size (Normal text) and each text size (Large bar), with CPU + Network and with every section on.
-        void SnapshotTaskbar()
-        {
-            int sizeWas = Settings.TaskbarSize, textWas = Settings.TaskbarText;
-            string cardsWas = Settings.TaskbarCards;
-            var strip = new TaskbarStrip(this);
-            try
-            {
-                Action<string> shot = name =>
-                {
-                    var b = strip.Paint(60, 1.25f);
-                    var img = new Bitmap(b.Width * 3 + 60, 60 + 120 + 20);
-                    using (var g = Graphics.FromImage(img))
-                    {
-                        g.Clear(Color.FromArgb(20, 23, 31));
-                        using (var tb = new SolidBrush(Color.FromArgb(31, 33, 38))) g.FillRectangle(tb, 0, 0, img.Width, 60);
-                        g.DrawImage(b, 10, 0, b.Width, b.Height);
-                        g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
-                        using (var tb = new SolidBrush(Color.FromArgb(31, 33, 38))) g.FillRectangle(tb, 0, 70, b.Width * 2 + 20, 120);
-                        g.DrawImage(b, new Rectangle(10, 70, b.Width * 2, b.Height * 2));
-                    }
-                    Save(img, name);
-                };
-                foreach (var cards in new[] { "Cpu,Net", "Cpu,Memory,Net,Weather,Disk,Battery,Ping,Uptime,Timer" })
-                {
-                    Settings.TaskbarCards = cards;
-                    string tag = cards == "Cpu,Net" ? "" : "-all";
-                    Settings.TaskbarText = 1;
-                    for (int z = 0; z < 3; z++) { Settings.TaskbarSize = z; shot("taskbar" + tag + "-" + TaskbarStrip.SizeNames[z].ToLowerInvariant() + ".png"); }
-                    Settings.TaskbarSize = 2;
-                    for (int t = 0; t < 4; t++) { Settings.TaskbarText = t; shot("taskbar" + tag + "-large-text-" + TaskbarStrip.TextNames[t].Replace(" ", "").ToLowerInvariant() + ".png"); }
-                }
-            }
-            finally
-            {
-                Settings.TaskbarSize = sizeWas; Settings.TaskbarText = textWas; Settings.TaskbarCards = cardsWas;
-                strip.Dispose();
-            }
-        }
-
-        void Save(Bitmap b, string name)
-        {
-            if (b == null) return;
-            using (b) b.Save(Path.Combine(snapshotDir, name), ImageFormat.Png);
-        }
 
         public void Exit()
         {
@@ -2378,7 +1659,7 @@ namespace PCManager
                 Downloads.Shutdown();
             }
             Player.Dispose();
-            foreach (var w in new LayeredWindow[] { calDrawer, wxDrawer, netDrawer, sysDrawer, playerDrawer, todayDrawer, spkDrawer, dlDrawer, toolsDrawer, main, full })
+            foreach (var w in new LayeredWindow[] { calDrawer, wxDrawer, netDrawer, sysDrawer, playerDrawer, todayDrawer, spkDrawer, dlDrawer, toolsDrawer, full })
             {
                 w.AllowClose = true;
                 w.Close();
@@ -2412,11 +1693,11 @@ namespace PCManager
                 var tile = new RectangleF(0, 0, s, s);
                 using (var path = Gfx.Rounded(tile, s * 0.22f))
                 {
-                    using (var b = new LinearGradientBrush(new PointF(-1, -1), new PointF(s + 1, s + 1), MainWidget.EdgeA, MainWidget.EdgeC))
+                    using (var b = new LinearGradientBrush(new PointF(-1, -1), new PointF(s + 1, s + 1), Palette.EdgeA, Palette.EdgeC))
                     {
                         b.InterpolationColors = new ColorBlend
                         {
-                            Colors = new[] { Color.FromArgb(0, 200, 255), MainWidget.EdgeB, Color.FromArgb(255, 60, 170) },
+                            Colors = new[] { Color.FromArgb(0, 200, 255), Palette.EdgeB, Color.FromArgb(255, 60, 170) },
                             Positions = new[] { 0f, 0.5f, 1f },
                         };
                         g.FillPath(b, path);

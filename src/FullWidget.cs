@@ -31,7 +31,7 @@ namespace PCManager
         // glass; Top before the first section, Gap between sections, Bottom after the last.
         const float W = 200, BandH = 38, X0 = 10, TopGap = 7, Gap = 14, BottomGap = 8;
         const float BeadD = 32, BeadGap = 4;
-        const float WeatherH = 60, SysH = 58, BatteryH = 40, NetworkH = 64, MusicH = 31, VolumeH = 58, DownloadsH = 37;
+        const float WeatherH = 60, SysH = 58, BatteryH = 40, NetworkH = 64, MusicH = 31, VolumeH = 52;
         const float CalHead = 27, CalWeek = 15, CalRow = 18, CalFoot = 29, CalPad = 7;
         // The music card goes this soon after the music pauses or stops (long enough not to blink
         // between two songs), and the column closes up.
@@ -45,7 +45,7 @@ namespace PCManager
         // What the mouse can be over: a few fixed parts, or a section's body (SectionPart + Sec).
         const int PNone = -1, PHeader = 0, PTitle = 1, PPowerBead = 3,
                   PPrev = 6, PPlay = 7, PNext = 8, PSpeaker = 9, PVolume = 10, PGrip = 11, PFaceBead = 13,
-                  PTodayBead = 15, PLibrary = 16, PAddLink = 17, PNetReset = 18, PToolsBead = 19, PDate = 20, PPill = 21, PDownloadsBead = 22, SectionPart = 100;
+                  PTodayBead = 15, PLibrary = 16, PToolsBead = 19, PDate = 20, PPill = 21, PDownloadsBead = 22, SectionPart = 100;
 
         // Each section's colours: its own hue (Tint) running diagonally into a partner hue (Tint2)
         // across its glass panel.
@@ -81,10 +81,7 @@ namespace PCManager
         static Color C(int r, int g, int b) { return Color.FromArgb(r, g, b); }
 
         // v3's colours on the panels and the navy tracks.
-        static readonly Color Ink = V3Glass.Ink, InkSoft = V3Glass.InkSoft, Cyan = V3Glass.Cyan, TrackSoft = V3Glass.BandSoft,
-            CpuBar = C(70, 230, 120), UptimeColor = C(255, 160, 150), Halo = Color.FromArgb(230, 4, 12, 28), Grid = Color.FromArgb(30, 255, 255, 255),
-            Hot = C(214, 70, 40), HotLight = C(255, 140, 90), Teal = C(34, 158, 132), TealLight = C(78, 212, 176),
-            DriveLight = C(110, 215, 95), DriveDark = C(40, 150, 55), DownColor = C(120, 255, 185), UpColor = C(255, 196, 80), // download mint, upload amber: the text and the graph agree,
+        static readonly Color Ink = V3Glass.Ink, Cyan = V3Glass.Cyan,
             SkyHalo = Color.FromArgb(230, 4, 12, 28);
 
         struct Item { public Sec Kind; public RectangleF Box; } // Box: the section's content, in units
@@ -149,21 +146,16 @@ namespace PCManager
                 case Sec.Battery: return BatteryH;
                 case Sec.Weather: return WeatherH;
                 case Sec.Network: return NetworkH;
-                case Sec.Downloads: { int rows = ActiveDownloads().Count; return rows > 0 ? DlHeadH + rows * DlRowH - 2 : DownloadsIdleH; }
                 case Sec.Music: return MusicH;
                 case Sec.Volume: return VolumeH;
                 default: return app.Settings.CalendarFull ? CalendarH : CalTodayH;
             }
         }
 
-        // The downloads card: a row per download under way (up to DlRows), else just the heading line.
-        const float DownloadsIdleH = 17, DlHeadH = 19, DlRowH = 16;
-        const int DlRows = 3;
-
         // The Downloads bead's badge: how many downloads are running, in an orange dot at its top right.
         void DownloadsBadge(Graphics g, RectangleF r, float k)
         {
-            int n = ActiveDownloads().Count;
+            int n = RunningDownloads();
             if (n == 0) return;
             string s = n > 9 ? "9+" : n.ToString();
             float d = r.Width * 0.46f;
@@ -174,13 +166,11 @@ namespace PCManager
                 Gfx.Text(g, s, f, Color.White, b.X + b.Width / 2, b.Y + (b.Height - f.GetHeight(g)) / 2, StringAlignment.Center);
         }
 
-        // The downloads under way, those moving first, at most DlRows.
-        List<DownloadItem> ActiveDownloads()
+        // How many downloads are under way or waiting (the badge used to stop at 3, the old card's rows).
+        int RunningDownloads()
         {
             var m = app.Downloads;
-            if (m == null) return new List<DownloadItem>();
-            return m.Items.Where(i => i.Status == DlStatus.Downloading || i.Status == DlStatus.Queued)
-                          .OrderBy(i => i.Status == DlStatus.Downloading ? 0 : 1).Take(DlRows).ToList();
+            return m == null ? 0 : m.Items.Count(i => i.Status == DlStatus.Downloading || i.Status == DlStatus.Queued);
         }
 
         // The calendar card's tidy form: a date tile with what's on beside it.
@@ -271,17 +261,16 @@ namespace PCManager
 
         // The volume section's parts (v3's): the track, the speaker and the LED bar.
         // The volume card: the speaker button, "Volume" over the device, the ring with the % at the
-        // right, then the live area (VolTrack) with the equaliser bars (VolLevels). There's no slider
-        // (the user dropped it on 2026-12-27): dragging across the bars (VolBar) or the wheel sets it.
+        // right, then the live area (VolTrack) with the liquid capsule (VolLevels; the user picked it on 2026-12-28). There's no slider
+        // (the user dropped it on 2026-12-27): dragging across the capsule (VolBar) or the wheel sets it.
         RectangleF VolSpeaker { get { var b = Box(Sec.Volume); return new RectangleF(b.X + 1, b.Y + 5, 18, 18); } }
         RectangleF VolRing { get { var b = Box(Sec.Volume); return new RectangleF(b.Right - 31, b.Y - 1, 31, 31); } }
         RectangleF VolTrack { get { var b = Box(Sec.Volume); return new RectangleF(b.X, b.Y + 31, b.Width, b.Height - 31); } }
-        RectangleF VolLevels { get { var t = VolTrack; return new RectangleF(t.X + 3, t.Y + 1, t.Width - 6, t.Height - 1); } }
+        RectangleF VolLevels { get { var t = VolTrack; return new RectangleF(t.X + 2, t.Y + 1, t.Width - 4, t.Height - 2); } }
         RectangleF VolBar { get { return VolLevels; } }
 
         // The downloads section's parts: the "+" (add a link) at the heading's right, the bar under it.
 
-        RectangleF AddLinkRect { get { var b = Box(Sec.Downloads); return new RectangleF(b.Right - 18, b.Y - 1, 18, 18); } }
 
         static RectangleF S(RectangleF r, float k) { return new RectangleF(r.X * k, r.Y * k, r.Width * k, r.Height * k); }
 
@@ -302,9 +291,6 @@ namespace PCManager
                 {
                     case Sec.System:
                         if (u.X >= DateTile.X - TileGap / 2) return PDate;
-                        break;
-                    case Sec.Downloads:
-                        if (RectangleF.Inflate(AddLinkRect, 2, 2).Contains(u)) return PAddLink;
                         break;
                     case Sec.Music:
                         for (int i = 0; i < 3; i++) if (RectangleF.Inflate(MusicButton(i), 1f, 1.5f).Contains(u)) return PPrev + i;
@@ -362,6 +348,7 @@ namespace PCManager
             {
                 if (fonts != null) fonts.Dispose();
                 fonts = new FullFonts(k);
+                foreach (var old in sized.Values) old.Dispose(); // the sizes made for the old scale
                 sized.Clear();
             }
             var size = PixelSize;
@@ -455,7 +442,7 @@ namespace PCManager
         // The title band: the beads.
         void DrawBand(Graphics g, float k)
         {
-            string key = hot + "|" + pressing + "|" + downPart + "|" + BeadLit(PToolsBead) + "|" + ActiveDownloads().Count + "|" + BeadCount + "|" + PowerTimer.Active;
+            string key = hot + "|" + pressing + "|" + downPart + "|" + BeadLit(PToolsBead) + "|" + RunningDownloads() + "|" + BeadCount + "|" + PowerTimer.Active;
             var band = new RectangleF(V3Glass.Bezel, V3Glass.Bezel, W - 2 * V3Glass.Bezel, BandH + 1);
             Cached(g, "band", S(band, k), 2, key, cg =>
             {
@@ -715,21 +702,6 @@ namespace PCManager
                         });
                     }
                     break;
-                case Sec.Downloads:
-                    {
-                        string text, detail;
-                        double share;
-                        bool active = DownloadsDrawer.Summary(app.Downloads, out text, out share, out detail);
-                        bool addHot = hot == PAddLink, addDown = addHot && pressing && downPart == PAddLink;
-                        string key = lit + "|" + text + "|" + detail + "|" + addHot + addDown + "|" +
-                                     string.Join(";", ActiveDownloads().Select(i => i.FileName + i.Status + Math.Round(DlShare(i) * 400) + Fmt.Rate(i.Speed)));
-                        Cached(g, "downloads", panel, PanelPad, key + gk, cg =>
-                        {
-                            Panel(cg, panel, k, it.Kind, lit);
-                            DrawDownloads(cg, k, box, active, text, share, detail, addHot, addDown);
-                        });
-                    }
-                    break;
                 case Sec.Calendar:
                     {
                         var next = app.Calendar.Next(DateTime.Now);
@@ -817,7 +789,7 @@ namespace PCManager
             float after = left + Math.Min(Gfx.Measure(g, City, f.Bold), cityRoom) + 4 * k;
             if (badged)
             {
-                MainWidget.WeatherBadge(g, new RectangleF(after, y + 6 * k, 13 * k, 13 * k), n, 1f * k, 8f * k);
+                Palette.WeatherBadge(g, new RectangleF(after, y + 6 * k, 13 * k, 13 * k), n, 1f * k, 8f * k);
                 after += 17 * k;
             }
             // When the last update failed and the reading is getting old, say how old.
@@ -987,24 +959,6 @@ namespace PCManager
             using (var p = Gfx.Rounded(track, track.Height / 2)) using (var b = new SolidBrush(Color.FromArgb(70, 0, 0, 0))) g.FillPath(b, p);
             var fill = new RectangleF(track.X, track.Y, (float)Math.Max(track.Height, track.Width * Math.Min(1, Math.Max(0, d.Battery))), track.Height);
             using (var p = Gfx.Rounded(fill, fill.Height / 2)) using (var b = new SolidBrush(Color.FromArgb(240, 255, 255, 255))) g.FillPath(b, p);
-        }
-        // A filled line graph across the track, newest sample at the right edge.
-        static void AreaGraph(Graphics g, float k, RectangleF r, List<double> values, double max, Color color)
-        {
-            if (values.Count < 2 || max <= 0) return;
-            float top = r.Y + 3 * k, bottom = r.Bottom - 1.5f * k, right = r.Right - 1.5f * k;
-            float step = (r.Width - 3 * k) / (MonitorData.History - 1);
-            var pts = new PointF[values.Count];
-            for (int i = 0; i < pts.Length; i++)
-                pts[i] = new PointF(right - (pts.Length - 1 - i) * step, bottom - (float)(Math.Max(0, Math.Min(1, values[i] / max)) * (bottom - top)));
-            using (var path = new GraphicsPath())
-            {
-                path.AddLines(pts);
-                path.AddLine(pts[pts.Length - 1].X, bottom, pts[0].X, bottom);
-                path.CloseFigure();
-                using (var fill = Gfx.Vertical(new RectangleF(r.X, top, r.Width, bottom - top), Color.FromArgb(170, color), Color.FromArgb(40, color))) g.FillPath(fill, path);
-            }
-            using (var pen = new Pen(Gfx.Lighten(color, 0.4f), 2f * k) { LineJoin = LineJoin.Round }) g.DrawLines(pen, pts);
         }
 
         // ---- network: download blue and large; beside it two small boxes, this PC's address (pink)
@@ -1203,7 +1157,7 @@ namespace PCManager
                 Gfx.TextFit(g, app.Caster.Target.Name, f.Small, C(196, 178, 255), ic.Right + 3 * k, dy + 0.5f * k, right - 6 * k - ic.Right - 3 * k);
             }
             else Gfx.TextFit(g, muted ? "Muted" : a.Available ? Fmt.Device(a.DeviceName) : "No sound output", f.Small, muted ? VolumeMeter.Muted : VolSoft, left, dy + 0.5f * k, right - 6 * k - left);
-            meter.DrawStill(g, S(VolLevels, k), k);
+            meter.DrawStill(g, S(VolLevels, k), k, muted);
         }
 
         void DrawMeterLive(Graphics g, float k)
@@ -1213,59 +1167,6 @@ namespace PCManager
             bool on = a.Available || Casting, muted = !Casting && a.Available && (a.Muted || previewMuted);
             meter.DrawLive(g, S(VolTrack, k), S(VolLevels, k), k, on && !muted, a.Level, a.PeakHold, a.Beat);
         }
-
-        // ---- downloads: "Downloads" with a "+" button, then a row per download under way ------------
-        // While downloading the bar fills with the overall progress and shows the speed at its right;
-        // otherwise it shows today's tally. Clicking the card opens the Downloads window.
-        void DrawDownloads(Graphics g, float k, RectangleF box, bool active, string text, double share, string detail, bool addHot, bool addDown)
-        {
-            var f = fonts;
-            Gfx.Text(g, "Downloads", f.Heading, Ink, box.X, box.Y);
-            IconButton(g, k, S(AddLinkRect, k), "", Color.White, addHot, addDown);
-            if (!active)
-            {
-                // Nothing downloading: one slim line, today's tally beside the heading.
-                // The pop-out's words, made short enough for the room beside the heading.
-                string tally = text.Replace(" finished today", " today").Replace("Nothing downloading", "Idle").Replace("No downloads yet", "None yet") +
-                               (detail.Length > 0 ? " · " + detail : "");
-                float tx = box.X + Gfx.Measure(g, "Downloads", f.Heading) + 6 * k;
-                Gfx.TextFit(g, tally, f.Small, InkSoft, tx, box.Y + 2.5f * k, S(AddLinkRect, k).X - 4 * k - tx);
-                return;
-            }
-            // Each download on a row of its own (up to DlRows): a navy track filled to how far it
-            // is, the file's name, and its percent and speed (or "Queued"). More than that: the
-            // count beside the heading.
-            var rows = ActiveDownloads();
-            int count = app.Downloads == null ? 0 : app.Downloads.Items.Count(i => i.Status == DlStatus.Downloading || i.Status == DlStatus.Queued);
-            if (count > rows.Count)
-            {
-                float hx = box.X + Gfx.Measure(g, "Downloads", f.Heading) + 6 * k;
-                Gfx.TextFit(g, count + " active", f.Small, InkSoft, hx, box.Y + 2.5f * k, S(AddLinkRect, k).X - 4 * k - hx);
-            }
-            float pad = 5 * k;
-            for (int i = 0; i < rows.Count; i++)
-            {
-                var it = rows[i];
-                var t = S(new RectangleF(Box(Sec.Downloads).X, Box(Sec.Downloads).Y + DlHeadH + i * DlRowH, Box(Sec.Downloads).Width, DlRowH - 2), k);
-                Track(g, t, k, Sec.Downloads);
-                double part = DlShare(it);
-                if (part > 0)
-                {
-                    var fill = new RectangleF(t.X + 1.5f * k, t.Y + 1.5f * k, Math.Max(4 * k, (t.Width - 3 * k) * (float)part), t.Height - 3 * k);
-                    using (var b = Gfx.Horizontal(fill, new[] { C(14, 128, 96), C(26, 150, 170) }))
-                    using (var path = Gfx.Rounded(fill, 2.5f * k)) g.FillPath(b, path);
-                }
-                bool queued = it.Status == DlStatus.Queued;
-                string right = queued ? "Queued" : (it.Size > 0 ? Fmt.Percent(part) + "  " : "") + (it.Speed > 0 ? Fmt.Rate(it.Speed) : "…");
-                float rw = Gfx.Measure(g, right, f.Small);
-                float ty = t.Y + (t.Height - f.Small.GetHeight(g)) / 2;
-                V3Glass.ShadowTextFit(g, string.IsNullOrEmpty(it.FileName) ? "Download" : it.FileName, f.Small, Color.White, t.X + pad, ty, t.Width - 2 * pad - rw - 6 * k, k);
-                Shade(g, right, f.Small, queued ? TrackSoft : C(255, 235, 140), t.Right - pad, ty, true, k);
-            }
-        }
-
-        // How far a download is (0..1).
-        static double DlShare(DownloadItem it) { return it.Size > 0 ? Math.Min(1, it.Done / (double)it.Size) : 0; }
 
         // ---- calendar: v3's macOS Big Sur month card ----------------------------------------
         // The month's name in red, single-letter weekdays, weekends in grey, today in a red disc and
@@ -1445,45 +1346,6 @@ namespace PCManager
                     }
         }
 
-        // ---- v3's drawing pieces ------------------------------------------------------------
-        // A used/free bar with text on it: one line (top) or two (top and bottom), as v3's.
-        void UsageBar(Graphics g, float k, RectangleF r, double fraction, string topLeft, string topRight, string bottomLeft, string bottomRight, Color light, Color dark)
-        {
-            float radius = 4 * k;
-            using (var path = Gfx.Rounded(r, radius))
-            {
-                using (var b = Gfx.Vertical(r, C(252, 253, 255), C(222, 229, 238)))
-                {
-                    b.InterpolationColors = new ColorBlend { Colors = new[] { C(252, 253, 255), C(236, 241, 247), C(222, 229, 238) }, Positions = new[] { 0f, 0.5f, 1f } };
-                    g.FillPath(b, path);
-                }
-                var state = g.Save();
-                g.SetClip(path, CombineMode.Intersect);
-                if (fraction > 0)
-                {
-                    var fill = new RectangleF(r.X, r.Y, (float)(r.Width * Math.Min(1, fraction)), r.Height);
-                    using (var lb = Gfx.Vertical(r, light, dark))
-                    {
-                        lb.InterpolationColors = new ColorBlend { Colors = new[] { light, Gfx.Lighten(dark, 0.15f), dark }, Positions = new[] { 0f, 0.5f, 1f } };
-                        g.FillRectangle(lb, fill);
-                    }
-                    using (var pen = new Pen(V3Glass.Darken(dark, 0.25f), 1f)) g.DrawLine(pen, fill.Right, r.Y, fill.Right, r.Bottom);
-                }
-                // A glossy top half over both the fill and the empty part.
-                var gloss = new RectangleF(r.X, r.Y, r.Width, r.Height / 2);
-                using (var gb = Gfx.Vertical(gloss, Color.FromArgb(90, 255, 255, 255), Color.FromArgb(15, 255, 255, 255))) g.FillRectangle(gb, gloss);
-                g.Restore(state);
-                using (var pen = new Pen(Color.FromArgb(210, 36, 56, 84), 1f)) g.DrawPath(pen, path);
-            }
-            var f = fonts.Body;
-            float px = 4 * k, l1 = r.Y + 1 * k, l2 = r.Y + r.Height / 2 - 0.5f * k;
-            float rw = Gfx.Measure(g, topRight, f);
-            Gfx.TextFit(g, topLeft, f, Ink, r.X + px, l1, r.Width - 2 * px - rw - 4 * k);
-            Gfx.Text(g, topRight, f, Ink, r.Right - px, l1, StringAlignment.Far);
-            if (!string.IsNullOrEmpty(bottomLeft)) Gfx.Text(g, bottomLeft, f, Ink, r.X + px, l2);
-            if (!string.IsNullOrEmpty(bottomRight)) Gfx.Text(g, bottomRight, f, Ink, r.Right - px, l2, StringAlignment.Far);
-        }
-
         // A small round icon button: a faint navy disc that lights up under the mouse, with the
         // icon (Segoe MDL2 Assets) in its own colour.
         static void IconButton(Graphics g, float k, RectangleF r, string icon, Color c, bool isHot, bool down)
@@ -1492,64 +1354,6 @@ namespace PCManager
             using (var b = new SolidBrush(Color.FromArgb(alpha, 6, 14, 30))) g.FillEllipse(b, r);
             if (isHot || down) using (var pen = new Pen(Color.FromArgb(200, c), 1f)) g.DrawEllipse(pen, r);
             Gfx.Icon(g, icon, new RectangleF(r.X, r.Y + (down ? 0.5f * k : 0), r.Width, r.Height), isHot ? Gfx.Lighten(c, 0.3f) : c, r.Height * 0.5f);
-        }
-
-        // The CPU reading changes every second but takes only a few values, and its glow is costly
-        // to draw (a path stroked four times): each reading is drawn once into a bitmap and kept.
-        readonly Dictionary<string, Bitmap> glows = new Dictionary<string, Bitmap>();
-        float glowK;
-
-        void GlowCached(Graphics g, float k, string s, float x, float y, float px, Color color)
-        {
-            if (Math.Abs(glowK - k) > 0.0001f || glows.Count > 160) { FreeGlows(); glowK = k; }
-            Bitmap bmp;
-            int m = (int)Math.Ceiling(10 * k);
-            if (!glows.TryGetValue(s, out bmp))
-            {
-                SizeF sz;
-                using (var path = new GraphicsPath())
-                using (var family = new FontFamily("Segoe UI"))
-                {
-                    path.AddString(s, family, (int)FontStyle.Bold, px, PointF.Empty, StringFormat.GenericTypographic);
-                    var b = path.GetBounds();
-                    sz = new SizeF(b.Right, b.Bottom);
-                }
-                bmp = new Bitmap((int)Math.Ceiling(sz.Width) + 2 * m, (int)Math.Ceiling(sz.Height) + 2 * m, PixelFormat.Format32bppPArgb);
-                using (var bg = Graphics.FromImage(bmp))
-                {
-                    bg.Clear(Color.Transparent);
-                    Gfx.Prepare(bg);
-                    GlowText(bg, k, s, m, m, px, color);
-                }
-                glows[s] = bmp;
-            }
-            // Placed on whole pixels, so the kept bitmap lands exactly as drawn.
-            var state = g.Save();
-            g.InterpolationMode = InterpolationMode.NearestNeighbor;
-            g.PixelOffsetMode = PixelOffsetMode.None;
-            g.DrawImage(bmp, new Rectangle((int)Math.Round(x) - m, (int)Math.Round(y) - m, bmp.Width, bmp.Height), new Rectangle(Point.Empty, bmp.Size), GraphicsUnit.Pixel);
-            g.Restore(state);
-        }
-
-        void FreeGlows()
-        {
-            foreach (var b in glows.Values) b.Dispose();
-            glows.Clear();
-        }
-
-        // Big bold text with a soft glow and a thin dark outline, for the CPU reading.
-        static void GlowText(Graphics g, float k, string s, float x, float y, float px, Color color)
-        {
-            using (var path = new GraphicsPath())
-            using (var family = new FontFamily("Segoe UI"))
-            {
-                float gk = k * Math.Min(1f, px / (23 * k));
-                path.AddString(s, family, (int)FontStyle.Bold, px, new PointF(x, y), StringFormat.GenericTypographic);
-                for (int i = 3; i >= 1; i--)
-                    using (var glow = new Pen(Color.FromArgb(34, color), i * 2.4f * gk) { LineJoin = LineJoin.Round }) g.DrawPath(glow, path);
-                using (var outline = new Pen(Color.FromArgb(150, 8, 30, 64), Math.Max(0.8f * k, 1.3f * gk)) { LineJoin = LineJoin.Round }) g.DrawPath(outline, path);
-                using (var b = new SolidBrush(color)) g.FillPath(b, path);
-            }
         }
 
         // Light text with a dark outline round it, readable over a graph or a sky.
@@ -1564,16 +1368,6 @@ namespace PCManager
             Gfx.Text(g, s, f, halo, x, y - o);
             Gfx.Text(g, s, f, halo, x, y + o);
             Gfx.Text(g, s, f, c, x, y);
-        }
-
-        // Light text with one dark drop shadow: on the navy tracks a full halo can't be seen, and
-        // costs five times the drawing.
-        static void Shade(Graphics g, string s, Font f, Color c, float x, float y, bool alignRight, float k)
-        {
-            if (string.IsNullOrEmpty(s)) return;
-            var align = alignRight ? StringAlignment.Far : StringAlignment.Near;
-            Gfx.Text(g, s, f, Color.FromArgb(200, 0, 0, 0), x + Math.Max(1, k), y + Math.Max(1, k), align);
-            Gfx.Text(g, s, f, c, x, y, align);
         }
 
         // White text with a soft drop shadow (on the sky).
@@ -1818,7 +1612,6 @@ namespace PCManager
                     else p.Toggle();
                     break;
                 case PSpeaker: app.ToggleMute(); break;
-                case PAddLink: Render(); app.NewDownload(); break;
                 default:
                     if (part < SectionPart) { Render(); break; }
                     var s = (Sec)(part - SectionPart);
@@ -1880,7 +1673,6 @@ namespace PCManager
                 if (fonts != null) fonts.Dispose();
                 foreach (var b in new[] { frameCache, meterUnder, specUnder, skyUnder, skyText }) if (b != null) b.Dispose();
                 foreach (var p in parts.Values) if (p.Bmp != null) p.Bmp.Dispose();
-                FreeGlows();
                 meter.Dispose();
             }
             base.Dispose(disposing);

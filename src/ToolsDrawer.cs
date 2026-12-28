@@ -104,7 +104,7 @@ namespace PCManager
         protected override void Draw(Graphics g, float k)
         {
             var f = fonts;
-            Gfx.GlassPanel(g, new RectangleF(0.5f * k, 0.5f * k, W * k - k, height * k - k), 18 * k, k, TBlue, MainWidget.EdgeA, MainWidget.EdgeB, Color.Empty);
+            Gfx.GlassPanel(g, new RectangleF(0.5f * k, 0.5f * k, W * k - k, height * k - k), 18 * k, k, TBlue, Palette.EdgeA, Palette.EdgeB, Color.Empty);
             DrawClose(g, k);
             Gfx.Text(g, "PC tools", f.Title, Gfx.Ink, (Pad + 4) * k, (Pad - 1) * k);
             var sub = Sized(10.5f * k);

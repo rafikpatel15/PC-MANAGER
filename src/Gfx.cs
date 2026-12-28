@@ -46,17 +46,6 @@ namespace PCManager
             return Color.FromArgb(c.A, (int)(c.R + (255 - c.R) * amount), (int)(c.G + (255 - c.G) * amount), (int)(c.B + (255 - c.B) * amount));
         }
 
-        // A temperature's colour, from icy blue through green and gold to red (°C).
-        public static Color TempColor(double c)
-        {
-            Color[] stops = { Color.FromArgb(90, 160, 255), Color.FromArgb(70, 210, 230), Color.FromArgb(90, 220, 140), Color.FromArgb(255, 205, 70), Color.FromArgb(255, 120, 80) };
-            float[] at = { -15, 0, 12, 22, 32 };
-            if (c <= at[0]) return stops[0];
-            for (int i = 1; i < at.Length; i++)
-                if (c <= at[i]) return Mix(stops[i - 1], stops[i], (float)((c - at[i - 1]) / (at[i] - at[i - 1])));
-            return stops[stops.Length - 1];
-        }
-
         public static GraphicsPath Rounded(RectangleF r, float radius)
         {
             float d = Math.Min(radius * 2, Math.Min(r.Width, r.Height));
@@ -129,43 +118,9 @@ namespace PCManager
             }
         }
 
-        // Bold text with a soft neon glow, for the big readings.
-        public static void Glow(Graphics g, string s, string family, FontStyle style, float px, Color color, Color glow, float x, float y,
-                                StringAlignment align = StringAlignment.Near, float strength = 1f)
-        {
-            if (string.IsNullOrEmpty(s)) return;
-            using (var path = new GraphicsPath())
-            using (var fam = new FontFamily(family))
-            using (var sf = new StringFormat(StringFormat.GenericTypographic) { Alignment = align })
-            {
-                path.AddString(s, fam, (int)style, px, new PointF(x, y), sf);
-                float k = px / 30f;
-                for (int i = 3; i >= 1; i--)
-                    using (var pen = new Pen(A((int)(30 * strength), glow), i * 2.6f * k) { LineJoin = LineJoin.Round })
-                        g.DrawPath(pen, path);
-                using (var b = new SolidBrush(color)) g.FillPath(b, path);
-            }
-        }
-
         // The width the Glow text above takes. Remembered, as the widget measures the same few
         // readings every second (UI thread only).
         static readonly Dictionary<string, float> glowWidths = new Dictionary<string, float>();
-        public static float GlowWidth(Graphics g, string s, string family, FontStyle style, float px)
-        {
-            if (string.IsNullOrEmpty(s)) return 0;
-            string key = s + "\u0001" + family + "\u0001" + (int)style + "\u0001" + px.ToString("R", CultureInfo.InvariantCulture);
-            float w;
-            if (glowWidths.TryGetValue(key, out w)) return w;
-            using (var path = new GraphicsPath())
-            using (var fam = new FontFamily(family))
-            {
-                path.AddString(s, fam, (int)style, px, PointF.Empty, StringFormat.GenericTypographic);
-                w = path.GetBounds().Right;
-            }
-            if (glowWidths.Count > 2000) glowWidths.Clear();
-            glowWidths[key] = w;
-            return w;
-        }
 
         // A Segoe MDL2 Assets icon centred in r. Its fonts are kept by size (UI thread only).
         static readonly Dictionary<float, Font> iconFonts = new Dictionary<float, Font>();
@@ -227,9 +182,6 @@ namespace PCManager
             }
         }
 
-        // A colour as drawn on the plain cards. They're dark glass now, so it stays as it is.
-        public static Color OnLight(Color c) { return c; }
-
         // A soft inner card (the strip cells, the drawer sections); hot lights its edge.
         public static void Card(Graphics g, RectangleF r, float radius, float k, Color accent, bool hot)
         {
@@ -237,27 +189,6 @@ namespace PCManager
             {
                 using (var b = Vertical(r, Color.FromArgb(hot ? 30 : 18, 255, 255, 255), Color.FromArgb(hot ? 14 : 6, 255, 255, 255))) g.FillPath(b, path);
                 using (var pen = new Pen(hot ? A(200, accent) : Color.FromArgb(34, 255, 255, 255), (hot ? 1.3f : 1f) * k)) g.DrawPath(pen, path);
-            }
-        }
-
-        // A glossy tinted-glass card with a neon edge in its own colour: the colour washes the glass
-        // (strongest at the top), a glossy highlight covers the top half, and the edge glows. hot
-        // (mouse over, or its drawer open) lights it up more.
-        public static void GlossCard(Graphics g, RectangleF r, float radius, float k, Color c, bool hot)
-        {
-            using (var path = Rounded(r, radius))
-            {
-                using (var b = Vertical(r, A(hot ? 120 : 85, Mix(c, Color.Black, 0.35f)), A(hot ? 70 : 45, Mix(c, Color.Black, 0.7f)))) g.FillPath(b, path);
-                var state = g.Save();
-                g.SetClip(path);
-                var gloss = new RectangleF(r.X, r.Y, r.Width, Math.Min(r.Height * 0.5f, 46 * k));
-                using (var b = Vertical(gloss, Color.FromArgb(hot ? 62 : 46, 255, 255, 255), Color.FromArgb(0, 255, 255, 255))) g.FillRectangle(b, gloss);
-                // A soft coloured glow rising from the bottom edge.
-                var low = new RectangleF(r.X, r.Bottom - r.Height * 0.35f, r.Width, r.Height * 0.35f);
-                using (var b = Vertical(low, A(0, c), A(hot ? 60 : 38, c))) g.FillRectangle(b, low);
-                g.Restore(state);
-                using (var pen = new Pen(A(hot ? 110 : 70, c), 3.4f * k)) g.DrawPath(pen, path);
-                using (var pen = new Pen(Lighten(c, hot ? 0.45f : 0.2f), (hot ? 1.5f : 1.2f) * k)) g.DrawPath(pen, path);
             }
         }
 

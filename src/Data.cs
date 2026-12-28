@@ -70,13 +70,6 @@ namespace PCManager
         // Drive letter ("C:") -> its disk's activity, 0..100.
         Dictionary<string, float> disk = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
 
-        public float DiskBusy(string drive)
-        {
-            float v;
-            var d = disk;
-            return d.TryGetValue(drive.TrimEnd('\\'), out v) ? v : float.NaN;
-        }
-
         public void Start()
         {
             new Thread(Run) { IsBackground = true, Name = "disk activity", Priority = ThreadPriority.BelowNormal }.Start();
@@ -995,11 +988,6 @@ namespace PCManager
                 else if (c >= 36) list.Add(new WeatherAlert { Id = "heat", Title = "Extreme heat: feels like " + feels, Level = 2 });
             }
             return list;
-        }
-
-        public static string UvWord(double uv)
-        {
-            return uv < 3 ? "Low" : uv < 6 ? "Moderate" : uv < 8 ? "High" : uv < 11 ? "Very high" : "Extreme";
         }
 
         public static string AqiWord(int aqi)

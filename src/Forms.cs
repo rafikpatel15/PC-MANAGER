@@ -814,20 +814,9 @@ namespace PCManager
                     if (MessageBox.Show(this, "Replace this PC's settings with the ones in that file? PC Manager restarts afterwards.", AppInfo.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                     try
                     {
-                        // A backup can carry "Run a program" Auto actions; never bring those in unseen.
-                        bool keepOwn = false;
-                        var runs = SettingsBackup.RunRulesIn(dlg.FileName);
-                        if (runs.Count > 0)
-                        {
-                            var ask = MessageBox.Show(this, "This backup has Auto actions that start programs:\n\n" + string.Join("\n", runs.Take(8).ToArray()) +
-                                "\n\nOnly bring them in if you made this backup yourself.\n\nYes: import them too.   No: import everything except the Auto actions.",
-                                AppInfo.Name, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
-                            if (ask == DialogResult.Cancel) return;
-                            keepOwn = ask == DialogResult.No;
-                        }
-                        SettingsBackup.Import(dlg.FileName, keepOwn);
+                        SettingsBackup.Import(dlg.FileName);
                         var psi = new System.Diagnostics.ProcessStartInfo("cmd.exe", "/c ping -n 3 127.0.0.1 >nul & start \"\" \"" + Application.ExecutablePath + "\"") { CreateNoWindow = true, UseShellExecute = false };
-                        System.Diagnostics.Process.Start(psi);
+                        Launch.Run(psi);
                         Environment.Exit(0);
                     }
                     catch (Exception ex) { MessageBox.Show(this, ex.Message, AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning); }

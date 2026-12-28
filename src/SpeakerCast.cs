@@ -51,16 +51,16 @@ namespace PCManager
             var sockets = new List<Socket>();
             foreach (var addr in LocalAddresses())
             {
+                var s = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
                 try
                 {
-                    var s = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
                     s.Bind(new IPEndPoint(addr, 0));
                     s.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastInterface, addr.GetAddressBytes());
                     s.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastTimeToLive, 255);
                     s.ReceiveTimeout = 250;
                     sockets.Add(s);
                 }
-                catch (SocketException) { }
+                catch (SocketException) { s.Dispose(); } // an address that can't take part (no multicast): skipped
             }
 
             long end = Environment.TickCount + milliseconds;
@@ -727,9 +727,6 @@ namespace PCManager
                     return listeners.Count == 0 ? -1 : Interlocked.Read(ref listeners[listeners.Count - 1].SentBytes) / (double)Loopback.BytesPerSecond;
             }
         }
-
-        /// Seconds of sound skipped so far because the network couldn't keep up.
-        public double DroppedSeconds { get { return Interlocked.Read(ref droppedBytes) / (double)Loopback.BytesPerSecond; } }
 
         public void Start(int preferredPort)
         {

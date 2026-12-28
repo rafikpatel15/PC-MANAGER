@@ -123,7 +123,7 @@ namespace PCManager
         protected override void Draw(Graphics g, float k)
         {
             var f = fonts;
-            Gfx.GlassPanel(g, new RectangleF(0.5f * k, 0.5f * k, W * k - k, H * k - k), 18 * k, k, Edge, MainWidget.EdgeC, MainWidget.EdgeB, Color.Empty);
+            Gfx.GlassPanel(g, new RectangleF(0.5f * k, 0.5f * k, W * k - k, H * k - k), 18 * k, k, Edge, Palette.EdgeC, Palette.EdgeB, Color.Empty);
             DrawClose(g, k);
             Gfx.Text(g, "Downloads", f.Title, Gfx.Ink, (Pad + 4) * k, (Pad - 3) * k);
             PillButton(g, k, AddRect, "+  Add link", TBlue, hotPart == AddPart);

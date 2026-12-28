@@ -271,7 +271,7 @@ namespace PCManager
 
         static void DlShellSelect(string path)
         {
-            try { Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + path + "\"") { UseShellExecute = true }); }
+            try { Launch.Run(new ProcessStartInfo("explorer.exe", "/select,\"" + path + "\"") { UseShellExecute = true }); }
             catch (Exception ex) { Log.Error(ex); }
         }
 
@@ -373,7 +373,7 @@ namespace PCManager
             {
                 await Task.Delay(1500);
                 if (Process.GetProcessesByName("explorer").Length == 0)
-                    try { Process.Start("explorer.exe"); } catch (Exception ex) { Log.Error(ex); }
+                    try { Launch.Run("explorer.exe"); } catch (Exception ex) { Log.Error(ex); }
             }
             await Task.Delay(800);
             if (IsDisposed) return;
@@ -386,7 +386,7 @@ namespace PCManager
             if (target == null) return;
             try
             {
-                Process.Start(new ProcessStartInfo(Application.ExecutablePath, "--whats-using \"" + target.TrimEnd('\\') + "\"") { UseShellExecute = true, Verb = "runas" });
+                Launch.Run(new ProcessStartInfo(Application.ExecutablePath, "--whats-using \"" + target.TrimEnd('\\') + "\"") { UseShellExecute = true, Verb = "runas" });
                 if (standalone) Close();
             }
             catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) { status.Text = "Cancelled: administrator permission wasn't given."; }

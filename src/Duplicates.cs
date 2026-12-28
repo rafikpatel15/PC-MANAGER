@@ -197,11 +197,11 @@ namespace PCManager
             };
             list.MouseClick += (s, e) => { var h = list.HitTest(e.Location); if (h.Item != null && h.Item.SubItems.IndexOf(h.SubItem) == 0) Toggle(h.Item); };
             list.KeyDown += (s, e) => { if (e.KeyCode == Keys.Space && list.SelectedItems.Count > 0) { Toggle(list.SelectedItems[0]); e.Handled = true; } };
-            list.DoubleClick += delegate { var f = Picked(); if (f != null) try { Process.Start(f.Path); } catch (Exception ex) { MessageBox.Show(this, ex.Message, AppInfo.Name); } };
+            list.DoubleClick += delegate { var f = Picked(); if (f != null) try { Launch.Run(f.Path); } catch (Exception ex) { MessageBox.Show(this, ex.Message, AppInfo.Name); } };
             scan.Click += delegate { if (cts != null) cts.Cancel(); else StartScan(); };
             extras.Click += delegate { foreach (var set in sets) for (int i = 0; i < set.Count; i++) set[i].Ticked = i > 0; Fill(); };
             none.Click += delegate { foreach (var set in sets) foreach (var f in set) f.Ticked = false; Fill(); };
-            show.Click += delegate { var f = Picked(); if (f != null) try { Process.Start("explorer.exe", "/select,\"" + f.Path + "\""); } catch (Exception ex) { Log.Error(ex); } };
+            show.Click += delegate { var f = Picked(); if (f != null) try { Launch.Run("explorer.exe", "/select,\"" + f.Path + "\""); } catch (Exception ex) { Log.Error(ex); } };
             del.Click += delegate { DeleteTicked(); };
             tick.Tick += delegate { var p = prog; if (p != null) footer.Text = p.Stage + "... " + Interlocked.Read(ref p.Files).ToString("N0") + " files · " + p.Now; };
             FormClosing += (s, e) => { if (cts != null) cts.Cancel(); };

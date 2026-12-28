@@ -629,7 +629,7 @@ namespace PCManager
         {
             var f = fonts;
             var c = Accent;
-            Gfx.GlassPanel(g, new RectangleF(0.5f * k, 0.5f * k, W * k - k, H * k - k), 18 * k, k, c, MainWidget.EdgeB, MainWidget.EdgeC);
+            Gfx.GlassPanel(g, new RectangleF(0.5f * k, 0.5f * k, W * k - k, H * k - k), 18 * k, k, c, Palette.EdgeB, Palette.EdgeC);
             DrawClose(g, k);
             for (int i = 0; i < 3; i++)
             {

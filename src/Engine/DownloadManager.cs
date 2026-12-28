@@ -58,7 +58,6 @@ namespace PCManager.Downloads
         }
 
         public double TotalSpeed { get; private set; }
-        public int RunningCount { get { lock (running) return running.Count; } }
 
         public void Load()
         {
@@ -290,35 +289,6 @@ namespace PCManager.Downloads
         // "Delete all": empties the list of finished and failed downloads. Paused, waiting and
         // running ones stay, so nothing that can still be resumed is lost. Files on disk stay.
         public int ClearFinished() => Forget(i => i.Status == Status.Completed || i.Status == Status.Failed);
-
-        // "Download again": a failed download, or a finished one whose file is gone, starts over in
-        // its own row; a finished file still on disk gets a new row and a new name beside it.
-        public DownloadItem Redownload(DownloadItem item)
-        {
-            if (item.Status == Status.Downloading || item.Status == Status.Queued) return item;
-            if (item.Status == Status.Completed && File.Exists(item.FilePath))
-            {
-                var copy = new DownloadItem
-                {
-                    Url = item.Url, PageUrl = item.PageUrl, Cookies = item.Cookies, UserAgent = item.UserAgent, Source = item.Source,
-                    FileName = item.FileName, Folder = item.Folder, Category = item.Category, Media = Json.Clone(item.Media),
-                };
-                Add(copy, true);
-                return copy;
-            }
-            TryDelete(item.TempPath);
-            if (item.IsMedia && item.Folder != null) Media.TryDeleteDir(Path.Combine(item.Folder, ".pcm-" + item.Id));
-            lock (item.Segments) item.Segments.Clear();
-            item.Done = 0;
-            item.Error = null;
-            item.Missing = false;
-            item.FinishedUtc = null;
-            item.FileName = FreeName(item.Folder, item.FileName, item);
-            item.Status = Status.Queued;
-            Save();
-            Pump();
-            return item;
-        }
 
         // Renames a download and its file (or its unfinished part-file). Returns why not, or null.
         public string Rename(DownloadItem item, string name)

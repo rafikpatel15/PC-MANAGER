@@ -1,11 +1,11 @@
 // PC Manager - the Full monitor's volume card (dark glass, picked by the user on 2026-12-27; no
-// slider since then): a cyan speaker button with a glow, the volume as a cyan-to-violet ring round
-// the percentage, and a classic equaliser: tall rounded bars rising from the floor, green, amber,
-// then red as they get taller, each with a white peak cap that falls slowly. Windows only gives
-// one loudness number, so each bar follows it with its own spring and wobble, which bounces like
-// an equaliser with speech and drum hits. Dragging across the bars or the wheel sets the volume.
-// DrawSpeaker, DrawRing and DrawStill go into the face's cached layer; DrawLive draws the bars each
-// frame. Owned by one face, on the UI thread.
+// slider): a cyan speaker button with a glow, the volume as a cyan-to-violet ring round the
+// percentage, and the level as liquid (the user picked it on 2026-12-28, replacing the classic
+// equaliser bars): one glass capsule that fills with glowing cyan-violet-pink liquid to the
+// loudness, its edge rippling, a few bubbles drifting in it and a faint line at the recent peak.
+// Windows only gives one loudness number, which is all this needs. Dragging across the capsule or
+// the wheel sets the volume. DrawSpeaker, DrawRing and DrawStill (an idle hairline: no empty capsule,
+// the user asked on 2026-12-28) go into the face's cached layer; DrawLive draws the glass and liquid each frame. Owned by one face, on the UI thread.
 
 using System;
 using System.Diagnostics;
@@ -17,28 +17,37 @@ namespace PCManager
     sealed class VolumeMeter : IDisposable
     {
         public static readonly Color Accent = Color.FromArgb(31, 200, 232), Accent2 = Color.FromArgb(138, 92, 255), Muted = Color.FromArgb(255, 90, 100),
-            Green = Color.FromArgb(47, 227, 138), Amber = Color.FromArgb(255, 201, 58), Red = Color.FromArgb(255, 90, 74);
+            Pink = Color.FromArgb(255, 79, 163);
 
-        const int Max = 64;
-        readonly float[] height = new float[Max], cap = new float[Max], capHold = new float[Max], wobble = new float[Max], wobbleTo = new float[Max];
-        readonly Random rnd = new Random();
-        long lastTicks, lastWobble;
+        float fill;                 // the liquid's level, eased toward the sound
+        float phase;                // the ripple's and bubbles' clock (seconds)
+        long lastTicks;
 
-        public VolumeMeter() { for (int i = 0; i < Max; i++) wobble[i] = wobbleTo[i] = 0.7f + 0.3f * (float)rnd.NextDouble(); }
-
-        // Green for most of the way, amber near the top, red at the end.
-        public static Color Heat(float f) { return f < 0.6f ? Green : f < 0.82f ? Amber : Red; }
-
-        static void Layout(RectangleF bars, float k, out int n, out float gap, out float w)
+        static RectangleF Capsule(RectangleF area, float k)
         {
-            gap = 2.4f * k;
-            n = Math.Min(Max, Math.Max(12, (int)Math.Round((bars.Width + gap) / (7.2f * k))));
-            w = (bars.Width - (n - 1) * gap) / n;
+            float h = Math.Min(area.Height, 17 * k);
+            return new RectangleF(area.X, area.Y + (area.Height - h) / 2, area.Width, h);
         }
 
-        static void FillRound(Graphics g, RectangleF r, float radius, Brush b)
+        static Brush Liquid(RectangleF cap)
         {
-            using (var path = Gfx.Rounded(r, Math.Max(0.5f, Math.Min(radius, Math.Min(r.Width, r.Height) / 2)))) g.FillPath(b, path);
+            var b = new LinearGradientBrush(new RectangleF(cap.X - 1, cap.Y, cap.Width + 2, cap.Height), Accent, Pink, LinearGradientMode.Horizontal);
+            b.InterpolationColors = new ColorBlend { Colors = new[] { Accent, Accent2, Pink }, Positions = new[] { 0f, 0.6f, 1f } };
+            return b;
+        }
+
+        // The glass over it: a gloss along the top and the rim.
+        static void Glass(Graphics g, GraphicsPath path, RectangleF cap, float k, float show)
+        {
+            var top = new RectangleF(cap.X, cap.Y, cap.Width, cap.Height * 0.5f);
+            using (var b = Gfx.Vertical(top, Color.FromArgb((int)(60 * show), 255, 255, 255), Color.FromArgb(0, 255, 255, 255)))
+            {
+                var state = g.Save();
+                g.SetClip(path, CombineMode.Intersect);
+                g.FillRectangle(b, top);
+                g.Restore(state);
+            }
+            using (var pen = new Pen(Color.FromArgb((int)(95 * show), 127, 233, 255), 1.1f * k)) g.DrawPath(pen, path);
         }
 
         // The speaker button: a glowing disc of the accent with a dark glyph.
@@ -74,58 +83,75 @@ namespace PCManager
                 g.DrawArc(pen, ring, -90, sweep);
         }
 
-        // The floor under the bars: a faint short stub for each.
-        public void DrawStill(Graphics g, RectangleF bars, float k)
+
+        // While nothing plays, no empty capsule: just a faint hairline where it sits (red when
+        // muted), so the card stays tidy and still shows where to drag. The glass fades in with the
+        // liquid (DrawLive).
+        public void DrawStill(Graphics g, RectangleF area, float k, bool muted)
         {
-            int n; float gap, w;
-            Layout(bars, k, out n, out gap, out w);
-            using (var b = new SolidBrush(Color.FromArgb(30, 255, 255, 255)))
-                for (int i = 0; i < n; i++) FillRound(g, new RectangleF(bars.X + i * (w + gap), bars.Bottom - 2.5f * k, w, 2.5f * k), w / 2, b);
+            var cap = Capsule(area, k);
+            float y = cap.Y + cap.Height / 2, inset = cap.Height / 2;
+            using (var pen = new Pen(muted ? Color.FromArgb(130, Muted) : Color.FromArgb(40, 127, 233, 255), 1.2f * k) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                g.DrawLine(pen, cap.X + inset, y, cap.Right - inset, y);
         }
 
-        // The bars: each springs up toward the level times its own wobble and falls back; the peak
-        // caps hold a moment, then fall. Nothing is left once the sound has died away.
-        public void DrawLive(Graphics g, RectangleF clip, RectangleF bars, float k, bool on, float level, float peakHold, float beat)
+        // The liquid: rises quickly with the sound, drains smoothly, and is empty once the sound
+        // (and its peak hold) has died away.
+        public void DrawLive(Graphics g, RectangleF clip, RectangleF area, float k, bool on, float level, float peakHold, float beat)
         {
-            int n; float gap, w;
-            Layout(bars, k, out n, out gap, out w);
             long now = Stopwatch.GetTimestamp(), f = Stopwatch.Frequency;
             float dt = lastTicks == 0 ? 0.033f : Math.Min(0.25f, (now - lastTicks) / (float)f);
             lastTicks = now;
-            if (now - lastWobble > f / 11) // new wobble targets ~11 times a second
-            {
-                lastWobble = now;
-                for (int i = 0; i < n; i++) wobbleTo[i] = 0.45f + 0.55f * (float)rnd.NextDouble();
-            }
-            float ceiling = on ? Math.Min(1, peakHold * 1.15f + 0.02f) : 0;
+            phase += dt * (1.5f + 3 * fill);
+            float ceiling = on ? Math.Min(1, peakHold * 1.25f + 0.02f) : 0;
             if (ceiling <= 0.021f) ceiling = 0;
+            float target = on ? Math.Min(1, level * 1.25f + beat * 0.06f) : 0;
+            fill = target >= fill ? fill + (target - fill) * Math.Min(1, dt * 18) : Math.Max(target, fill - 0.9f * dt);
+            fill = Math.Min(fill, ceiling);
+            if (fill < 0.005f) { fill = 0; return; }
+
+            var cap = Capsule(area, k);
             var state = g.Save();
             g.SetClip(clip, CombineMode.Intersect);
-            for (int i = 0; i < n; i++)
+            using (var path = Gfx.Rounded(cap, cap.Height / 2))
             {
-                wobble[i] += (wobbleTo[i] - wobble[i]) * Math.Min(1, dt * 14);
-                // The middle bars run a little taller, like most sound.
-                float mid = 1 - Math.Abs(i - (n - 1) / 2f) / n * 0.5f;
-                float target = Math.Min(1, on ? level * 1.35f * wobble[i] * mid + beat * 0.18f * wobble[i] : 0);
-                height[i] = target >= height[i] ? height[i] + (target - height[i]) * Math.Min(1, dt * 30) : Math.Max(target, height[i] - 1.6f * dt);
-                height[i] = Math.Min(height[i], ceiling);
-                if (height[i] >= cap[i]) { cap[i] = height[i]; capHold[i] = 0.35f; }
-                else if ((capHold[i] -= dt) <= 0) cap[i] = Math.Max(height[i], cap[i] - 0.5f * dt);
-                cap[i] = Math.Min(cap[i], ceiling);
-
-                float x = bars.X + i * (w + gap), room = bars.Height - 3.5f * k;
-                float h = height[i] * room;
-                if (h > 1.5f * k)
+                // The glass comes up with the first sound and goes as it drains.
+                float show = Math.Min(1, fill * 8);
+                using (var b = new SolidBrush(Color.FromArgb((int)(150 * show), 14, 18, 38))) g.FillPath(b, path);
+                using (var b = new SolidBrush(Color.FromArgb((int)(22 * show), 255, 255, 255))) g.FillPath(b, path);
+                var inner = g.Save();
+                g.SetClip(path, CombineMode.Intersect);
+                // The liquid up to its rippling edge.
+                float edge = cap.X + Math.Max(cap.Height * 0.35f, cap.Width * fill);
+                float amp = (0.8f + 3.2f * Math.Min(1, fill * 1.4f) + beat * 1.5f) * k;
+                var pts = new System.Collections.Generic.List<PointF> { new PointF(cap.X - 1, cap.Y - 1) };
+                int steps = Math.Max(6, (int)(cap.Height / (1.5f * k)));
+                for (int i = 0; i <= steps; i++)
                 {
-                    var c = Heat(height[i]);
-                    var r = new RectangleF(x, bars.Bottom - h, w, h);
-                    using (var glow = new SolidBrush(Color.FromArgb(60, c))) FillRound(g, RectangleF.Inflate(r, 1.3f * k, 1.3f * k), w / 2 + 1.3f * k, glow);
-                    using (var b = new LinearGradientBrush(new RectangleF(r.X, r.Y - 1, r.Width, r.Height + 2), Gfx.Lighten(c, 0.3f), c, LinearGradientMode.Vertical))
-                        FillRound(g, r, w / 2.5f, b);
+                    float y = cap.Y - 1 + (cap.Height + 2) * i / steps;
+                    pts.Add(new PointF(edge + (float)Math.Sin((y - cap.Y) / cap.Height * Math.PI * 3 + phase * 4) * amp, y));
                 }
-                if (cap[i] > 0.04f)
-                    using (var b = new SolidBrush(Color.FromArgb(220, 255, 255, 255)))
-                        FillRound(g, new RectangleF(x, bars.Bottom - cap[i] * room - 3.3f * k, w, 1.8f * k), 0.9f * k, b);
+                pts.Add(new PointF(cap.X - 1, cap.Bottom + 1));
+                using (var b = Liquid(cap)) g.FillPolygon(b, pts.ToArray());
+                using (var pen = new Pen(Color.FromArgb(150, 255, 255, 255), 1.1f * k) { LineJoin = LineJoin.Round })
+                    g.DrawLines(pen, pts.GetRange(1, steps + 1).ToArray());
+                // Bubbles drifting right through the liquid.
+                using (var b = new SolidBrush(Color.FromArgb(95, 255, 255, 255)))
+                    for (int i = 0; i < 7; i++)
+                    {
+                        float span = edge - cap.X - 4 * k;
+                        if (span < 6 * k) break;
+                        float x = cap.X + 2 * k + (i * 61 * k + phase * (9 + i * 3) * k) % span;
+                        float y = cap.Y + cap.Height * (0.25f + 0.5f * (float)(0.5 + 0.5 * Math.Sin(i * 1.7 + phase * (1 + i * 0.2))));
+                        float r = (0.9f + (i % 3) * 0.45f) * k;
+                        g.FillEllipse(b, x - r, y - r, 2 * r, 2 * r);
+                    }
+                // A faint line at the recent peak, when it's past the liquid.
+                float px = cap.X + cap.Width * Math.Min(1, peakHold * 1.25f);
+                if (px > edge + 3 * k && px < cap.Right - cap.Height / 3)
+                    using (var pen = new Pen(Color.FromArgb(150, 255, 255, 255), 1.4f * k)) g.DrawLine(pen, px, cap.Y + 3 * k, px, cap.Bottom - 3 * k);
+                g.Restore(inner);
+                Glass(g, path, cap, k, show);
             }
             g.Restore(state);
         }

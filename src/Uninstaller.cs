@@ -249,7 +249,7 @@ namespace PCManager
             folder.Click += delegate
             {
                 var a = Picked();
-                if (a != null && a.Location.Length > 0 && Directory.Exists(a.Location)) try { Process.Start("explorer.exe", "\"" + a.Location + "\""); } catch (Exception ex) { Log.Error(ex); }
+                if (a != null && a.Location.Length > 0 && Directory.Exists(a.Location)) try { Launch.Run("explorer.exe", "\"" + a.Location + "\""); } catch (Exception ex) { Log.Error(ex); }
                 else if (a != null) footer.Text = a.Name + " doesn't say where it is installed.";
             };
             refresh.Click += delegate { Reload(); };

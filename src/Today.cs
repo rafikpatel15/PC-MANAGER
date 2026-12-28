@@ -570,7 +570,7 @@ namespace PCManager
         {
             var f = fonts;
             var s = Day;
-            Gfx.GlassPanel(g, new RectangleF(0.5f * k, 0.5f * k, W * k - k, H * k - k), 18 * k, k, TOrange, MainWidget.EdgeB, MainWidget.EdgeC, Color.Empty);
+            Gfx.GlassPanel(g, new RectangleF(0.5f * k, 0.5f * k, W * k - k, H * k - k), 18 * k, k, TOrange, Palette.EdgeB, Palette.EdgeC, Color.Empty);
             DrawClose(g, k);
             Gfx.TextFit(g, week ? "7 days" : TabNames[view], f.Title, Gfx.Ink, (Pad + 4) * k, (Pad - 3) * k, (TabRect(0).X - Pad - 8) * k);
             for (int i = 0; i < 3; i++)

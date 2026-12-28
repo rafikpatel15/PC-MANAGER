@@ -330,7 +330,7 @@ namespace PCManager
                 System.Threading.Thread.Sleep(100);
                 if (Process.GetProcessesByName("explorer").Any(p => { try { return p.SessionId == session; } catch (Exception) { return false; } })) return;
             }
-            try { Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe")) { UseShellExecute = true }); } catch (Exception logEx) { Log.Error(logEx); }
+            try { Launch.Run(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe")) { UseShellExecute = true }); } catch (Exception logEx) { Log.Error(logEx); }
         }
 
         [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);

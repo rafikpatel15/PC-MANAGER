@@ -29,7 +29,6 @@ namespace PCManager
 
     static class Junk
     {
-        static string Env(string name) { return Environment.GetEnvironmentVariable(name) ?? ""; }
         static string Local { get { return Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData); } }
         static string Win { get { return Environment.GetFolderPath(Environment.SpecialFolder.Windows); } }
         static string Common { get { return Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData); } }
@@ -217,7 +216,7 @@ namespace PCManager
 
         protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); SettingsForm.DarkTitleBar(Handle); }
 
-        static void Run(string exe, string args) { try { Process.Start(exe, args); } catch (Exception ex) { Log.Error(ex); } }
+        static void Run(string exe, string args) { try { Launch.Run(exe, args); } catch (Exception ex) { Log.Error(ex); } }
 
         void Toggle(ListViewItem it) { var k = (JunkKind)it.Tag; k.On = !k.On; Fill(); }
 

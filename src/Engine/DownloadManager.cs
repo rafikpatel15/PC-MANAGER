@@ -65,6 +65,7 @@ namespace PCManager.Downloads
             foreach (var item in saved.OrderByDescending(i => i.AddedUtc))
             {
                 item.Segments = item.Segments ?? new List<Segment>();
+                item.Category = Categories.Known(item.Category); // Documents, Pictures, Programs are Other since 2.3.9
                 if (item.Status == Status.Downloading) item.Status = Status.Queued; // interrupted: pick it up again
                 Items.Add(item);
             }
@@ -122,7 +123,7 @@ namespace PCManager.Downloads
         public void Add(DownloadItem item, bool start)
         {
             if (Items.Contains(item)) return;
-            if (string.IsNullOrEmpty(item.Category)) item.Category = Categories.Of(item.FileName);
+            item.Category = string.IsNullOrEmpty(item.Category) ? Categories.Of(item.FileName) : Categories.Known(item.Category);
             if (string.IsNullOrEmpty(item.Folder)) item.Folder = Settings.FolderFor(item.Category);
             item.FileName = FreeName(item.Folder, item.FileName, item);
             item.Status = start ? Status.Queued : Status.Paused;

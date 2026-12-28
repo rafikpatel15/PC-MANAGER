@@ -39,8 +39,8 @@ namespace PCManager.Downloads
     {
         public int MaxActive { get; set; } = 3;          // downloads running at once
         public int Connections { get; set; } = 16;       // connections per download
-        public string Root { get; set; } = Categories.DefaultRoot;
-        public Dictionary<string, string> Folders { get; set; } = new Dictionary<string, string>(); // category -> folder, when changed
+        public string Root { get; set; } = Categories.DefaultRoot; // before 2.3.9: one folder for all; read only for old settings files
+        public Dictionary<string, string> Folders { get; set; } = new Dictionary<string, string>(); // category -> its own folder, when changed (files go straight in)
         public bool CloseToTray { get; set; } = true;
         public bool ShowToasts { get; set; } = true;
         public bool TrayHintShown { get; set; }
@@ -61,7 +61,7 @@ namespace PCManager.Downloads
         public string AccentColor { get; set; } = "#4C9EFF";
 
         // Settings > Downloads (PC Manager's own): saving, the browser takeover and the button on sites.
-        public bool SortByCategory { get; set; } = true;  // Video, Audio, Documents... folders inside Root; otherwise all in Root
+        public bool SortByCategory { get; set; } = true;  // before 2.3.9; no longer used (each category has its own folder)
         public bool AskFirst { get; set; } = true;        // browser downloads open the New download window (else they start at once)
         // Schedule: the queue only starts downloads between these times (24-hour "HH:mm"; a window past midnight is fine).
         public bool ScheduleOn { get; set; }
@@ -85,9 +85,24 @@ namespace PCManager.Downloads
             return ext.Length > 0 && AutoStartExts != null && AutoStartExts.Exists(e => string.Equals(e, ext, StringComparison.OrdinalIgnoreCase));
         }
 
-        public string FolderFor(string category) =>
-            Folders != null && Folders.TryGetValue(category ?? "Other", out var f) && !string.IsNullOrEmpty(f) ? f
-            : SortByCategory ? Path.Combine(Root, category ?? "Other") : Root;
+        // Where a category saves: the folder picked for it (straight in, no category folder made), else
+        // Downloads\PC Manager\<Category>.
+        public string FolderFor(string category)
+        {
+            category = Categories.Known(category);
+            return Folders != null && Folders.TryGetValue(category, out var f) && !string.IsNullOrEmpty(f) ? f : DefaultFolder(category);
+        }
+
+        public static string DefaultFolder(string category) => Path.Combine(Categories.DefaultRoot, Categories.Known(category));
+
+        // Settings > Downloads: a folder for one category; null (or its default) goes back to the default.
+        public void SetFolder(string category, string folder)
+        {
+            category = Categories.Known(category);
+            if (Folders == null) Folders = new Dictionary<string, string>();
+            if (string.IsNullOrEmpty(folder) || string.Equals(Path.GetFullPath(folder).TrimEnd('\\'), DefaultFolder(category), StringComparison.OrdinalIgnoreCase)) Folders.Remove(category);
+            else Folders[category] = folder;
+        }
 
         // A site in a list ("example.com" also covers "www." and other subdomains).
         public static bool SiteIn(List<string> sites, string url)

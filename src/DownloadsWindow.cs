@@ -260,7 +260,7 @@ namespace PCManager
             {
                 var d = Picked().FirstOrDefault();
                 if (d != null) DlShell.ShowInFolder(d.Status == Status.Completed ? d.FilePath : d.Folder);
-                else { try { Directory.CreateDirectory(M.Settings.Root); MonitorApp.Open(M.Settings.Root); } catch (Exception logEx) { Log.Error(logEx); } }
+                else { try { Directory.CreateDirectory(Categories.DefaultRoot); MonitorApp.Open(Categories.DefaultRoot); } catch (Exception logEx) { Log.Error(logEx); } }
             };
             clear.Click += delegate { int n = M.ClearFinished(); Note(n == 0 ? "Nothing finished to clear." : n + " cleared from the list (the files stay on disk)."); };
             settings.Click += delegate { app.OpenSettings(SettingsForm.DownloadsTab); };
@@ -889,10 +889,7 @@ namespace PCManager
             {
                 case "Video": return Color.FromArgb(200, 70, 90);
                 case "Audio": return Color.FromArgb(200, 90, 170);
-                case "Documents": return Color.FromArgb(60, 130, 210);
-                case "Pictures": return Color.FromArgb(40, 160, 130);
                 case "Compressed": return Color.FromArgb(190, 130, 40);
-                case "Programs": return Color.FromArgb(120, 90, 200);
                 default: return Color.FromArgb(100, 100, 115);
             }
         }

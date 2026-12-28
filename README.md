@@ -2,7 +2,7 @@
 
 One Windows app for everyday PC care: a live desktop monitor, a download manager that works with your browser, a music player, casting of all PC sound to Google speakers, and a set of PC tools: junk cleaner, uninstaller, network monitor and more.
 
-**Current version: 2.3.8** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
+**Current version: 2.3.9** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
 
 - Built on .NET Framework 4.8, which is already part of Windows 10 and 11, so there is nothing else to install.
 - It stays light: no background services, and parts like the Network monitor do nothing until you start them.
@@ -39,7 +39,7 @@ A tall frosted-glass panel on the desktop. Its top bar has glowing neon-ring but
 - **Battery section** (laptops only).
 - **Network:** a big blue Download tile, the local IP on a deep indigo tile, and an orange Upload tile.
 - **Weather card.**
-- **Volume card:** dark indigo glass with a cyan speaker button (click to mute), the volume as a glowing ring round the percentage, and a liquid level: a glass capsule that fills with glowing cyan-violet-pink liquid as loud as the sound, with a rippling edge, drifting bubbles and a faint line at the recent peak. While nothing plays, only a faint line shows where it sits. Drag across it or scroll over the widget to change the volume. Muted turns it red.
+- **Volume card:** dark indigo glass with a cyan speaker button (click to mute), the volume as a glowing ring round the percentage, and a liquid level: a glass capsule that fills with glowing cyan-violet-pink liquid as loud as the sound, with a rippling edge, drifting bubbles and a faint line at the recent peak. While nothing plays, the card shrinks to half height (speaker, name and ring only) and grows back when sound starts. Drag across the liquid or scroll over the widget to change the volume. Muted turns it red.
 - **Music row:** a slim dark-glass row under Volume, shown only while music plays: song, artist, a small spectrum, previous/play/next and progress.
 - While a power timer runs, a red countdown pill takes the Power button's place in the top band.
 
@@ -72,8 +72,9 @@ The tray menu is kept short: Downloads, PC tools, Settings, Exit.
 ### Downloads window
 - Laid out like a classic download manager:
   - a toolbar: Add URL, Resume, Pause, Pause all, Delete, Refresh link, Open folder, Clear finished, Settings and Search;
-  - categories and states on the left: Video, Audio, Documents, Pictures, Compressed, Programs, Other, Unfinished, Finished and Failed;
+  - categories and states on the left: Video, Audio, Compressed, Other, Unfinished, Finished and Failed;
   - a sortable table: name, size, progress, speed, time left, website and date added.
+- **A folder for each category** (Settings > Downloads): Video, Audio, Compressed and Other each save to `Downloads\PC Manager\<Category>` by default. Pick another folder for a category and its files go straight into it (no category folder is made inside); **Default** puts it back.
 - **Details card:** click a download and its details float over the list:
   - where it came from, with the page as a clickable link;
   - where it is saved;
@@ -257,6 +258,10 @@ To uninstall, use Windows' **Installed apps**. Your settings stay in `%APPDATA%\
 ## Version history
 
 Newest first. Every release adds its changes here, and features that are removed come out of the list above.
+
+### 2.3.9 · 2026-12-28
+- **Download folders by category:** Video, Audio, Compressed and Other each have their own folder in Settings > Downloads. A folder you pick is used as it is: files go straight into it, with no category folder made inside. Documents, pictures and programs now count as Other.
+- **Volume card:** half height while nothing plays; it grows to show the liquid level when sound starts.
 
 ### 2.3.8 · 2026-12-28
 - **Volume card:** the equaliser bars are replaced by a liquid level: a glass capsule that fills with glowing liquid as loud as the sound, with a rippling edge and bubbles.

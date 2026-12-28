@@ -31,7 +31,7 @@ namespace PCManager
         // glass; Top before the first section, Gap between sections, Bottom after the last.
         const float W = 200, BandH = 38, X0 = 10, TopGap = 7, Gap = 14, BottomGap = 8;
         const float BeadD = 32, BeadGap = 4;
-        const float WeatherH = 60, SysH = 58, BatteryH = 40, NetworkH = 64, MusicH = 31, VolumeH = 52;
+        const float WeatherH = 60, SysH = 58, BatteryH = 40, NetworkH = 64, MusicH = 31, VolumeH = 52, VolumeIdleH = 31;
         const float CalHead = 27, CalWeek = 15, CalRow = 18, CalFoot = 29, CalPad = 7;
         // The music card goes this soon after the music pauses or stops (long enough not to blink
         // between two songs), and the column closes up.
@@ -119,7 +119,9 @@ namespace PCManager
         // below the smallest size (MonitorApp.FitFull).
         public float FitSize(float size, int maxHeight)
         {
+            measuring = true; // fitted with the Volume card at full height, so it never grows off screen
             DoLayout();
+            measuring = false;
             float most = (maxHeight - 1) / (baseH * app.Scale * app.Settings.TextScale);
             return Math.Max(Settings.MinSize, Math.Min(size, most));
         }
@@ -147,7 +149,7 @@ namespace PCManager
                 case Sec.Weather: return WeatherH;
                 case Sec.Network: return NetworkH;
                 case Sec.Music: return MusicH;
-                case Sec.Volume: return VolumeH;
+                case Sec.Volume: return volBig ? VolumeH : VolumeIdleH;
                 default: return app.Settings.CalendarFull ? CalendarH : CalTodayH;
             }
         }
@@ -189,10 +191,28 @@ namespace PCManager
             }
         }
 
+        // The Volume card is half height while nothing plays (speaker, name and ring only; the user
+        // asked on 2026-12-28) and full height with the liquid while sound plays, the player plays,
+        // the volume is being dragged, and for 4 s after the sound stops (so a pause in speech
+        // doesn't make it jump).
+        static readonly TimeSpan SoundLinger = TimeSpan.FromSeconds(4);
+        DateTime soundLast = DateTime.MinValue;
+        bool volBig, measuring;
+        bool VolumeWanted
+        {
+            get
+            {
+                if (measuring) return true; // the size the face is fitted at: the tallest
+                if (app.Data.Audio.Active || app.Player.NowState == PlayState.Playing || draggingVolume || previewLit) { soundLast = DateTime.Now; return true; }
+                return DateTime.Now - soundLast < SoundLinger;
+            }
+        }
+
         // The sections in order, each with its content box; the music card only while it's wanted.
         void DoLayout()
         {
             items.Clear();
+            volBig = VolumeWanted;
             float y = V3Glass.Bezel + BandH + TopGap;
             bool music = MusicShows;
             foreach (Sec s in Enum.GetValues(typeof(Sec)))
@@ -265,7 +285,7 @@ namespace PCManager
         // (the user dropped it on 2026-12-27): dragging across the capsule (VolBar) or the wheel sets it.
         RectangleF VolSpeaker { get { var b = Box(Sec.Volume); return new RectangleF(b.X + 1, b.Y + 5, 18, 18); } }
         RectangleF VolRing { get { var b = Box(Sec.Volume); return new RectangleF(b.Right - 31, b.Y - 1, 31, 31); } }
-        RectangleF VolTrack { get { var b = Box(Sec.Volume); return new RectangleF(b.X, b.Y + 31, b.Width, b.Height - 31); } }
+        RectangleF VolTrack { get { var b = Box(Sec.Volume); return volBig ? new RectangleF(b.X, b.Y + 31, b.Width, b.Height - 31) : RectangleF.Empty; } }
         RectangleF VolLevels { get { var t = VolTrack; return new RectangleF(t.X + 2, t.Y + 1, t.Width - 4, t.Height - 2); } }
         RectangleF VolBar { get { return VolLevels; } }
 
@@ -303,7 +323,7 @@ namespace PCManager
                         float dx = u.X - (sp.X + sp.Width / 2), dy = u.Y - (sp.Y + sp.Height / 2), sr = sp.Width / 2 + 2;
                         if (dx * dx + dy * dy <= sr * sr) return PSpeaker;
                         var t = VolTrack;
-                        if (u.Y >= t.Y - 2 && u.Y <= t.Bottom + 2 && u.X >= VolBar.X - 5 && u.X <= VolBar.Right + 5) return PVolume;
+                        if (volBig && u.Y >= t.Y - 2 && u.Y <= t.Bottom + 2 && u.X >= VolBar.X - 5 && u.X <= VolBar.Right + 5) return PVolume;
                         break;
                 }
                 return SectionPart + (int)it.Kind;
@@ -1157,12 +1177,12 @@ namespace PCManager
                 Gfx.TextFit(g, app.Caster.Target.Name, f.Small, C(196, 178, 255), ic.Right + 3 * k, dy + 0.5f * k, right - 6 * k - ic.Right - 3 * k);
             }
             else Gfx.TextFit(g, muted ? "Muted" : a.Available ? Fmt.Device(a.DeviceName) : "No sound output", f.Small, muted ? VolumeMeter.Muted : VolSoft, left, dy + 0.5f * k, right - 6 * k - left);
-            meter.DrawStill(g, S(VolLevels, k), k, muted);
+            if (volBig) meter.DrawStill(g, S(VolLevels, k), k, muted);
         }
 
         void DrawMeterLive(Graphics g, float k)
         {
-            if (Box(Sec.Volume).IsEmpty) return; // the card is turned off
+            if (Box(Sec.Volume).IsEmpty || !volBig) return; // the card is off, or half height while idle
             var a = app.Data.Audio;
             bool on = a.Available || Casting, muted = !Casting && a.Available && (a.Muted || previewMuted);
             meter.DrawLive(g, S(VolTrack, k), S(VolLevels, k), k, on && !muted, a.Level, a.PeakHold, a.Beat);
@@ -1487,7 +1507,9 @@ namespace PCManager
         {
             if (IsDisposed || !Visible) return;
             float k = K;
-            if (meterUnder == null || meterArea.IsEmpty || Math.Abs(k - underK) > 0.0001f) { Render(); return; }
+            if (VolumeWanted != volBig) { Render(); return; } // sound started (or ended): the Volume card grows or shrinks
+            if (!volBig) { if (app.Player.NowState != PlayState.Playing) return; } // half height: no liquid to draw
+            else if (meterUnder == null || meterArea.IsEmpty || Math.Abs(k - underK) > 0.0001f) { Render(); return; }
             bool spec = app.Player.NowState == PlayState.Playing || bars.Any(b => b > 0.01f);
             var surface = Surface(pixelSize);
             using (var g = Graphics.FromImage(surface))

@@ -536,6 +536,21 @@ namespace PCManager
             pageHeight = Math.Max(pageHeight, y + 144);
         }
 
+        // A folder shortened in the middle to fit its box, so its end (the folder itself) shows:
+        // "C:\Users\Me\…\PC Manager\Video".
+        static string FitPath(string path, TextBox box)
+        {
+            int w = box.ClientSize.Width - 6;
+            if (TextRenderer.MeasureText(path, box.Font).Width <= w) return path;
+            var parts = path.Split('\\');
+            for (int i = 1; i < parts.Length - 1; i++)
+            {
+                var t = parts[0] + "\\\u2026\\" + string.Join("\\", parts.Skip(i + 1));
+                if (TextRenderer.MeasureText(t, box.Font).Width <= w) return t;
+            }
+            return "\u2026\\" + parts[parts.Length - 1];
+        }
+
         // ---- Downloads ----------------------------------------------------
         // PC Manager's download settings: saving, the browser takeover and the button on sites. Taller
         // than the window, so this tab scrolls.
@@ -548,22 +563,43 @@ namespace PCManager
             int y = 10;
 
             AddSection("SAVING", Theme.Green, y);
-            AddLabel("Save to", ContentX + 4, y + 30, Theme.Muted);
-            var root = new TextBox { Location = new Point(ContentX + 56, y + 27), Width = 268, ReadOnly = true, BackColor = Theme.Track, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Text = s.Root };
-            var change = DarkButton("Change", new Point(ContentX + 330, y + 25), new Size(84, 26));
-            change.Click += delegate
+            // One folder per category (the user asked on 2026-12-28). The default is
+            // Downloads\PC Manager\<Category>; a folder picked here is used as it is: files go
+            // straight into it, no category folder is made inside.
+            string[] cats = PCManager.Downloads.Categories.All;
+            for (int i = 0; i < cats.Length; i++)
             {
-                using (var d = new FolderBrowserDialog { SelectedPath = s.Root, Description = "Where downloads are saved" })
+                string cat = cats[i];
+                int ry = y + 27 + i * 30;
+                AddLabel(cat, ContentX + 4, ry + 3, Theme.Muted);
+                var box = new TextBox { Location = new Point(ContentX + 84, ry), Width = 220, ReadOnly = true, BackColor = Theme.Track, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle };
+                box.Text = FitPath(s.FolderFor(cat), box);
+                var change = DarkButton("Change", new Point(ContentX + 310, ry - 2), new Size(70, 26));
+                var reset = DarkButton("Default", new Point(ContentX + 384, ry - 2), new Size(70, 26));
+                reset.Enabled = s.Folders != null && s.Folders.ContainsKey(cat);
+                change.Click += delegate
                 {
-                    if (d.ShowDialog(this) != DialogResult.OK) return;
-                    s.Root = d.SelectedPath;
-                    root.Text = s.Root;
+                    using (var d = new FolderBrowserDialog { SelectedPath = s.FolderFor(cat), Description = "Where " + cat.ToLowerInvariant() + " downloads are saved (straight into this folder)" })
+                    {
+                        if (d.ShowDialog(this) != DialogResult.OK) return;
+                        s.SetFolder(cat, d.SelectedPath);
+                        box.Text = FitPath(s.FolderFor(cat), box);
+                        reset.Enabled = s.Folders.ContainsKey(cat);
+                        changed();
+                    }
+                };
+                reset.Click += delegate
+                {
+                    s.SetFolder(cat, null);
+                    box.Text = FitPath(s.FolderFor(cat), box);
+                    reset.Enabled = false;
                     changed();
-                }
-            };
-            page.Controls.Add(root);
-            page.Controls.Add(change);
-            AddCheck("Sort into folders by type (Video, Audio, Documents, Programs...)", s.SortByCategory, ContentX + 4, y + 58, v => { s.SortByCategory = v; changed(); }, false);
+                };
+                page.Controls.Add(box);
+                page.Controls.Add(change);
+                page.Controls.Add(reset);
+            }
+            y += 4 * 30 - 34; // the rows below move down by what the four folders took beyond the old one
             AddCheck("Ask before each browser download (otherwise it starts at once)", s.AskFirst, ContentX + 4, y + 82, v => { s.AskFirst = v; changed(); }, false);
             AddLabel("At the same time", ContentX + 4, y + 112, Theme.Muted);
             AddNumber(ContentX + 104, y + 109, s.MaxActive, 1, 10, v => { s.MaxActive = v; changed(); });
@@ -573,7 +609,7 @@ namespace PCManager
             AddNumber(ContentX + 104, y + 137, s.SpeedLimitKB, 0, 1000000, v => { s.SpeedLimitKB = v; changed(); }, 80);
             AddLabel("KB/s in all (0 = no limit)", ContentX + 190, y + 140, Theme.Muted);
 
-            y = 178;
+            y = 264;
             AddSection("BROWSER", Theme.Cyan, y);
             var browsers = app.LinkedBrowsers;
             AddLabel(browsers.Count == 0 ? "No browser is linked yet." : "Linked: " + string.Join(", ", browsers), ContentX + 4, y + 30, browsers.Count == 0 ? Theme.Amber : Theme.Text);
@@ -589,7 +625,7 @@ namespace PCManager
             AddLabel("Never take over downloads from these sites (one per line)", ContentX + 22, y + 162, Theme.Muted);
             AddList(ContentX + 22, y + 180, ContentW - 44, 48, s.SkipSites, true, v => { s.SkipSites = v; changed(); }, "e.g.  drive.google.com");
 
-            y = 418;
+            y = 504;
             AddSection("DOWNLOAD BUTTON ON WEBSITES", Theme.Magenta, y);
             AddCheck("Show a Download button on videos and audio", s.SiteButton, ContentX + 4, y + 28, v => { s.SiteButton = v; changed(); }, false);
             AddLabel("Where", ContentX + 22, y + 56, Theme.Muted);
@@ -609,7 +645,7 @@ namespace PCManager
             AddLabel("Hide the button on these sites", ContentX + 22, y + 104, Theme.Muted);
             AddList(ContentX + 22, y + 122, ContentW - 44, 48, s.ButtonHiddenSites, true, v => { s.ButtonHiddenSites = v; changed(); }, "e.g.  netflix.com");
 
-            y = 604;
+            y = 690;
             AddSection("WHEN DONE", Theme.Amber, y);
             AddCheck("Download pop-ups: progress while it downloads, then done or failed", s.ShowToasts, ContentX + 4, y + 28, v => { s.ShowToasts = v; changed(); }, false);
             AddCheck("A chime when a download finishes (a low tone if one fails)", s.PlaySounds, ContentX + 4, y + 52, v => { s.PlaySounds = v; changed(); if (v && !loading) Chime.Done(); }, false);

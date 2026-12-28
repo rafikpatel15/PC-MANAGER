@@ -6,11 +6,12 @@ using System.Runtime.InteropServices;
 
 namespace PCManager.Downloads
 {
-    // The seven categories, the file types that fall into each, and the folder each saves to
-    // (Downloads\PC Manager\<Category> unless changed in settings).
+    // The four categories (the user cut them down to these on 2026-12-28), the file types that fall
+    // into each, and the folder each saves to: Downloads\PC Manager\<Category>, or the folder picked
+    // for it in Settings > Downloads, used as it is (no category folder made inside it).
     public static class Categories
     {
-        public static readonly string[] All = { "Video", "Audio", "Documents", "Pictures", "Compressed", "Programs", "Other" };
+        public static readonly string[] All = { "Video", "Audio", "Compressed", "Other" };
 
         static readonly Dictionary<string, string> byExt = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
@@ -19,10 +20,7 @@ namespace PCManager.Downloads
             void Add(string cat, string exts) { foreach (var e in exts.Split(' ')) byExt[e] = cat; }
             Add("Video", "mp4 mkv webm avi mov wmv flv m4v mpg mpeg 3gp ts m2ts mts ogv vob");
             Add("Audio", "mp3 m4a aac wav flac ogg oga opus wma aiff aif mid midi amr");
-            Add("Documents", "pdf doc docx xls xlsx ppt pptx txt rtf odt ods odp csv epub md xps djvu");
-            Add("Pictures", "jpg jpeg png gif webp bmp svg tif tiff heic heif ico avif raw psd");
             Add("Compressed", "zip rar 7z tar gz bz2 xz tgz zst cab lz lzma");
-            Add("Programs", "exe msi msix msixbundle appx appxbundle apk dmg iso img bat cmd deb rpm jar");
         }
 
         public static string Of(string fileName)
@@ -30,6 +28,10 @@ namespace PCManager.Downloads
             var ext = Path.GetExtension(fileName ?? "").TrimStart('.');
             return byExt.TryGetValue(ext, out var cat) ? cat : "Other";
         }
+
+        // A saved download's category from before 2.3.9 (Documents, Pictures, Programs) is Other now.
+        public static string Known(string category) =>
+            Array.IndexOf(All, category) >= 0 ? category : "Other";
 
         public static string DefaultRoot => Path.Combine(DownloadsFolder(), "PC Manager");
 

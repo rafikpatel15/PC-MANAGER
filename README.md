@@ -2,7 +2,7 @@
 
 One Windows app for everyday PC care: a live desktop monitor, a download manager that works with your browser, a music player, casting of all PC sound to Google speakers, and a set of PC tools: junk cleaner, uninstaller, network monitor and more.
 
-**Current version: 2.3.11** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
+**Current version: 2.3.12** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
 
 - Built on .NET Framework 4.8, which is already part of Windows 10 and 11, so there is nothing else to install.
 - It stays light: no background services, and parts like the Network monitor do nothing until you start them.
@@ -33,13 +33,13 @@ One Windows app for everyday PC care: a live desktop monitor, a download manager
 The monitor has two views. Choose one in **Settings > General > Layout**, or right-click the widget.
 
 ### Full
-A tall dark-glass panel on the desktop with a cyan neon edge; every card on it is matched neon (a glowing edge in its colour, a deep shade of the same colour inside). Its top bar has glowing neon-ring buttons, from the left: a cyan minimize button (hides it into the taskbar strip; click the strip to bring it back), a pink **Downloads** button that opens the Downloads window (an orange badge counts running downloads), violet PC tools and red Power:
+A tall dark-glass panel on the desktop with a cyan neon edge; every card on it is bold matched neon (a strong glowing edge in its colour, a vivid shade of the same colour inside), and the big readings (CPU %, the date, network speeds, battery) are heavy figures with a glow of their colour. Its top bar has glowing neon-ring buttons, from the left: a cyan minimize button (hides it into the taskbar strip; click the strip to bring it back), a pink **Downloads** button that opens the Downloads window (an orange badge counts running downloads), violet PC tools and red Power:
 - **CPU tile:** load, speed in GHz, and up time.
 - **Date tile:** a red dot shows how many things are on today, and a white dot means something later this week. Click it for the calendar.
 - **Battery section** (laptops only).
 - **Network:** a big blue Download tile, the local IP on a deep indigo tile, and an orange Upload tile.
 - **Weather card.**
-- **Volume card:** dark indigo glass with a cyan speaker button (click to mute), the volume as a glowing ring round the percentage, and a liquid level: a glass capsule that fills with glowing cyan-violet-pink liquid as loud as the sound, with a rippling edge, drifting bubbles and a faint line at the recent peak. While nothing plays, the card shrinks to half height (speaker, name and ring only) and grows back when sound starts. Drag across the liquid or scroll over the widget to change the volume. Muted turns it red.
+- **Volume card:** dark indigo glass with a cyan speaker button (click to mute), the volume as a glowing ring round the percentage, and a liquid level: a glass capsule that fills with glowing rainbow liquid (red, orange, yellow, green, blue, violet) as loud as the sound, with a rippling edge, drifting bubbles and a faint line at the recent peak. While nothing plays, the card shrinks to half height (speaker, name and ring only) and grows back when sound starts. Drag across the liquid or scroll over the widget to change the volume. Muted turns it red.
 - **Music row:** a slim dark-glass row under Volume, shown only while music plays: song, artist, a small spectrum, previous/play/next and progress.
 - While a power timer runs, a red countdown pill takes the Power button's place in the top band.
 
@@ -54,10 +54,10 @@ A tall dark-glass panel on the desktop with a cyan neon edge; every card on it i
 
 ### Pop-outs
 Click a card for more. Pop-outs never repeat what the card already shows.
-- **System:** memory and drives, with **Daily report** (the Today pop-out) and **Task Manager** buttons.
+- **System:** a System details card (the processor, its rated speed and the memory installed), a CPU graph for the last minute, hour or day, then memory and drives, with **Daily report** (the Today pop-out) and **Task Manager** buttons.
 - **Network:** public IP, ping, a short data-used tile, the adapter and its link speed, plus six labelled buttons: Network monitor, DNS switcher, Speed test, Ping, Devices and Wi-Fi passwords.
 - **Power** (the power button): Sleep, Restart and Shut down, each asking first, and the **power timer** (see [Power timer](#power-timer)).
-- **Weather:** forecast, feels-like, humidity, wind, air quality, sunrise and sunset.
+- **Weather:** iPhone-style neon tiles: a live sky card with how it feels and today's high and low, then wind, humidity, air quality, and sunrise and sunset on tiles of their own, the next 8 hours, and the week ahead as a list with each day's chance of rain and a bar for its low and high.
 - **Calendar:** the month and your agenda.
 - **Volume / Speakers:** sound output, casting, and the music library.
 - **Today** (from the System pop-out's Daily report button): Today / Yesterday / Week tabs with time in use, CPU, memory, data and the busiest apps. Week opens the weekly report.
@@ -258,6 +258,12 @@ To uninstall, use Windows' **Installed apps**. Your settings stay in `%APPDATA%\
 ## Version history
 
 Newest first. Every release adds its changes here, and features that are removed come out of the list above.
+
+### 2.3.12 · 2026-12-29
+- **Bolder look:** the neon cards are stronger and more colourful, and the big readings on the Full monitor (CPU %, the date, download and upload, battery) are heavier and glow in their colour. The local IP shrinks to fit instead of being cut off.
+- **Volume card:** the liquid level is now rainbow coloured.
+- **System pop-out:** a new System details card with the processor's name, its rated speed and the memory installed, and a CPU graph (last minute, hour or day).
+- **Weather pop-out:** redesigned iPhone-style: a sky card that starts at how it feels, separate neon tiles for wind, humidity, air quality and sunrise/sunset, an hourly strip, and the week ahead as a list with range bars.
 
 ### 2.3.11 · 2026-12-29
 - **Neon look:** every tile and card (the Full monitor, PC tools, the pop-outs, the taskbar strip) now has a glowing neon edge in its own colour, with a deep shade of the same colour inside. The Full monitor is dark glass with a cyan neon edge; the light section panels and the lines between sections are gone.

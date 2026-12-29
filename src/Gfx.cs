@@ -194,9 +194,10 @@ namespace PCManager
 
         // A card in one solid colour: a slight top-to-bottom shade of it, a glossy highlight over the
         // top, and a neon rim in the same colour. hot lights it a little.
-        // A coloured card in the matched-neon style (the user picked it on 2026-12-29): a bright neon
-        // edge of its colour with a soft glow round it, a deep shade of the same colour inside, a faint
-        // inner glow and a light gloss. Hot (under the mouse): the glow grows and the inside lifts.
+        // A coloured card in the matched-neon style (the user picked it on 2026-12-29, then asked for it
+        // bolder the same day, like their neon HTML): a thick bright neon edge of its colour with a strong
+        // glow round it, a bright shade of the same colour at the top running deep at the bottom, an inner
+        // glow and a glassy gloss. Hot (under the mouse): the glow grows and the inside lifts.
         public static void SolidCard(Graphics g, RectangleF r, float radius, float k, Color c, bool hot)
         {
             NeonCard(g, r, radius, k, Neon(c), c, hot);
@@ -207,6 +208,15 @@ namespace PCManager
         {
             float h = c.GetHue(), s = c.GetSaturation();
             return FromHsl(h, s < 0.2f ? Math.Max(s, 0.3f) : Math.Min(1f, 0.35f + s), s < 0.2f ? 0.78f : 0.64f, c.A);
+        }
+
+        // The colour richer and a little brighter (same hue), for the top of a neon card: not lightened
+        // towards white, which greys it.
+        public static Color Vivid(Color c, float lift)
+        {
+            float h = c.GetHue(), s = c.GetSaturation(), l = c.GetBrightness();
+            if (s < 0.12f) return Lighten(c, 0.15f + lift);
+            return FromHsl(h, Math.Min(1f, s * 1.2f + 0.12f), Math.Min(0.56f, l * 1.18f + 0.04f + lift), c.A);
         }
 
         static Color FromHsl(float h, float s, float l, int alpha)
@@ -225,24 +235,25 @@ namespace PCManager
         public static void NeonCard(Graphics g, RectangleF r, float radius, float k, Color edge, Color inside, bool hot)
         {
             // The glow outside the edge, fading out.
-            for (int i = 3; i >= 1; i--)
+            for (int i = 4; i >= 1; i--)
             {
-                float o = i * 1.2f * k;
-                StrokeRounded(g, RectangleF.Inflate(r, o, o), radius + o, A((int)((hot ? 70 : 40) * (4 - i) / 3f), edge), 1.6f * k);
+                float o = i * 1.15f * k;
+                StrokeRounded(g, RectangleF.Inflate(r, o, o), radius + o, A((int)((hot ? 105 : 72) * (5 - i) / 4f), edge), 1.8f * k);
             }
             using (var path = Rounded(r, radius))
             {
-                var top = Mix(Lighten(inside, hot ? 0.12f : 0.02f), Color.Black, 0.05f);
-                using (var b = new LinearGradientBrush(RectangleF.Inflate(r, 1, 1), top, Mix(inside, Color.Black, 0.6f), LinearGradientMode.ForwardDiagonal))
+                var top = Vivid(inside, hot ? 0.1f : 0f);
+                using (var b = new LinearGradientBrush(RectangleF.Inflate(r, 1, 1), top, Mix(inside, Color.Black, 0.62f), LinearGradientMode.ForwardDiagonal))
                     g.FillPath(b, path);
                 var state = g.Save();
                 g.SetClip(path);
-                // The inner glow along the edge, and the gloss over the top.
-                using (var pen = new Pen(A(hot ? 80 : 55, edge), 4f * k)) g.DrawPath(pen, path);
-                var gloss = new RectangleF(r.X, r.Y, r.Width, Math.Min(r.Height * 0.42f, 40 * k));
-                using (var b = Vertical(gloss, Color.FromArgb(hot ? 52 : 40, 255, 255, 255), Color.FromArgb(0, 255, 255, 255))) g.FillRectangle(b, gloss);
+                // The inner glow along the edge, and the glassy gloss over the top.
+                using (var pen = new Pen(A(hot ? 110 : 85, edge), 5f * k)) g.DrawPath(pen, path);
+                var gloss = new RectangleF(r.X, r.Y, r.Width, Math.Min(r.Height * 0.46f, 44 * k));
+                using (var b = Vertical(gloss, Color.FromArgb(hot ? 75 : 60, 255, 255, 255), Color.FromArgb(0, 255, 255, 255))) g.FillRectangle(b, gloss);
+                using (var pen = new Pen(Color.FromArgb(110, 255, 255, 255), 1f * k)) g.DrawLine(pen, r.X + radius, r.Y + 1.6f * k, r.Right - radius, r.Y + 1.6f * k);
                 g.Restore(state);
-                using (var pen = new Pen(hot ? Lighten(edge, 0.25f) : edge, 1.5f * k)) g.DrawPath(pen, path);
+                using (var pen = new Pen(hot ? Lighten(edge, 0.25f) : edge, 2.2f * k)) g.DrawPath(pen, path);
             }
         }
 

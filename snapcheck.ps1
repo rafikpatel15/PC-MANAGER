@@ -46,6 +46,10 @@ if ($Old) {
 # The "after" pictures: this code, built fresh.
 $buildDir = Join-Path $Out 'build'
 & (Join-Path $root 'build.ps1') $buildDir | Out-Null
+# A copy outside the install folder counts as portable and reads its own (empty) PCManager.ini, so
+# it would draw at the default size with no city. An (empty) unins000.exe beside it makes it read
+# your real settings in %APPDATA%\PCManager like the installed copy; --snapshot never writes them.
+$null = New-Item -ItemType File -Force (Join-Path $buildDir 'unins000.exe')
 Invoke-Snapshot (Join-Path $buildDir 'PCManager.exe') $newDir
 
 # The comparison, in C# (PowerShell loops are far too slow for pixels).

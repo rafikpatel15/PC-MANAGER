@@ -525,11 +525,9 @@ namespace PCManager
             {
                 using (var fill = new LinearGradientBrush(RectangleF.Inflate(r, 1, 1), a, b, LinearGradientMode.ForwardDiagonal))
                 {
-                    // The neon design: a deep interior in the section's hues (the tiles inside
-                    // carry their own neon pairs), gloss over the top, neon border below.
                     fill.InterpolationColors = new ColorBlend
                     {
-                        Colors = new[] { V3Glass.Darken(a, 0.42f), V3Glass.Darken(a, 0.62f), V3Glass.Darken(Gfx.Mix(a, b, 0.6f), 0.68f), V3Glass.Darken(b, 0.74f) },
+                        Colors = new[] { Gfx.Lighten(a, 0.64f), Gfx.Lighten(a, 0.40f), Gfx.Lighten(Gfx.Mix(a, b, 0.6f), 0.32f), Gfx.Lighten(b, 0.26f) },
                         Positions = new[] { 0f, 0.4f, 0.75f, 1f },
                     };
                     g.FillPath(fill, path);
@@ -539,9 +537,7 @@ namespace PCManager
                 var gloss = new RectangleF(r.X, r.Y, r.Width, r.Height * 0.5f);
                 using (var gb = Gfx.Vertical(gloss, Color.FromArgb(lit ? 110 : 80, 255, 255, 255), Color.FromArgb(0, 255, 255, 255))) g.FillRectangle(gb, gloss);
                 g.Restore(state);
-                using (var pen = new Pen(Gfx.A(90, Gfx.Neonize(a)), 4.5f * k)) g.DrawPath(pen, path);
-                using (var brush = Gfx.Horizontal(r, Gfx.Neonize(a), Gfx.Neonize(b)))
-                using (var pen = new Pen(brush, 1.8f * k)) g.DrawPath(pen, path);
+                using (var pen = new Pen(Gfx.A(230, V3Glass.Darken(Gfx.Mix(a, b, 0.5f), 0.45f)), 1f)) g.DrawPath(pen, path);
             }
             V3Glass.Highlight(g, r, radius, 200);
             if (lit) Gfx.StrokeRounded(g, RectangleF.Inflate(r, 0.5f, 0.5f), radius + 0.5f, Color.FromArgb((int)(120 + 115 * glow), 255, 255, 255), 1.3f * k);
@@ -552,8 +548,7 @@ namespace PCManager
         void DarkPanel(Graphics g, RectangleF r, float k, Sec s, bool lit)
         {
             float radius = 6 * k, glow = glowLevel[(int)s];
-            var pair = s == Sec.Volume ? Palette.NeonPairs[5] : Palette.NeonPairs[10];
-            var edge = pair.Edge;
+            var edge = VolumeMeter.Accent;
             if (glow > 0.01f)
                 for (int i = 4; i >= 1; i--)
                 {
@@ -563,14 +558,13 @@ namespace PCManager
             V3Glass.CardShadow(g, r, radius, k);
             using (var path = Gfx.Rounded(r, radius))
             {
-                using (var fill = new LinearGradientBrush(RectangleF.Inflate(r, 1, 1), pair.FillTop, pair.FillBottom, LinearGradientMode.ForwardDiagonal)) g.FillPath(fill, path);
+                using (var fill = new LinearGradientBrush(RectangleF.Inflate(r, 1, 1), C(36, 32, 74), C(20, 26, 51), LinearGradientMode.ForwardDiagonal)) g.FillPath(fill, path);
                 var state = g.Save();
                 g.SetClip(path, CombineMode.Intersect);
                 var gloss = new RectangleF(r.X, r.Y, r.Width, r.Height * 0.45f);
                 using (var gb = Gfx.Vertical(gloss, Color.FromArgb(lit ? 34 : 22, 255, 255, 255), Color.FromArgb(0, 255, 255, 255))) g.FillRectangle(gb, gloss);
                 g.Restore(state);
-                using (var pen = new Pen(Gfx.A(lit ? 130 : 84, edge), 5.5f * k)) g.DrawPath(pen, path);
-                using (var pen = new Pen(edge, 2f * k)) g.DrawPath(pen, path);
+                using (var pen = new Pen(Color.FromArgb(lit ? 170 : 80, edge), 1f)) g.DrawPath(pen, path);
             }
         }
 
@@ -785,8 +779,7 @@ namespace PCManager
                         b.InterpolationColors = new ColorBlend { Colors = new[] { top, mid, bottom }, Positions = new[] { 0f, 0.5f, 1f } };
                         cg.FillPath(b, path);
                     }
-                    using (var pen = new Pen(Gfx.A(96, Palette.NeonPairs[3].Edge), 5.5f * k)) cg.DrawPath(pen, path);
-                    using (var pen = new Pen(Palette.NeonPairs[3].Edge, 2f * k)) cg.DrawPath(pen, path);
+                    using (var pen = new Pen(Color.FromArgb(200, V3Glass.Darken(bottom, 0.4f)), 1f)) cg.DrawPath(pen, path);
                 }
                 V3Glass.Highlight(cg, card, radius, 110);
             });
@@ -921,8 +914,7 @@ namespace PCManager
             var d = app.Data;
             var soft = Color.FromArgb(230, 255, 255, 255);
             var cpu = S(CpuTile, k);
-            // CPU: green neon, blue inside; busy turns the pair amber, flat out red.
-            Gfx.NeonCard(g, cpu, 10 * k, k, d.CpuNow >= 85 ? Palette.NeonPairs[7] : d.CpuNow >= 60 ? Palette.NeonPairs[5] : Palette.NeonPairs[0], false);
+            Gfx.SolidCard(g, cpu, 10 * k, k, d.CpuNow >= 85 ? TRed : d.CpuNow >= 60 ? TOrange : TTeal, false);
             TileLabel(g, k, cpu, "CPU", 30 * k);
             if (d.Ready && d.Ghz > 0)
                 Gfx.Text(g, d.Ghz.ToString("0.00", CultureInfo.InvariantCulture) + " GHz", fonts.Tiny, soft, cpu.Right - 7 * k, cpu.Y + 5 * k, StringAlignment.Far);
@@ -935,7 +927,7 @@ namespace PCManager
             var day = S(DateTile, k);
             var today = DateTime.Today;
             bool dateHot = hot == PDate;
-            Gfx.NeonCard(g, day, 10 * k, k, Palette.NeonPairs[1], dateHot); // date: pink neon, purple inside
+            Gfx.SolidCard(g, day, 10 * k, k, dateHot ? C(146, 96, 232) : TViolet, false);
             TileLabel(g, k, day, today.ToString("dddd", CultureInfo.CurrentCulture), day.Width - 30 * k);
             BigText(g, today.ToString("MMM d", CultureInfo.CurrentCulture), 21 * k, 12 * k, Color.White, day.X + 8 * k, day.Y + 17 * k, day.Width - 14 * k);
             Gfx.TextFit(g, today.ToString("yyyy", CultureInfo.CurrentCulture), fonts.Tiny, soft, day.X + 8 * k, day.Bottom - 15 * k, day.Width - 16 * k);
@@ -977,7 +969,7 @@ namespace PCManager
         {
             var d = app.Data;
             bool low = !d.OnAc && d.Battery <= 0.2;
-            Gfx.NeonCard(g, box, 10 * k, k, low ? Palette.NeonPairs[7] : Palette.NeonPairs[9], false); // battery: teal neon, rust inside; low red/teal
+            Gfx.SolidCard(g, box, 10 * k, k, low ? TRed : TGreen, false);
             TileLabel(g, k, box, d.Charging ? "Charging" : "Battery", 60 * k);
             BigText(g, Math.Round(d.Battery * 100) + "%", 21 * k, 12 * k, Color.White, box.X + 8 * k, box.Y + 14 * k, 62 * k);
             string line = d.OnAc ? (d.Charging ? "Charging" : "Plugged in") : d.BatteryLeft > 0 ? (d.BatteryLeft / 3600) + "h " + (d.BatteryLeft / 60 % 60) + "m left" : "On battery";
@@ -1000,7 +992,7 @@ namespace PCManager
             var up = new RectangleF(box.X + wd + gap, box.Y, box.Width - wd - gap, box.Height);
 
             // Download: the last minute behind the speed.
-            Gfx.NeonCard(g, down, 10 * k, k, Palette.NeonPairs[10], false); // download: magenta neon, green inside
+            Gfx.SolidCard(g, down, 10 * k, k, TBlue, false);
             var clip = g.Save();
             using (var path = Gfx.Rounded(down, 10 * k)) g.SetClip(path, CombineMode.Intersect);
             double top = Math.Max(8 * 1024, d.DownHistory.DefaultIfEmpty(0).Max() * 1.1);
@@ -1019,12 +1011,12 @@ namespace PCManager
             var ipBox = new RectangleF(up.X, up.Y, up.Width, half);
             var upBox = new RectangleF(up.X, up.Y + half + gap, up.Width, half);
 
-            Gfx.NeonCard(g, ipBox, 8 * k, k, Palette.NeonPairs[11], false); // my IP: gold neon, indigo inside
+            Gfx.SolidCard(g, ipBox, 8 * k, k, C(58, 52, 128), false); // deep indigo (the user picked it on 2026-12-27)
             Gfx.TextFit(g, "MY IP", fonts.Tiny, soft, ipBox.X + 7 * k, ipBox.Y + 3 * k, ipBox.Width - 14 * k);
             string ip = !n.Connected && d.Ready ? "Offline" : string.IsNullOrEmpty(n.Ip) ? "-" : n.Ip;
             BigText(g, ip, 11.5f * k, 7.5f * k, Color.White, ipBox.X + 7 * k, ipBox.Y + 14 * k, ipBox.Width - 13 * k);
 
-            Gfx.NeonCard(g, upBox, 8 * k, k, Palette.NeonPairs[5], false); // upload: orange neon, navy inside
+            Gfx.SolidCard(g, upBox, 8 * k, k, C(226, 112, 20), false);
             Gfx.TextFit(g, Fmt.Up + " UPLOAD", fonts.Tiny, soft, upBox.X + 7 * k, upBox.Y + 3 * k, upBox.Width - 14 * k);
             string un, uu;
             Fmt.NetRateParts(NetUp, out un, out uu);

@@ -264,30 +264,11 @@ namespace PCManager
                 edge = Ui.Mix(a, Theme.Card, hover ? 0.95 : 0.6);
                 text = ForeColor == Theme.Muted ? Color.FromArgb(200, 208, 222) : Color.White;
             }
-            var r = new RectangleF(1.5f, 1.5f, Width - 3.5f, Height - 3.5f);
+            var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
             using (var p = Ui.Round(r, Ui.S(6)))
             {
-                if (Enabled)
-                {
-                    // The neon design: border neon in the button's accent, inside a different colour.
-                    var inside = Gfx.HueShift(a, 120f);
-                    using (var br = new System.Drawing.Drawing2D.LinearGradientBrush(r,
-                        main ? Ui.Mix(inside, Color.Black, down ? 0.45 : hover ? 0.05 : 0.18) : Ui.Mix(inside, Theme.Card, down ? 0.35 : hover ? 0.45 : 0.62),
-                        main ? Ui.Mix(inside, Color.Black, 0.55) : Ui.Mix(inside, Theme.Card, 0.78), 90f)) g.FillPath(br, p);
-                    var old = g.Clip;
-                    g.SetClip(p);
-                    using (var br = new System.Drawing.Drawing2D.LinearGradientBrush(new RectangleF(r.X, r.Y, r.Width, r.Height * 0.5f),
-                        Color.FromArgb(hover ? 70 : 48, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90f))
-                        g.FillRectangle(br, r.X, r.Y, r.Width, r.Height * 0.5f);
-                    g.Clip = old;
-                    using (var pen = new Pen(Gfx.A(hover ? 130 : 84, Gfx.Neonize(a)), Ui.S(4))) g.DrawPath(pen, p);
-                    using (var pen = new Pen(Gfx.Neonize(a), Math.Max(1.4f, Ui.S(2)))) g.DrawPath(pen, p);
-                }
-                else
-                {
-                    using (var br = new SolidBrush(fill)) g.FillPath(br, p);
-                    using (var pen = new Pen(edge)) g.DrawPath(pen, p);
-                }
+                using (var br = new SolidBrush(fill)) g.FillPath(br, p);
+                using (var pen = new Pen(edge)) g.DrawPath(pen, p);
             }
             var flags = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis;
             if (!UseMnemonic) flags |= TextFormatFlags.NoPrefix;
@@ -348,15 +329,12 @@ namespace PCManager
             if (r.Width < 10 || r.Height < 10) return;
             using (var p = Ui.Round(r, Ui.S(8)))
             {
-                var inside = Gfx.HueShift(Accent, 120f);
-                using (var br = new System.Drawing.Drawing2D.LinearGradientBrush(r,
-                    Ui.Mix(inside, Theme.Card, 0.78), Ui.Mix(inside, Theme.Card, 0.90), 90f)) g.FillPath(br, p);
+                using (var br = new SolidBrush(Theme.Card)) g.FillPath(br, p);
                 var old = g.Clip;
                 g.SetClip(p);
-                using (var br = new SolidBrush(Gfx.Neonize(Accent))) g.FillRectangle(br, r.X, r.Y, r.Width, Ui.S(3));
+                using (var br = new SolidBrush(Accent)) g.FillRectangle(br, r.X, r.Y, r.Width, Ui.S(3));
                 g.Clip = old;
-                using (var pen = new Pen(Gfx.A(84, Gfx.Neonize(Accent)), Ui.S(4))) g.DrawPath(pen, p);
-                using (var pen = new Pen(Gfx.Neonize(Accent), Math.Max(1.4f, Ui.S(2)))) g.DrawPath(pen, p);
+                using (var pen = new Pen(Ui.Mix(Accent, Theme.Card, 0.45))) g.DrawPath(pen, p);
             }
         }
     }
@@ -390,10 +368,9 @@ namespace PCManager
                     g.SetClip(p, System.Drawing.Drawing2D.CombineMode.Intersect);
                     using (var br = new System.Drawing.Drawing2D.LinearGradientBrush(new RectangleF(r.X, r.Y, r.Width, 30 * k), Ui.Mix(s.Color, Theme.Card, 0.22), Theme.Card, 0f))
                         g.FillRectangle(br, r.X, r.Y, r.Width, s.Title.Bottom + 5 * k - r.Y);
-                    using (var br = new SolidBrush(Gfx.Neonize(s.Color))) g.FillRectangle(br, r.X, r.Y, 3.5f * k, r.Height);
+                    using (var br = new SolidBrush(s.Color)) g.FillRectangle(br, r.X, r.Y, 3.5f * k, r.Height);
                     g.Clip = old;
-                    using (var pen = new Pen(Gfx.A(84, Gfx.Neonize(s.Color)), 4f * k)) g.DrawPath(pen, p);
-                    using (var pen = new Pen(Gfx.Neonize(s.Color), Math.Max(1.4f, 1.8f * k))) g.DrawPath(pen, p);
+                    using (var pen = new Pen(Ui.Mix(s.Color, Theme.Card, 0.35))) g.DrawPath(pen, p);
                 }
             }
         }

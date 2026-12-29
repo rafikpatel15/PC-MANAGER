@@ -58,6 +58,8 @@ namespace PCManager
                     Settings.Layout = layoutWas;
                     toolsDrawer.Preview();
                     Save(toolsDrawer.DrawForSnapshot(PopupK), "tools.png");
+                    toolsDrawer.Preview(true);
+                    Save(toolsDrawer.DrawForSnapshot(PopupK), "tools-health.png");
                     SnapshotTaskbar();
                     todayDrawer.Preview = SampleDay();
                     Save(todayDrawer.DrawForSnapshot(PopupK), "today.png");
@@ -72,14 +74,6 @@ namespace PCManager
                         new CastDevice { Id = "k", Name = "Kitchen", Model = "Google Nest Mini", Port = 8009 },
                         new CastDevice { Id = "g", Name = "Whole house", Model = "Google Cast Group", Port = 8009 },
                     };
-                    // Made-up apps for App volume (no real program's icon is read: Path is null).
-                    spkDrawer.PreviewApps = new List<AppVolume>
-                    {
-                        new AppVolume { Key = "c", Name = "Google Chrome", Active = true, Volume = 0.8f },
-                        new AppVolume { Key = "p", Name = "PC Manager", Active = true, Volume = 1f },
-                        new AppVolume { Key = "s", Name = "Spotify", Volume = 0.45f, Muted = true },
-                        new AppVolume { Key = "*system", Name = "System sounds", System = true, Volume = 0.6f },
-                    };
                     Caster.FakeForSnapshot("Living Room speaker", CastState.Casting, null);
                     Caster.Volume = 0.62; Caster.Lag = 1.2;
                     Save(spkDrawer.DrawForSnapshot(PopupK), "speakers.png");
@@ -89,10 +83,6 @@ namespace PCManager
                     Caster.Volume = -1; Caster.Lag = -1;
                     Save(spkDrawer.DrawForSnapshot(PopupK), "speakers-idle.png");
                     spkDrawer.Preview = null;
-                    spkDrawer.PreviewApps = null;
-                    // The real apps with sound (read only, nothing set), to check the session reading.
-                    File.WriteAllLines(Path.Combine(snapshotDir, "app-volumes.txt"), AppVolumes.Read().Select(a =>
-                        a.Name + " | " + Fmt.Percent(a.Volume) + (a.Muted ? " muted" : "") + (a.Active ? " playing" : "") + " | " + (a.Path ?? "system") + " | " + (a.Icon != null ? "icon" : "no icon")));
                     // The Downloads pop-out with nothing in the list (with made-up downloads: SnapDownloads).
                     Save(dlDrawer.DrawForSnapshot(PopupK), "downloads-empty.png");
                     // The settings window's General and Tools tabs, drawn off screen.

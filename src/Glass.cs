@@ -76,7 +76,7 @@ namespace PCManager
         // The Full monitor's frame in the matched-neon style (the user picked it on 2026-12-29): deep
         // navy glass with a cyan neon edge and its glow, a faint gloss, and a thin cyan line under the
         // title band. Replaces the silver bezel and blue glass of Frame for the Full face.
-        public static readonly Color NeonFrameEdge = Color.FromArgb(47, 214, 255);
+        public static readonly Color NeonFrameEdge = Color.FromArgb(91, 127, 224); // royal blue since 2026-12-29 (was cyan 47,214,255)
         public static void NeonFrame(Graphics g, RectangleF r, float k, float bandH)
         {
             var fr = RectangleF.Inflate(r, -2.6f * k, -2.6f * k);

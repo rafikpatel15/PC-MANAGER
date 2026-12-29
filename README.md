@@ -2,7 +2,7 @@
 
 One Windows app for everyday PC care: a live desktop monitor, a download manager that works with your browser, a music player, casting of all PC sound to Google speakers, and a set of PC tools: junk cleaner, uninstaller, network monitor and more.
 
-**Current version: 2.3.12** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
+**Current version: 2.3.13** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
 
 - Built on .NET Framework 4.8, which is already part of Windows 10 and 11, so there is nothing else to install.
 - It stays light: no background services, and parts like the Network monitor do nothing until you start them.
@@ -33,12 +33,12 @@ One Windows app for everyday PC care: a live desktop monitor, a download manager
 The monitor has two views. Choose one in **Settings > General > Layout**, or right-click the widget.
 
 ### Full
-A tall dark-glass panel on the desktop with a cyan neon edge; every card on it is bold matched neon (a strong glowing edge in its colour, a vivid shade of the same colour inside), and the big readings (CPU %, the date, network speeds, battery) are heavy figures with a glow of their colour. Its top bar has glowing neon-ring buttons, from the left: a cyan minimize button (hides it into the taskbar strip; click the strip to bring it back), a pink **Downloads** button that opens the Downloads window (an orange badge counts running downloads), violet PC tools and red Power:
+A tall dark-glass panel on the desktop with a royal-blue edge; every card on it is a glossy deep jewel tone (royal blue, emerald, amethyst, ruby, amber) with a soft edge of the same colour, and the big readings (CPU %, the date, network speeds, battery) are heavy figures with a glow of their colour. Its top bar has glowing neon-ring buttons, from the left: a cyan minimize button (hides it into the taskbar strip; click the strip to bring it back), a pink **Downloads** button that opens the Downloads window (an orange badge counts running downloads), violet PC tools and red Power:
 - **CPU tile:** load, speed in GHz, and up time.
 - **Date tile:** a red dot shows how many things are on today, and a white dot means something later this week. Click it for the calendar.
 - **Battery section** (laptops only).
 - **Network:** a big blue Download tile, the local IP on a deep indigo tile, and an orange Upload tile.
-- **Weather card.**
+- **Weather card:** the place, temperature, conditions, high and low, and how it feels.
 - **Volume card:** dark indigo glass with a cyan speaker button (click to mute), the volume as a glowing ring round the percentage, and a liquid level: a glass capsule that fills with glowing rainbow liquid (red, orange, yellow, green, blue, violet) as loud as the sound, with a rippling edge, drifting bubbles and a faint line at the recent peak. While nothing plays, the card shrinks to half height (speaker, name and ring only) and grows back when sound starts. Drag across the liquid or scroll over the widget to change the volume. Muted turns it red.
 - **Music row:** a slim dark-glass row under Volume, shown only while music plays: song, artist, a small spectrum, previous/play/next and progress.
 - While a power timer runs, a red countdown pill takes the Power button's place in the top band.
@@ -54,12 +54,12 @@ A tall dark-glass panel on the desktop with a cyan neon edge; every card on it i
 
 ### Pop-outs
 Click a card for more. Pop-outs never repeat what the card already shows.
-- **System:** a System details card (the processor, its rated speed and the memory installed), a CPU graph for the last minute, hour or day, then memory and drives, with **Daily report** (the Today pop-out) and **Task Manager** buttons.
+- **System:** a System details card (the processor, its rated speed and the memory installed), a slim CPU graph of the last minute with the highest CPU since PC Manager started and when, then memory and drives, with **Daily report** (the Today pop-out) and **Task Manager** buttons.
 - **Network:** public IP, ping, a short data-used tile, the adapter and its link speed, plus six labelled buttons: Network monitor, DNS switcher, Speed test, Ping, Devices and Wi-Fi passwords.
 - **Power** (the power button): Sleep, Restart and Shut down, each asking first, and the **power timer** (see [Power timer](#power-timer)).
-- **Weather:** iPhone-style neon tiles: a live sky card with how it feels and today's high and low, then wind, humidity, air quality, and sunrise and sunset on tiles of their own, the next 8 hours, and the week ahead as a list with each day's chance of rain and a bar for its low and high.
+- **Weather:** iPhone-style neon tiles: wind, humidity and air quality in one row, sunrise to sunset as one thin line, the next 8 hours, and the week ahead as a list with each day's chance of rain and a bar for its low and high.
 - **Calendar:** the month and your agenda.
-- **Volume / Speakers:** sound output, casting, and the music library.
+- **Volume / Speakers:** where the sound plays, as square tiles (this PC and each Google speaker; the one playing is green), casting options, and the music library.
 - **Today** (from the System pop-out's Daily report button): Today / Yesterday / Week tabs with time in use, CPU, memory, data and the busiest apps. Week opens the weekly report.
 - **PC tools:** a button for each tool (see [PC tools](#pc-tools)).
 
@@ -173,7 +173,7 @@ The tray menu is kept short: Downloads, PC tools, Settings, Exit.
 
 ## PC tools
 
-Open **PC tools** from the Tools card or the tray. The tools are sorted into three coloured groups: **Clean up** (Junk cleaner, Disk space, Duplicates, Registry cleaner), **Apps** (Uninstaller, App updates, Built-in apps) and **Windows** (Privacy, Context menu, What's using this?, Old devices). Each tool is a small neon tile in its own colour, with a glowing icon, and opens its window in one click. The Network monitor and DNS switcher are in the Network pop-out (see [Network tools](#network-tools)); the power timer is in the Power pop-out.
+Open **PC tools** from the Tools card or the tray. At the top, a **System health** ring scores the PC out of 100 (drives nearly full, memory nearly used up, junk to clean, old devices left behind); click it to see what took points off, each with a button to the tool that fixes it. The gear opens Settings. The tools are sorted into three coloured groups: **Clean up** (Junk cleaner, Disk space, Duplicates, Registry cleaner), **Apps** (Uninstaller, App updates, Built-in apps) and **Windows** (Privacy, Context menu, What's using this?, Old devices, Battery health). Each tool is a small neon tile in its own colour, with a glowing icon, and opens its window in one click. The Network monitor and DNS switcher are in the Network pop-out (see [Network tools](#network-tools)); the power timer is in the Power pop-out.
 
 | Tool | What it does |
 |---|---|
@@ -187,6 +187,7 @@ Open **PC tools** from the Tools card or the tray. The tools are sorted into thr
 | **Disk space** | Shows what fills a drive or folder, biggest first, plus a Biggest files list. Deleted files go to the Recycle Bin. |
 | **App updates** | Updates installed apps through Windows' own winget, one at a time or all together, with a log. |
 | **What's using this?** | Which programs have a file or folder open, when Windows says it's in use. Drop a file or folder on the window, browse for it or paste its path. **Close it nicely**, **Force close** (asks first) or **Show in folder**. Folders are checked file by file (up to 3,000). **Check as administrator** also finds other accounts' programs and services. |
+| **Battery health** | The battery's charge, how worn it is (what it holds now against what it held new) and its charge cycles. **Full report** opens Windows' own battery report. A desktop PC says it has no battery. |
 | **Old devices** | Devices Windows remembers that aren't connected now (like Device Manager's hidden devices): name, type, when last connected, driver. **Tick old ones (6+ months)**, then **Remove**: it's Device Manager's Uninstall device, in one administrator run; drivers stay, so plugging one in again sets it up again. Connected devices are never listed, and Windows' own entries are hidden unless you show them. |
 
 **Weekly report:** seven days of time in use, CPU, memory, data and the busiest apps, plus what's on disk and what starts with Windows. It opens as one page. Open it from the Today pop-out's Week tab.
@@ -258,6 +259,14 @@ To uninstall, use Windows' **Installed apps**. Your settings stay in `%APPDATA%\
 ## Version history
 
 Newest first. Every release adds its changes here, and features that are removed come out of the list above.
+
+### 2.3.13 · 2026-12-29
+- **Calmer colours:** every tile is now a deep, glossy jewel tone (emerald instead of lime green, ocean blue instead of bright cyan, amber instead of gold, royal blue and amethyst) with a softer edge and less glow, so white text is easier to read. The widget's edge and the Volume card are royal blue.
+- **Weather card:** shows how it feels under the temperature.
+- **Weather pop-out:** tidier: wind, humidity and air quality in one row of smaller tiles, and sunrise to sunset back as one thin line. The feels-like card moved to the widget.
+- **System pop-out:** the CPU graph is slimmer and always shows the last minute, with the highest CPU since PC Manager started and when.
+- **Speakers pop-out:** this PC and each speaker are square tiles; the one playing is green with moving bars. App volume is gone; the Volume card is the one volume control.
+- **PC tools:** a System health score at the top (click it for what to fix), a settings gear, a bit more room, and a new **Battery health** tool.
 
 ### 2.3.12 · 2026-12-29
 - **Bolder look:** the neon cards are stronger and more colourful, and the big readings on the Full monitor (CPU %, the date, download and upload, battery) are heavier and glow in their colour. The local IP shrinks to fit instead of being cut off.

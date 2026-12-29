@@ -67,6 +67,9 @@ namespace PCManager
         public readonly List<double> CpuHistory = new List<double>();
         public readonly List<double> DownHistory = new List<double>(), UpHistory = new List<double>(); // bytes/s
         public double CpuNow, Ghz;
+        // The highest CPU since PC Manager started, and when (the System pop-out's Peak pill).
+        public double CpuPeak = -1;
+        public DateTime CpuPeakAt;
         public double RamNow = double.NaN; // percent of memory in use
         public long MemUsed, MemTotal;     // bytes; MemTotal 0 when Windows wouldn't say
         public TimeSpan Uptime;
@@ -554,7 +557,8 @@ namespace PCManager
             d.CpuNow = d.Cpu.Percent();
             d.Ghz = d.Cpu.Ghz();
             MonitorData.Push(d.CpuHistory, d.CpuNow);
-            d.CpuSeries.Add(d.CpuNow); // the System pop-out's graph: the last minute, hour and day
+            d.CpuSeries.Add(d.CpuNow); // the System pop-out's graph: the last minute
+            if (d.CpuNow > d.CpuPeak) { d.CpuPeak = d.CpuNow; d.CpuPeakAt = DateTime.Now; }
             d.Net.Sample(Settings.NetAdapterId);
             MonitorData.Push(d.DownHistory, d.Net.Down);
             MonitorData.Push(d.UpHistory, d.Net.Up);
@@ -576,7 +580,7 @@ namespace PCManager
             if (++unsavedSeconds >= 60) { unsavedSeconds = 0; Settings.Save(); }
             netDrawer.Render();
             sysDrawer.Render();
-            spkDrawer.Tick(); // App volume: the apps playing, read again every 2 s while open
+            spkDrawer.Tick(); // the playing tile's bars
             if (snapshotDir == null) DayLog.Tick(d, locked);
             todayDrawer.Render();
 

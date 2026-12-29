@@ -101,6 +101,13 @@ namespace PCManager
             if (part >= 0 && part < btns.Count) btns[part].Do();
         }
 
+        // Tile order in the drawer -> neon pair order in the design.
+        static int ToolPair(int tile)
+        {
+            int[] order = { 0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11 };
+            return tile >= 0 && tile < order.Length ? order[tile] : tile;
+        }
+
         protected override void Draw(Graphics g, float k)
         {
             var f = fonts;
@@ -116,7 +123,12 @@ namespace PCManager
                 {
                     var u = b.Rect;
                     bool hot = hotPart == index++;
-                    Gfx.SolidCard(g, S(u, k), 8 * k, k, b.Color, hot);
+                    // The neon design: each tool its own neon border, a different colour inside
+                    // (Junk cleaner green/blue, Disk space pink/purple, Duplicates cyan/green,
+                    // Registry yellow/wine, Uninstaller purple/amber, App updates orange/navy,
+                    // Built-in lime/magenta, Privacy blue/olive, Context teal/rust,
+                    // What's using magenta/forest, Old devices gold/indigo).
+                    Gfx.NeonCard(g, S(u, k), 8 * k, k, Palette.NeonAt(ToolPair(index - 1)), hot);
                     Gfx.TextFit(g, b.Label, f.Small, Color.White, (u.X + 8) * k, (u.Y + 3) * k, (u.Width - 14) * k);
                     if (b.Sub.Length > 0)
                         Gfx.TextFit(g, b.Sub, sub, Color.FromArgb(215, 255, 255, 255), (u.X + 8) * k, (u.Y + 18) * k, (u.Width - 14) * k);

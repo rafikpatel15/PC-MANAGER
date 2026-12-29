@@ -928,7 +928,7 @@ namespace PCManager
         {
             var f = fonts;
             int a = (int)(255 * fade);
-            Gfx.SolidCard(g, r, 12 * k, k, DayColors[(int)(d.Date - DateTime.Today).TotalDays % DayColors.Length], hot);
+            Gfx.NeonCard(g, r, 12 * k, k, Palette.NeonAt((int)(d.Date - DateTime.Today).TotalDays), hot); // each day its own neon pair
             var soft = Gfx.A(a * 220 / 255, Color.White);
             float cx = r.X + r.Width / 2;
             string name = d.Date.ToString("ddd", CultureInfo.CurrentCulture).ToUpper(CultureInfo.CurrentCulture);

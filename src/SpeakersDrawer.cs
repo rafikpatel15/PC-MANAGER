@@ -14,7 +14,7 @@ namespace PCManager
     // out the same day: the face's Volume card is the one volume control.
     sealed class SpeakersDrawer : Drawer
     {
-        const float W = 360, Pad = 14, Gap = 8, StatusH = 70, VolH = 30, TileH = 70, NoteH = 30, OptH = 30, LabelH = 22;
+        const float W = 360, Pad = 14, Gap = 8, LineH = 20, VolH = 30, TileH = 70, NoteH = 30, OptH = 30, LabelH = 22;
         const int ScanPart = 1, VolumePart = 2, LibraryPart = 3, PcRow = 10, SpeakerRow = 20, OptMute = 40, OptVideo = 41, OptSilence = 42, OptResume = 43, MinutesPart = 44;
         const int MaxRows = 6;
         // The tiles that aren't playing, in turn (shown a little duller).
@@ -37,13 +37,15 @@ namespace PCManager
         bool ShowVolume { get { return C.State == CastState.Casting && !(app.Face.Tall && app.Settings.FullShows("Volume")); } }
 
         // ---- layout, in units --------------------------------------------------------------
-        static float StatusY { get { return 44; } }
-        float VolY { get { return StatusY + StatusH + Gap; } }
+        // No "Playing on" card since 2026-12-29 (the user: the green tile already says it); its
+        // details are one small line under the tiles (StatusLine), only when there's something to say.
+        float VolY { get { return 40; } }
         float ListLabelY { get { return VolY + (ShowVolume ? VolH + Gap : 0); } }
         float RowsY { get { return ListLabelY + LabelH; } }
         int TileCount { get { return 1 + Devices.Count; } } // this PC, then the speakers
         float TilesBottom { get { int rows = (TileCount + 1) / 2; return RowsY + rows * (TileH + Gap) + (Devices.Count == 0 ? NoteH : 0); } }
-        float OptLabelY { get { return TilesBottom + 2; } }
+        float LineY { get { return TilesBottom - 2; } }
+        float OptLabelY { get { return TilesBottom + (StatusLine != null ? LineH : 0) + 2; } }
         float OptY { get { return OptLabelY + LabelH; } }
         float H { get { return OptY + 4 * OptH + Pad; } }
         protected override SizeF BaseSize { get { return new SizeF(W, H); } }
@@ -160,7 +162,10 @@ namespace PCManager
             PillButton(g, k, LibraryRect, "\u266B  Library", TPink, hotPart == LibraryPart);
             PillButton(g, k, ScanRect, C.Scanning ? "Scanning…" : "Scan", C.Scanning ? Gfx.Mix(TViolet, Color.Gray, 0.45f) : TViolet, hotPart == ScanPart);
 
-            DrawStatus(g, k);
+            var line = StatusLine;
+            if (line != null)
+                Gfx.TextFit(g, line, f.Small, C.State == CastState.Reconnecting || !Casting ? Color.FromArgb(255, 200, 110) : Color.FromArgb(150, 225, 185),
+                            (Pad + 4) * k, LineY * k, (W - 2 * Pad - 8) * k);
             if (ShowVolume) DrawVolume(g, k);
 
             SectionLabel(g, k, "PLAY PC SOUND ON", ListLabelY);
@@ -201,29 +206,24 @@ namespace PCManager
             Gfx.Text(g, text, fonts.Tiny, Gfx.InkSoft, (Pad + 4) * k, (y + 4) * k);
         }
 
-        // Where the sound is now, and how it's going.
-        void DrawStatus(Graphics g, float k)
+        // How the casting is going, for the line under the tiles; null when there's nothing to say
+        // (playing on this PC with no note).
+        string StatusLine
         {
-            var u = new RectangleF(Pad, StatusY, W - 2 * Pad, StatusH);
-            var st = C.State;
-            var ext = app.CastExtras;
-            Color c = !Casting ? TTeal : st == CastState.Casting ? TViolet : st == CastState.Reconnecting ? TGold : TBlue;
-            Tile(g, k, u, c);
-            TileLabel(g, k, u, "Playing on");
-            string where = Casting ? C.Target.Name : "This PC";
-            Big(g, where, 20 * k, 12 * k, Color.White, (u.X + 10) * k, (u.Y + 22) * k, (u.Width - 20) * k);
-            string line;
-            if (!Casting) line = C.Note ?? "Pick a speaker below to play your PC sound on it";
-            else if (st == CastState.Connecting) line = "Connecting…";
-            else if (st == CastState.Reconnecting) line = "Reconnecting" + (string.IsNullOrEmpty(C.Note) ? "…" : " · " + C.Note);
-            else if (ext != null && ext.VideoOnPc) line = "Fullscreen video · sound is on the PC";
-            else
+            get
             {
-                line = "Playing your PC sound" + (C.Lag > 0 ? " · " + C.Lag.ToString("0.0") + " s behind" : "");
-                if (ext != null && ext.PcMuted) line += " · PC muted";
-                if (!string.IsNullOrEmpty(C.Note)) line = C.Note;
+                var st = C.State;
+                var ext = app.CastExtras;
+                if (!Casting) return string.IsNullOrEmpty(C.Note) ? null : C.Note;
+                if (st == CastState.Connecting) return "Connecting to " + C.Target.Name + "…";
+                if (st == CastState.Reconnecting) return "Reconnecting" + (string.IsNullOrEmpty(C.Note) ? "…" : " · " + C.Note);
+                if (!string.IsNullOrEmpty(C.Note)) return C.Note;
+                if (ext != null && ext.VideoOnPc) return "Fullscreen video · sound is on the PC";
+                var parts = new List<string>();
+                if (C.Lag > 0) parts.Add(C.Lag.ToString("0.0") + " s behind");
+                if (ext != null && ext.PcMuted) parts.Add("PC muted");
+                return parts.Count == 0 ? null : string.Join(" · ", parts);
             }
-            Gfx.TextFit(g, line, fonts.Tiny, Color.FromArgb(230, 255, 255, 255), (u.X + 10) * k, (u.Bottom - 20) * k, (u.Width - 20) * k);
         }
 
         void DrawVolume(Graphics g, float k)

@@ -637,21 +637,22 @@ namespace PCManager
     }
 
     // -------------------------------------------------------- weather drawer --
-    // A light panel where only today is in colour: any warning as a red (or amber) pill on top;
-    // today on a wide card with a live sky moving in it (rain, snow, drifting clouds, the sun's
-    // turning rays, twinkling stars, storm flashes): the place, icon, temperature, conditions, high
-    // and low on the left, and how it feels, humidity, wind and air quality as frosted chips on the
-    // right, with the day's progress from sunrise to sunset along the bottom; rain on its way in
-    // blue; then the next 12 hours on a blue-violet-pink strip and the next five days on tiles of
-    // their own colours, with each day's chance of rain and a bar for where it sits in the week. Click for the full forecast on weather.com.
+    // iPhone-style, in the neon look (the user's concept, mockup 18, 2026-12-29), tiles organised
+    // apart: any warning as a red (or amber) pill on top; a sky card with the live sky moving in it
+    // (rain, snow, clouds, the sun's rays, stars, storm flashes) that starts at how it feels, with
+    // today's high and low (the Full face's weather card already has the temperature, place and
+    // conditions, so they are not repeated); rain on its way in blue; four neon tiles, two to a row:
+    // wind, humidity, air quality, sunrise and sunset; the next 8 hours on a blue-violet-pink strip;
+    // and the week ahead as a list, a row a day: the day, its icon, the chance of rain, the low, a
+    // bar for where the day sits in the week, and the high. Click for the full forecast on weather.com.
     class WeatherDrawer : Drawer
     {
-        const float W = 430, Pad = 14, PillH = 30, RainH = 30, HoursH = 76, TileH = 112, TileGap = 8;
-        const int DayCount = 5, HourCount = 12, CardPart = 1, TilePart = 10;
+        const float W = 430, Pad = 14, PillH = 30, RainH = 30, HeroH = 86, InfoH = 74, HoursH = 76, RowH = 27, Gap = 8;
+        const int DayCount = 7, HourCount = 8, CardPart = 1, WeekPart = 3, InfoPart = 10;
 
         static readonly Color Pink = Color.FromArgb(255, 60, 170), Violet = Color.FromArgb(170, 80, 255), Blue = Color.FromArgb(40, 170, 255);
-        // The one colour outside today's card: the weather card's blue (hover, Now, the week bars).
-        static readonly Color Accent = Palette.WeatherCard, RainLight = Color.FromArgb(190, 230, 255);
+        static readonly Color Accent = Palette.WeatherCard, RainLight = Color.FromArgb(150, 215, 255),
+            HighInk = Color.FromArgb(255, 160, 215), LowInk = Color.FromArgb(150, 215, 255);
 
         readonly Stopwatch clock = Stopwatch.StartNew(); // drives the sky
         Stopwatch opened;                                // drives the tiles popping in
@@ -664,16 +665,16 @@ namespace PCManager
         WeatherAlert Alert { get { var w = Wx; return w != null && w.Alerts.Count > 0 ? w.Alerts[0] : null; } }
         bool Rain { get { var w = Wx; return w != null && w.RainSoon != null; } }
 
-        // The Full monitor's weather card already has the temperature, conditions and high/low, so there this card
-        // keeps to what it doesn't show: how it feels, humidity, wind, air, and the sun.
-        bool Slim { get { return app.Face.Tall; } }
-        float CardH { get { return Slim ? 98 : 136; } }
+        List<WeatherDay> Days { get { var w = Wx; return w == null ? new List<WeatherDay>() : w.Days.Where(d => d.Date > DateTime.Today).Take(DayCount).ToList(); } }
+
         float CardTop { get { return Pad + 22 + (Alert != null ? PillH + 8 : 0); } }
-        float RainTop { get { return CardTop + CardH + 8; } }
-        float HoursTop { get { return RainTop + (Rain ? RainH + 8 : 0); } }
+        float RainTop { get { return CardTop + HeroH + Gap; } }
+        float InfoTop { get { return RainTop + (Rain ? RainH + Gap : 0); } }
+        float HoursTop { get { return InfoTop + 2 * InfoH + 2 * Gap; } }
         bool HasHours { get { var w = Wx; return w != null && w.Hours.Count >= 2; } }
-        float TilesTop { get { return HoursTop + (HasHours ? HoursH + 8 : 0); } }
-        float PanelH { get { return Wx == null ? 200 : TilesTop + TileH + 34; } }
+        float WeekTop { get { return HoursTop + (HasHours ? HoursH + Gap : 0); } }
+        float WeekH { get { int n = Days.Count; return n == 0 ? 0 : 30 + n * RowH + 6; } }
+        float PanelH { get { return Wx == null ? 200 : WeekTop + WeekH + 34; } }
 
         protected override SizeF BaseSize { get { return new SizeF(W, PanelH); } }
         protected override bool Animated { get { return Wx != null; } }
@@ -686,12 +687,13 @@ namespace PCManager
             return Math.Max(0, Math.Min(1, ((float)opened.Elapsed.TotalSeconds - delay) / length));
         }
 
-        RectangleF CardRect { get { return new RectangleF(Pad, CardTop, W - 2 * Pad, CardH); } }
+        RectangleF CardRect { get { return new RectangleF(Pad, CardTop, W - 2 * Pad, HeroH); } }
+        RectangleF WeekRect { get { return new RectangleF(Pad, WeekTop, W - 2 * Pad, WeekH); } }
 
-        RectangleF Tile(int i)
+        RectangleF Info(int i)
         {
-            float w = (W - 2 * Pad - (DayCount - 1) * TileGap) / DayCount;
-            return new RectangleF(Pad + i * (w + TileGap), TilesTop, w, TileH);
+            float w = (W - 2 * Pad - Gap) / 2;
+            return new RectangleF(Pad + i % 2 * (w + Gap), InfoTop + i / 2 * (InfoH + Gap), w, InfoH);
         }
 
         RectangleF SiteRect { get { return new RectangleF(W / 2 - 130, PanelH - 26, 260, 20); } }
@@ -700,7 +702,8 @@ namespace PCManager
         {
             if (Wx == null) return -1;
             if (CardRect.Contains(u)) return CardPart;
-            for (int i = 0; i < DayCount; i++) if (Tile(i).Contains(u)) return TilePart + i;
+            for (int i = 0; i < 4; i++) if (Info(i).Contains(u)) return InfoPart + i;
+            if (WeekH > 0 && WeekRect.Contains(u)) return WeekPart;
             if (SiteRect.Contains(u)) return 2;
             return -1;
         }
@@ -764,28 +767,45 @@ namespace PCManager
                 g.TextRenderingHint = oldHint;
             }
 
-            if (HasHours) DrawHours(g, k, wx, Ease(Since(0.08f, 0.35f)));
-
-            var days = wx.Days.Where(d => d.Date > DateTime.Today).Take(DayCount).ToList();
-            if (days.Count > 0)
+            for (int i = 0; i < 4; i++)
             {
-                double min = days.Min(d => d.Low), max = days.Max(d => d.High);
-                for (int i = 0; i < days.Count; i++)
-                {
-                    float t = Ease(Since(0.15f + i * 0.07f, 0.35f));
-                    if (t <= 0) continue;
-                    var r = Tile(i);
-                    r.Offset(0, (1 - t) * 14);
-                    DrawTile(g, k, days[i], S(r, k), t, min, max, hotPart == TilePart + i);
-                }
+                float t = Ease(Since(0.05f + i * 0.06f, 0.3f));
+                if (t <= 0) continue;
+                var r = Info(i);
+                r.Offset(0, (1 - t) * 12);
+                DrawInfo(g, k, wx, i, r, hotPart == InfoPart + i);
             }
+
+            if (HasHours) DrawHours(g, k, wx, Ease(Since(0.25f, 0.35f)));
+            DrawWeek(g, k, Ease(Since(0.35f, 0.4f)));
 
             var site = S(SiteRect, k);
             Gfx.Text(g, "Forecast by Open-Meteo  ·  click for weather.com", f.Tiny, hotPart == 2 ? Accent : Gfx.InkSoft,
                      site.X + site.Width / 2, site.Y + 3 * k, StringAlignment.Center);
         }
 
-        // Today: the sky card with the reading on the left and the details on the right.
+        // A neon edge round a path: soft glow in its colour, then a bright line.
+        static void NeonEdge(Graphics g, GraphicsPath path, Color c, float k, bool hot)
+        {
+            for (int i = 3; i >= 1; i--)
+                using (var pen = new Pen(Color.FromArgb((hot ? 60 : 40) / i, c), i * 3.2f * k) { LineJoin = LineJoin.Round }) g.DrawPath(pen, path);
+            using (var pen = new Pen(c, (hot ? 2.4f : 2f) * k)) g.DrawPath(pen, path);
+        }
+
+        // Text with a glow of its colour round it (the readings that should pop).
+        static void Glowing(Graphics g, string s, Font f, Color c, Color glow, float x, float y, StringAlignment align = StringAlignment.Near)
+        {
+            float rr = Math.Max(1.2f, f.Size / 16);
+            for (int i = 0; i < 8; i++)
+            {
+                double a = i * Math.PI / 4;
+                Gfx.Text(g, s, f, Gfx.A(55, glow), x + (float)Math.Cos(a) * rr, y + (float)Math.Sin(a) * rr, align);
+            }
+            Gfx.Text(g, s, f, Color.FromArgb(c.A / 2, 0, 0, 0), x, y + Math.Max(1, f.Size / 16), align);
+            Gfx.Text(g, s, f, c, x, y, align);
+        }
+
+        // Today: the sky card, starting at how it feels, with the high and low on the right.
         void DrawToday(Graphics g, float k, WeatherNow wx, WeatherAlert alert)
         {
             var f = fonts;
@@ -793,20 +813,20 @@ namespace PCManager
             float radius = 16 * k;
             Color top, bottom;
             SkyColors(wx, out top, out bottom);
+            bool hot = hotPart == CardPart;
             using (var path = Gfx.Rounded(r, radius))
             {
                 using (var b = Gfx.Vertical(r, top, bottom)) g.FillPath(b, path);
                 var state = g.Save();
                 g.SetClip(path, CombineMode.Intersect);
-                Sky.Draw(g, wx, r, new PointF(r.X + 150 * k, r.Y + 34 * k), clock.Elapsed.TotalSeconds, k);
+                Sky.Draw(g, wx, r, new PointF(r.Right - 70 * k, r.Y + 30 * k), clock.Elapsed.TotalSeconds, k);
                 // Darker behind the words, so they read over any sky.
-                using (var b = Gfx.Horizontal(r, Color.FromArgb(90, 8, 6, 28), Color.FromArgb(20, 8, 6, 28), Color.FromArgb(110, 8, 6, 28))) g.FillRectangle(b, r);
+                using (var b = Gfx.Horizontal(r, Color.FromArgb(110, 8, 6, 28), Color.FromArgb(20, 8, 6, 28), Color.FromArgb(90, 8, 6, 28))) g.FillRectangle(b, r);
                 g.Restore(state);
-                // A quiet edge (the accent under the mouse); a warning makes it pulse in its colour.
-                bool hot = hotPart == CardPart;
-                using (var pen = new Pen(hot ? Accent : Color.FromArgb(60, 20, 40, 90), (hot ? 1.6f : 1f) * k)) g.DrawPath(pen, path);
+                NeonEdge(g, path, Gfx.Neon(Gfx.Mix(top, bottom, 0.4f)), k, hot);
                 if (alert != null)
                 {
+                    // A warning makes the edge pulse in its colour.
                     var ac = AlertColor(alert);
                     float pulse = 0.55f + 0.45f * (float)Math.Sin(clock.Elapsed.TotalSeconds * 3.5);
                     using (var pen = new Pen(Color.FromArgb((int)(70 * pulse), ac), 9 * k)) g.DrawPath(pen, path);
@@ -814,81 +834,80 @@ namespace PCManager
                 }
             }
 
-            // Left: the temperature with the sky's icon, conditions, high and low; the details sit on
-            // the right as small frosted chips (DrawDetails).
             float x = r.X + 16 * k;
-            if (!Slim)
-            {
-                Color gc;
-                string glyph = WeatherService.Glyph(wx.Code, wx.IsDay, out gc);
-                Gfx.Symbol(g, glyph, r.X + 160 * k, r.Y + 40 * k, 28 * k, gc);
-                TempText(g, Fmt.Temp(wx.Temp), 54 * k, x - 4 * k, r.Y + 6 * k, k);
-                Shadowed(g, WeatherService.Describe(wx.Code), f.Title, Color.White, x, r.Y + 70 * k);
-                float hw = Shadowed(g, "H " + Fmt.Temp(wx.High), f.Bold, Color.FromArgb(255, 160, 215), x, r.Y + 92 * k);
-                Shadowed(g, "L " + Fmt.Temp(wx.Low), f.Bold, Color.FromArgb(150, 215, 255), x + hw + 14 * k, r.Y + 92 * k);
-            }
-            DrawDetails(g, k, wx);
+            Shadowed(g, "FEELS LIKE", f.Tiny, Color.FromArgb(230, 255, 255, 255), x, r.Y + 10 * k);
+            string feels = Fmt.Temp(double.IsNaN(wx.FeelsLike) ? wx.Temp : wx.FeelsLike);
+            Glowing(g, feels, Sized(40 * k), Color.White, Color.FromArgb(120, 220, 255), x - 2 * k, r.Y + 24 * k);
 
-            // Bottom: sunrise ... sunset, with the day's progress as a glowing dot.
-            if (wx.Sunrise != DateTime.MinValue && wx.Sunset > wx.Sunrise)
-            {
-                float by = r.Bottom - 16 * k, icon = 13 * k;
-                string rise = wx.Sunrise.ToString("h:mm", CultureInfo.InvariantCulture), set = wx.Sunset.ToString("h:mm", CultureInfo.InvariantCulture);
-                float x0 = r.X + 16 * k, x1 = r.Right - 16 * k;
-                SunIcon(g, new RectangleF(x0, by - icon / 2 - 1 * k, icon, icon), true, k);
-                float rw = Shadowed(g, rise, f.SmallBold, Color.FromArgb(255, 225, 160), x0 + icon + 4 * k, by - f.SmallBold.GetHeight(g) / 2);
-                float sw = Gfx.Measure(g, set, f.SmallBold);
-                Shadowed(g, set, f.SmallBold, Color.FromArgb(255, 180, 210), x1 - sw, by - f.SmallBold.GetHeight(g) / 2);
-                SunIcon(g, new RectangleF(x1 - sw - 4 * k - icon, by - icon / 2 - 1 * k, icon, icon), false, k);
-                float l0 = x0 + icon + 4 * k + rw + 10 * k, l1 = x1 - sw - icon - 14 * k;
-                if (l1 > l0)
-                {
-                    using (var pen = new Pen(Color.FromArgb(70, 255, 255, 255), 2f * k) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(pen, l0, by, l1, by);
-                    var now = DateTime.Now;
-                    double f01 = Math.Max(0, Math.Min(1, (now - wx.Sunrise).TotalMinutes / (wx.Sunset - wx.Sunrise).TotalMinutes));
-                    float px = l0 + (float)f01 * (l1 - l0);
-                    using (var b = Gfx.Horizontal(new RectangleF(l0, by - 1, Math.Max(1, px - l0), 2), Color.FromArgb(255, 200, 80), Pink))
-                    using (var pen = new Pen(b, 2.4f * k) { StartCap = LineCap.Round, EndCap = LineCap.Round }) if (px > l0 + 1) g.DrawLine(pen, l0, by, px, by);
-                    bool day = now >= wx.Sunrise && now <= wx.Sunset;
-                    for (int i = 3; i >= 1; i--)
-                        using (var b = new SolidBrush(Color.FromArgb(40 + (3 - i) * 50, 255, 200, 240)))
-                            g.FillEllipse(b, px - (1.5f + i * 2) * k, by - (1.5f + i * 2) * k, (3 + i * 4) * k, (3 + i * 4) * k);
-                    using (var b = new SolidBrush(day ? Color.White : Color.FromArgb(200, 210, 255))) g.FillEllipse(b, px - 2.8f * k, by - 2.8f * k, 5.6f * k, 5.6f * k);
-                }
-            }
+            // The high and low, stacked on the right, bright.
+            var hf = Sized(17 * k);
+            float rx = r.Right - 16 * k;
+            Glowing(g, "H " + Fmt.Temp(wx.High), hf, HighInk, HighInk, rx, r.Y + 18 * k, StringAlignment.Far);
+            Glowing(g, "L " + Fmt.Temp(wx.Low), hf, LowInk, LowInk, rx, r.Y + 46 * k, StringAlignment.Far);
         }
 
-        // Inside today's card, on the right: how it feels, humidity, wind and air quality as small
-        // frosted chips, two to a row.
-        void DrawDetails(Graphics g, float k, WeatherNow wx)
+        // The four tiles: wind, humidity, air quality, sunrise and sunset.
+        void DrawInfo(Graphics g, float k, WeatherNow wx, int i, RectangleF u, bool hot)
         {
-            var chips = new List<KeyValuePair<string, string>>();
-            if (!double.IsNaN(wx.FeelsLike)) chips.Add(Kv("Feels like", Fmt.Temp(wx.FeelsLike)));
-            if (!double.IsNaN(wx.Humidity)) chips.Add(Kv("Humidity", wx.Humidity.ToString("0") + "%"));
-            chips.Add(Kv("Wind", wx.Wind.ToString("0") + (wx.Fahrenheit ? " mph " : " km/h ") + WeatherService.Compass(wx.WindDir)));
-            if (wx.Aqi >= 0) chips.Add(Kv("Air", wx.Aqi.ToString(CultureInfo.InvariantCulture) + "  " + WeatherService.AqiWord(wx.Aqi)));
-            var card = CardRect;
-            float x0 = Slim ? card.X + 16 : card.X + 200;
-            int perRow = Slim ? Math.Max(1, chips.Count) : 2;
-            float w = (card.Right - 12 - x0 - (perRow - 1) * ChipGap) / perRow;
-            for (int i = 0; i < chips.Count; i++)
+            var f = fonts;
+            string label, value, sub = null;
+            Color c;
+            double bar = -1;
+            switch (i)
             {
-                var c = chips[i];
-                var u = new RectangleF(x0 + i % perRow * (w + ChipGap), card.Y + 10 + i / perRow * (ChipH + ChipGap), w, ChipH);
-                var r = S(u, k);
-                using (var p = Gfx.Rounded(r, 9 * k))
-                {
-                    using (var b = new SolidBrush(Color.FromArgb(44, 255, 255, 255))) g.FillPath(b, p);
-                    using (var pen = new Pen(Color.FromArgb(70, 255, 255, 255), 1f * k)) g.DrawPath(pen, p);
-                }
-                Gfx.TextFit(g, c.Key.ToUpper(CultureInfo.CurrentCulture), fonts.Tiny, Color.FromArgb(220, 255, 255, 255), r.X + 8 * k, r.Y + 3 * k, r.Width - 14 * k);
-                Big(g, c.Value, 15 * k, 10 * k, Color.White, r.X + 8 * k, r.Y + 16 * k, r.Width - 14 * k);
+                case 0:
+                    c = TTeal; label = "Wind";
+                    value = wx.Wind.ToString("0", CultureInfo.InvariantCulture) + (wx.Fahrenheit ? " mph" : " km/h");
+                    sub = "from the " + WeatherService.Compass(wx.WindDir);
+                    break;
+                case 1:
+                    c = TBlue; label = "Humidity";
+                    value = double.IsNaN(wx.Humidity) ? "-" : wx.Humidity.ToString("0", CultureInfo.InvariantCulture) + "%";
+                    if (!double.IsNaN(wx.Humidity)) bar = wx.Humidity / 100;
+                    break;
+                case 2:
+                    c = wx.Aqi < 0 ? TGreen : wx.Aqi <= 50 ? TGreen : wx.Aqi <= 100 ? TGold : wx.Aqi <= 150 ? TOrange : TRed;
+                    label = "Air quality";
+                    value = wx.Aqi < 0 ? "-" : wx.Aqi.ToString(CultureInfo.InvariantCulture);
+                    if (wx.Aqi >= 0) sub = WeatherService.AqiWord(wx.Aqi);
+                    break;
+                default:
+                    c = TOrange; label = "Sunrise · Sunset";
+                    bool sun = wx.Sunrise != DateTime.MinValue && wx.Sunset > wx.Sunrise;
+                    value = sun ? wx.Sunrise.ToString("h:mm", CultureInfo.InvariantCulture) + " · " + wx.Sunset.ToString("h:mm", CultureInfo.InvariantCulture) : "-";
+                    if (sun) bar = Math.Max(0, Math.Min(1, (DateTime.Now - wx.Sunrise).TotalMinutes / (wx.Sunset - wx.Sunrise).TotalMinutes));
+                    break;
             }
+            Tile(g, k, u, c, hot);
+            TileLabel(g, k, u, label);
+            var vf = Sized(22 * k);
+            float vw = Gfx.Measure(g, value, vf), room = (u.Width - 20) * k;
+            if (vw > room) vf = Sized(Math.Max(12 * k, 22 * k * room / vw));
+            Glowing(g, value, vf, Color.White, Gfx.Neon(c), (u.X + 10) * k, (u.Y + 22) * k);
+            if (i == 2 && sub != null)
+            {
+                // The air's word as a pill beside the number.
+                var pf = Sized(10.5f * k);
+                float px = (u.X + 10) * k + Gfx.Measure(g, value, vf) + 8 * k, ph = 18 * k, pwid = Gfx.Measure(g, sub, pf) + 14 * k;
+                var pr = new RectangleF(px, (u.Y + 29) * k, Math.Min(pwid, u.Right * k - 8 * k - px), ph);
+                if (pr.Width > 20 * k)
+                {
+                    Gfx.FillRounded(g, pr, ph / 2, Color.FromArgb(46, 255, 255, 255));
+                    Gfx.StrokeRounded(g, pr, ph / 2, Gfx.A(210, Gfx.Neon(c)), 1.1f * k);
+                    Gfx.TextFit(g, sub, pf, Color.White, pr.X + 7 * k, pr.Y + (ph - pf.GetHeight(g)) / 2, pr.Width - 12 * k);
+                }
+            }
+            else if (sub != null)
+                Gfx.TextFit(g, sub, f.Tiny, Color.FromArgb(230, 255, 255, 255), (u.X + 10) * k, (u.Bottom - 20) * k, (u.Width - 20) * k);
+            if (i == 3 && bar >= 0)
+            {
+                float icon = 11 * k;
+                SunIcon(g, new RectangleF((u.Right - 10) * k - icon, (u.Y + 7) * k, icon, icon), DateTime.Now < wx.Sunset, k);
+            }
+            if (bar >= 0) TileBar(g, k, u, bar);
         }
 
-        const float ChipH = 38, ChipGap = 6;
-
-        // The next 12 hours on one plain white card, an hour a column: the time ("Now" first), the
+        // The next 8 hours on a blue-violet-pink strip with a neon edge, an hour a column: the time ("Now" first), the
         // icon, the temperature, and the chance of rain or snow when it's 20% or more.
         void DrawHours(Graphics g, float k, WeatherNow wx, float fade)
         {
@@ -900,8 +919,8 @@ namespace PCManager
             var r = S(u, k);
             using (var p = Gfx.Rounded(r, 12 * k))
             {
-                using (var b = Gfx.Horizontal(r, Gfx.A(a, TBlue), Gfx.A(a, TViolet), Gfx.A(a, TPink))) g.FillPath(b, p);
-                using (var pen = new Pen(Gfx.A(a * 90 / 255, Color.White), 1f * k)) g.DrawPath(pen, p);
+                using (var b = Gfx.Horizontal(r, Gfx.A(a, Gfx.Mix(TBlue, Color.Black, 0.3f)), Gfx.A(a, Gfx.Mix(TViolet, Color.Black, 0.3f)), Gfx.A(a, Gfx.Mix(TPink, Color.Black, 0.3f)))) g.FillPath(b, p);
+                NeonEdge(g, p, Gfx.A(a, Gfx.Neon(TViolet)), k, false);
             }
             float col = (u.Width - 8) / HourCount;
             for (int i = 0; i < hours.Count; i++)
@@ -922,40 +941,50 @@ namespace PCManager
             }
         }
 
-        // One day on a tile coloured by its weather: the day, date, icon, high and low, the chance
-        // of rain, and its span on the week's scale.
-        void DrawTile(Graphics g, float k, WeatherDay d, RectangleF r, float fade, double min, double max, bool hot)
+        // The week ahead: a row a day on one violet neon card.
+        void DrawWeek(Graphics g, float k, float fade)
         {
+            var days = Days;
+            if (days.Count == 0 || fade <= 0) return;
             var f = fonts;
             int a = (int)(255 * fade);
-            Gfx.SolidCard(g, r, 12 * k, k, DayColors[(int)(d.Date - DateTime.Today).TotalDays % DayColors.Length], hot);
-            var soft = Gfx.A(a * 220 / 255, Color.White);
-            float cx = r.X + r.Width / 2;
-            string name = d.Date.ToString("ddd", CultureInfo.CurrentCulture).ToUpper(CultureInfo.CurrentCulture);
-            Gfx.Text(g, name, f.Bold, Gfx.A(a, Color.White), cx, r.Y + 6 * k, StringAlignment.Center);
-            Gfx.Text(g, d.Date.ToString("d MMM", CultureInfo.CurrentCulture), f.Tiny, soft, cx, r.Y + 24 * k, StringAlignment.Center);
-            Color gc;
-            string glyph = WeatherService.Glyph(d.Code, true, out gc);
-            Gfx.Symbol(g, glyph, cx, r.Y + 50 * k, 15 * k, Gfx.A(a, Color.White));
-            string hi = Fmt.Temp(d.High), lo = Fmt.Temp(d.Low);
-            float hw = Gfx.Measure(g, hi, f.Bold), lw = Gfx.Measure(g, lo, f.Small), gap = 5 * k;
-            float x = cx - (hw + gap + lw) / 2, y = r.Y + 66 * k;
-            Gfx.Text(g, hi, f.Bold, Gfx.A(a, Color.White), x, y);
-            Gfx.Text(g, lo, f.Small, soft, x + hw + gap, y + 1.5f * k);
-            if (d.Chance >= 10)
-                Gfx.Text(g, "☂ " + d.Chance + "%", f.Tiny, Gfx.A(a, RainLight), cx, r.Y + 85 * k, StringAlignment.Center);
+            var u = WeekRect;
+            u.Offset(0, (1 - fade) * 12);
+            Tile(g, k, u, TViolet, hotPart == WeekPart);
+            TileLabel(g, k, u, days.Count + "-day forecast");
+            double min = days.Min(d => d.Low), max = days.Max(d => d.High), span = Math.Max(1, max - min);
+            float barX = u.X + 200, barW = u.Right - 46 - barX;
+            for (int i = 0; i < days.Count; i++)
+            {
+                var d = days[i];
+                float y = u.Y + 28 + i * RowH, cy = (y + RowH / 2) * k;
+                if (i > 0)
+                    using (var pen = new Pen(Gfx.A(a * 30 / 255, Color.White), 1f))
+                        g.DrawLine(pen, (u.X + 10) * k, y * k, (u.Right - 10) * k, y * k);
+                var dot = DayColors[(int)(d.Date - DateTime.Today).TotalDays % DayColors.Length];
+                using (var b = new SolidBrush(Gfx.A(a, Gfx.Neon(dot)))) g.FillEllipse(b, (u.X + 12) * k, cy - 3.5f * k, 7 * k, 7 * k);
+                string name = i == 0 ? "Tomorrow" : d.Date.ToString("ddd", CultureInfo.CurrentCulture);
+                Gfx.Text(g, name, f.Bold, Gfx.A(a, Color.White), (u.X + 25) * k, cy - f.Bold.GetHeight(g) / 2);
+                Color gc;
+                string glyph = WeatherService.Glyph(d.Code, true, out gc);
+                Gfx.Symbol(g, glyph, (u.X + 112) * k, cy, 13 * k, Gfx.A(a, gc));
+                if (d.Chance >= 10)
+                    Gfx.Text(g, d.Chance + "%", f.SmallBold, Gfx.A(a, RainLight), (u.X + 132) * k, cy - f.SmallBold.GetHeight(g) / 2);
+                Gfx.Text(g, Fmt.Temp(d.Low), f.Bold, Gfx.A(a * 210 / 255, LowInk), (barX - 8) * k, cy - f.Bold.GetHeight(g) / 2, StringAlignment.Far);
+                Gfx.Text(g, Fmt.Temp(d.High), f.Bold, Gfx.A(a, Color.White), (u.Right - 10) * k, cy - f.Bold.GetHeight(g) / 2, StringAlignment.Far);
 
-            var track = new RectangleF(r.X + 9 * k, r.Bottom - 10 * k, r.Width - 18 * k, 3.4f * k);
-            using (var p = Gfx.Rounded(track, track.Height / 2))
-            using (var b = new SolidBrush(Gfx.A(a * 70 / 255, Color.White))) g.FillPath(b, p);
-            double range = Math.Max(1, max - min);
-            float x0 = track.X + track.Width * (float)((d.Low - min) / range), x1 = track.X + track.Width * (float)((d.High - min) / range);
-            var s = new RectangleF(x0, track.Y, Math.Max(track.Height, x1 - x0), track.Height);
-            using (var p = Gfx.Rounded(s, s.Height / 2))
-            using (var b = new SolidBrush(Gfx.A(a, Color.White))) g.FillPath(b, p);
+                var track = new RectangleF(barX * k, cy - 2.5f * k, barW * k, 5 * k);
+                using (var p = Gfx.Rounded(track, track.Height / 2))
+                using (var b = new SolidBrush(Gfx.A(a * 60 / 255, Color.Black))) g.FillPath(b, p);
+                float x0 = track.X + track.Width * (float)((d.Low - min) / span), x1 = track.X + track.Width * (float)((d.High - min) / span);
+                var s = new RectangleF(x0, track.Y, Math.Max(track.Height, x1 - x0), track.Height);
+                using (var p = Gfx.Rounded(s, s.Height / 2))
+                using (var b = Gfx.Horizontal(track, Gfx.A(a, Color.FromArgb(80, 220, 255)), Gfx.A(a, Color.FromArgb(140, 255, 160)), Gfx.A(a, Color.FromArgb(255, 214, 60)), Gfx.A(a, Color.FromArgb(255, 120, 60))))
+                    g.FillPath(b, p);
+            }
         }
 
-        // Each day of the week ahead its own colour (the icon tells the weather).
+        // Each day of the week ahead its own colour (the dot by its name).
         static readonly Color[] DayColors = { TTeal, TBlue, TViolet, TPink, TOrange, TGold };
 
         static void SkyColors(WeatherNow wx, out Color top, out Color bottom)
@@ -973,8 +1002,6 @@ namespace PCManager
         }
 
         static Color AlertColor(WeatherAlert a) { return a.Level >= 2 ? Color.FromArgb(225, 45, 55) : Color.FromArgb(230, 140, 20); }
-
-        static KeyValuePair<string, string> Kv(string a, string b) { return new KeyValuePair<string, string>(a, b); }
 
         // A half sun on the horizon with a small arrow: up for sunrise (amber), down for sunset (pink).
         static void SunIcon(Graphics g, RectangleF r, bool rise, float k)
@@ -999,19 +1026,6 @@ namespace PCManager
             return Gfx.Text(g, s, f, c, x, y);
         }
 
-        // The big temperature: light white figures with a soft shadow under them.
-        static void TempText(Graphics g, string text, float px, float x, float y, float k)
-        {
-            using (var path = new GraphicsPath())
-            using (var fam = new FontFamily("Segoe UI Light"))
-            {
-                path.AddString(text, fam, (int)FontStyle.Regular, px, new PointF(x, y + 1.5f * k), StringFormat.GenericTypographic);
-                using (var b = new SolidBrush(Color.FromArgb(70, 0, 0, 20))) g.FillPath(b, path);
-                path.Reset();
-                path.AddString(text, fam, (int)FontStyle.Regular, px, new PointF(x, y), StringFormat.GenericTypographic);
-                using (var b = new SolidBrush(Color.White)) g.FillPath(b, path);
-            }
-        }
     }
 
     // -------------------------------------------------------- network drawer --
@@ -1290,29 +1304,32 @@ namespace PCManager
     }
 
     // --------------------------------------------------------- system drawer --
-    // From the CPU card, in coloured tiles: the CPU now, how long Windows has been up, memory in
-    // use, and each fixed drive's free space, with a Task Manager button. Redrawn once a second.
+    // From the CPU card. Since 2026-12-29 (the user's concept, mockup 17): a cyan System details card
+    // (the processor's name, its rated speed and the memory installed), a violet CPU graph with the
+    // 1 min / 1 hour / 1 day buttons, then memory in use and each fixed drive's free space, with the
+    // Daily report and Task Manager buttons. No per-core use (the user didn't want it). The Full face
+    // already shows the CPU now and the up time, so there are no tiles for those. Redrawn once a second.
     class SystemDrawer : Drawer
     {
-        const float W = 320, Pad = 14, Gap = 8, Row1 = 44, TopH = 80, MemH = 84, DriveH = 88;
+        const float W = 360, Pad = 14, Gap = 8, Row1 = 44, HeadH = 76, GraphH = 156, MemH = 84, DriveH = 88;
         const int TaskPart = 1, ReportPart = 2;
         static readonly Color[] DriveColors = { TOrange, TPink, TGreen, TViolet, TGold, TRed };
+        static readonly Color CpuLine = Color.FromArgb(47, 214, 255);
+        static readonly string[] Spans = { "last minute", "last hour", "last day" };
 
         public SystemDrawer(MonitorApp app) : base(app) { }
 
         protected override CardKind? Card { get { return CardKind.Cpu; } }
 
-        // The drives, memory and up time come from the shared data (MonitorData), which looks at
-        // the drives every 15 seconds; opening this looks again straight away.
+        // The drives and memory come from the shared data (MonitorData), which looks at the drives
+        // every 15 seconds; opening this looks again straight away.
         List<SystemInfo.Drive> drives { get { return app.Data.Drives; } }
 
         static float Half { get { return (W - 2 * Pad - Gap) / 2; } }
-        // The face shows what it shows: the Full monitor has the CPU and up time tiles itself, the Mini monitor's CPU card
-        // shows the load only. So this keeps to memory and the drives, plus the clock speed and up time on the Mini.
-        bool OnFull { get { return app.Face.Tall; } }
-        float TopRow { get { return OnFull ? 0 : TopH + Gap; } }
-        float MemTop { get { return Row1 + TopRow; } }
-        float DrivesTop { get { return MemTop + MemH + Gap; } }
+        static RectangleF HeadRect { get { return new RectangleF(Pad, Row1, W - 2 * Pad, HeadH); } }
+        static RectangleF GraphRect { get { return new RectangleF(Pad, Row1 + HeadH + Gap, W - 2 * Pad, GraphH); } }
+        static float MemTop { get { return GraphRect.Bottom + Gap; } }
+        static float DrivesTop { get { return MemTop + MemH + Gap; } }
         float FootY { get { int rows = Math.Max(1, (drives.Count + 1) / 2); return DrivesTop + rows * (DriveH + Gap) + 2; } }
         float H { get { return FootY + 28 + Pad; } }
         RectangleF TaskRect { get { return new RectangleF(W - Pad - 128, FootY, 128, 28); } }
@@ -1326,12 +1343,18 @@ namespace PCManager
         // Looked at again just before it opens, so it opens at the right height.
         protected override void Opening() { app.Data.RefreshDrives(true); }
 
-        protected override int PartAt(PointF u) { return TaskRect.Contains(u) ? TaskPart : ReportRect.Contains(u) ? ReportPart : -1; }
+        protected override int PartAt(PointF u)
+        {
+            if (TaskRect.Contains(u)) return TaskPart;
+            if (ReportRect.Contains(u)) return ReportPart;
+            return RangeAt(GraphRect, u);
+        }
 
         protected override void ClickPart(int part, PointF u)
         {
             if (part == TaskPart) { app.CloseDrawers(); MonitorApp.Open("taskmgr.exe"); }
             else if (part == ReportPart) { app.CloseDrawers(); app.ToggleToday(); }
+            else if (part >= RangePart && part < RangePart + 3) app.SetHistoryRange(part - RangePart);
         }
 
         protected override void Draw(Graphics g, float k)
@@ -1342,21 +1365,8 @@ namespace PCManager
             DrawClose(g, k);
             Gfx.Text(g, "System", f.Title, Gfx.Ink, (Pad + 4) * k, (Pad - 3) * k);
 
-            // The clock speed and up time (Mini only: the Full monitor's CPU section already shows both).
-            if (!OnFull)
-            {
-                var cpu = new RectangleF(Pad, Row1, Half, TopH);
-                var upTile = new RectangleF(Pad + Half + Gap, Row1, Half, TopH);
-                Tile(g, k, cpu, TTeal);
-                TileLabel(g, k, cpu, "Clock speed");
-                Big(g, d.Ghz > 0 ? d.Ghz.ToString("0.00", CultureInfo.InvariantCulture) : "-", 32 * k, 18 * k, Color.White, (cpu.X + 10) * k, (cpu.Y + 22) * k, (cpu.Width - 20) * k);
-                Sub(g, k, cpu, "GHz");
-                Tile(g, k, upTile, TViolet);
-                TileLabel(g, k, upTile, "Up time");
-                var up = d.Uptime;
-                Big(g, Uptime(up), 22 * k, 12 * k, Color.White, (upTile.X + 10) * k, (upTile.Y + 26) * k, (upTile.Width - 20) * k);
-                Sub(g, k, upTile, "since " + (DateTime.Now - up).ToString("ddd h:mm tt", CultureInfo.CurrentCulture));
-            }
+            DrawDetails(g, k);
+            DrawCpu(g, k, d);
 
             // Memory.
             var mem = new RectangleF(Pad, MemTop, W - 2 * Pad, MemH);
@@ -1393,17 +1403,68 @@ namespace PCManager
             PillButton(g, k, TaskRect, "Task Manager", TTeal, hotPart == TaskPart);
         }
 
-        // A small line along a tile's bottom.
-        void Sub(Graphics g, float k, RectangleF u, string text)
+        // The System details card: a processor chip, the name, and pills for the speed and memory.
+        void DrawDetails(Graphics g, float k)
         {
-            Gfx.TextFit(g, text, fonts.Tiny, Color.FromArgb(230, 255, 255, 255), (u.X + 10) * k, (u.Bottom - 22) * k, (u.Width - 20) * k);
+            var u = HeadRect;
+            Tile(g, k, u, TCyan);
+            var edge = Gfx.Neon(TCyan);
+            var chip = S(new RectangleF(u.X + 12, u.Y + (u.Height - 44) / 2, 44, 44), k);
+            Gfx.StrokeRounded(g, RectangleF.Inflate(chip, 1.5f * k, 1.5f * k), 11.5f * k, Gfx.A(70, edge), 2f * k);
+            Gfx.FillRounded(g, chip, 10 * k, Color.FromArgb(44, 255, 255, 255));
+            Gfx.StrokeRounded(g, chip, 10 * k, Gfx.A(230, Gfx.Lighten(edge, 0.3f)), 1.2f * k);
+            Gfx.Icon(g, "\uE950", chip, Color.White, 22 * k);
+
+            float x = u.X + 68, w = u.Right - 10 - x;
+            Gfx.TextFit(g, "SYSTEM DETAILS", fonts.Tiny, Color.FromArgb(230, 255, 255, 255), x * k, (u.Y + 8) * k, w * k);
+            Big(g, SystemInfo.CpuName, 18 * k, 11 * k, Color.White, x * k, (u.Y + 22) * k, w * k);
+
+            var pills = new List<string>();
+            double ghz = SystemInfo.CpuRatedGhz;
+            if (ghz > 0) pills.Add(ghz.ToString("0.00", CultureInfo.InvariantCulture) + " GHz");
+            long ram = SystemInfo.InstalledMemory();
+            if (ram > 0) pills.Add(Math.Round(ram / 1073741824.0) + " GB RAM");
+            var pf = Sized(11 * k);
+            float px = x * k, py = (u.Y + 49) * k, ph = 19 * k;
+            foreach (var t in pills)
+            {
+                float tw = Gfx.Measure(g, t, pf) + 16 * k;
+                var r = new RectangleF(px, py, tw, ph);
+                Gfx.FillRounded(g, r, ph / 2, Color.FromArgb(40, 255, 255, 255));
+                Gfx.StrokeRounded(g, r, ph / 2, Gfx.A(200, edge), 1.1f * k);
+                Gfx.Text(g, t, pf, Color.White, r.X + r.Width / 2, r.Y + (ph - pf.GetHeight(g)) / 2, StringAlignment.Center);
+                px += tw + 6 * k;
+            }
         }
 
-        static string Uptime(TimeSpan t)
+        // The CPU graph: the use now, glowing, over the chosen span of history.
+        void DrawCpu(Graphics g, float k, MonitorData d)
         {
-            if (t.TotalDays >= 1) return (int)t.TotalDays + "d " + t.Hours + "h " + t.Minutes + "m";
-            if (t.TotalHours >= 1) return t.Hours + " h " + t.Minutes + " min";
-            return t.Minutes + " min";
+            var u = GraphRect;
+            int range = app.Settings.HistoryRange;
+            Tile(g, k, u, TViolet);
+            TileLabel(g, k, new RectangleF(u.X, u.Y, u.Width - 160, u.Height), "CPU · " + Spans[Math.Max(0, Math.Min(2, range))]);
+            DrawRange(g, k, u, TViolet);
+
+            string now = Math.Round(d.CpuNow) + "%";
+            var big = Sized(30 * k);
+            float bx = (u.X + 10) * k, by = (u.Y + 24) * k;
+            var glow = Gfx.A(50, CpuLine);
+            float rr = Math.Max(1.2f, big.Size / 16);
+            for (int i = 0; i < 8; i++)
+            {
+                double a = i * Math.PI / 4;
+                Gfx.Text(g, now, big, glow, bx + (float)Math.Cos(a) * rr, by + (float)Math.Sin(a) * rr);
+            }
+            float nw = Big(g, now, 30 * k, 30 * k, Color.White, bx, by, u.Width * k);
+            Gfx.Text(g, "now", fonts.Small, Color.FromArgb(220, 255, 255, 255), bx + nw + 5 * k, by + big.GetHeight(g) - fonts.Small.GetHeight(g) - 3 * k);
+
+            var plot = new RectangleF(u.X + 10, u.Y + 70, u.Width - 20, u.Height - 80);
+            Graph(g, k, plot, d.CpuSeries.Span(range), CpuLine, null, Color.Empty, 100, Series.Capacity[Math.Max(0, Math.Min(2, range))]);
+            var r = S(plot, k);
+            using (var pen = new Pen(Color.FromArgb(28, 255, 255, 255), 1f) { DashStyle = DashStyle.Dot })
+                for (int i = 1; i < 4; i++) { float y = r.Y + 4 * k + (r.Height - 6 * k) * i / 4; g.DrawLine(pen, r.X + 4 * k, y, r.Right - 4 * k, y); }
+            Gfx.Text(g, "100%", fonts.Tiny, Color.FromArgb(150, 255, 255, 255), r.X + 5 * k, r.Y + 3 * k);
         }
     }
 

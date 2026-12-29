@@ -795,13 +795,35 @@ namespace PCManager
             return f;
         }
 
-        // A reading as large as fits (px down to minPx), with a soft shadow; returns its width.
-        float BigText(Graphics g, string s, float px, float minPx, Color c, float x, float y, float width, StringAlignment align = StringAlignment.Near)
+        // The heavy face for the big readings (bolder look, 2026-12-29); kept in the same cache.
+        Font Heavy(float px)
         {
-            var f = Sized(px);
+            int key = 100000 + Math.Max(4, (int)Math.Round(px * 4));
+            Font f;
+            if (!sized.TryGetValue(key, out f)) sized[key] = f = new Font(HeavyFamily, (key - 100000) / 4f, FontStyle.Regular, GraphicsUnit.Pixel);
+            return f;
+        }
+        static readonly string HeavyFamily = PickFamily("Segoe UI Black", "Segoe UI");
+
+        // A reading as large as fits (px down to minPx), with a soft shadow; returns its width.
+        // In the heavy face, glowing in its card's colour (glow) when one is given.
+        float BigText(Graphics g, string s, float px, float minPx, Color c, float x, float y, float width, StringAlignment align = StringAlignment.Near, Color glow = default(Color))
+        {
+            var f = Heavy(px);
             float w = Gfx.Measure(g, s, f);
-            if (w > width && px > minPx) { f = Sized(Math.Max(minPx, px * width / w)); w = Gfx.Measure(g, s, f); }
-            Gfx.Text(g, s, f, Color.FromArgb(c.A * 3 / 5, 0, 0, 0), x, y + Math.Max(1, f.Size / 14), align);
+            if (w > width && px > minPx) { f = Heavy(Math.Max(minPx, px * width / w)); w = Gfx.Measure(g, s, f); }
+            if (!glow.IsEmpty)
+            {
+                // A soft halo: the text in the glow colour, faint, all round it.
+                float rr = Math.Max(1.2f, f.Size / 16);
+                var halo = Color.FromArgb(46, glow);
+                for (int i = 0; i < 8; i++)
+                {
+                    double a = i * Math.PI / 4;
+                    Gfx.Text(g, s, f, halo, x + (float)Math.Cos(a) * rr, y + (float)Math.Sin(a) * rr, align);
+                }
+            }
+            Gfx.Text(g, s, f, Color.FromArgb(c.A / 2, 0, 0, 0), x, y + Math.Max(1, f.Size / 16), align);
             Gfx.Text(g, s, f, c, x, y, align);
             return w;
         }
@@ -823,11 +845,12 @@ namespace PCManager
             var d = app.Data;
             var soft = Color.FromArgb(230, 255, 255, 255);
             var cpu = S(CpuTile, k);
-            Gfx.SolidCard(g, cpu, 10 * k, k, d.CpuNow >= 85 ? TRed : d.CpuNow >= 60 ? TOrange : TTeal, false);
+            var cpuColor = d.CpuNow >= 85 ? TRed : d.CpuNow >= 60 ? TOrange : TTeal;
+            Gfx.SolidCard(g, cpu, 10 * k, k, cpuColor, false);
             TileLabel(g, k, cpu, "CPU", 30 * k);
             if (d.Ready && d.Ghz > 0)
                 Gfx.Text(g, d.Ghz.ToString("0.00", CultureInfo.InvariantCulture) + " GHz", fonts.Tiny, soft, cpu.Right - 7 * k, cpu.Y + 5 * k, StringAlignment.Far);
-            BigText(g, d.Ready ? Math.Round(d.CpuNow) + "%" : "…", 25 * k, 14 * k, Color.White, cpu.X + 8 * k, cpu.Y + 15 * k, cpu.Width - 16 * k);
+            BigText(g, d.Ready ? Math.Round(d.CpuNow) + "%" : "…", 25 * k, 14 * k, Color.White, cpu.X + 8 * k, cpu.Y + 15 * k, cpu.Width - 16 * k, StringAlignment.Near, Gfx.Neon(cpuColor));
             if (d.Ready)
                 Gfx.TextFit(g, "Up " + UpText(d.Uptime), fonts.Tiny, soft, cpu.X + 8 * k, cpu.Bottom - 15 * k, cpu.Width - 16 * k);
 
@@ -836,9 +859,10 @@ namespace PCManager
             var day = S(DateTile, k);
             var today = DateTime.Today;
             bool dateHot = hot == PDate;
-            Gfx.SolidCard(g, day, 10 * k, k, dateHot ? C(146, 96, 232) : TViolet, false);
+            var dayColor = dateHot ? C(146, 96, 232) : TViolet;
+            Gfx.SolidCard(g, day, 10 * k, k, dayColor, false);
             TileLabel(g, k, day, today.ToString("dddd", CultureInfo.CurrentCulture), day.Width - 30 * k);
-            BigText(g, today.ToString("MMM d", CultureInfo.CurrentCulture), 21 * k, 12 * k, Color.White, day.X + 8 * k, day.Y + 17 * k, day.Width - 14 * k);
+            BigText(g, today.ToString("MMM d", CultureInfo.CurrentCulture), 21 * k, 12 * k, Color.White, day.X + 8 * k, day.Y + 17 * k, day.Width - 14 * k, StringAlignment.Near, Gfx.Neon(dayColor));
             Gfx.TextFit(g, today.ToString("yyyy", CultureInfo.CurrentCulture), fonts.Tiny, soft, day.X + 8 * k, day.Bottom - 15 * k, day.Width - 16 * k);
             int on = OnToday();
             if (on > 0)
@@ -880,7 +904,7 @@ namespace PCManager
             bool low = !d.OnAc && d.Battery <= 0.2;
             Gfx.SolidCard(g, box, 10 * k, k, low ? TRed : TGreen, false);
             TileLabel(g, k, box, d.Charging ? "Charging" : "Battery", 60 * k);
-            BigText(g, Math.Round(d.Battery * 100) + "%", 21 * k, 12 * k, Color.White, box.X + 8 * k, box.Y + 14 * k, 62 * k);
+            BigText(g, Math.Round(d.Battery * 100) + "%", 21 * k, 12 * k, Color.White, box.X + 8 * k, box.Y + 14 * k, 62 * k, StringAlignment.Near, Gfx.Neon(low ? TRed : TGreen));
             string line = d.OnAc ? (d.Charging ? "Charging" : "Plugged in") : d.BatteryLeft > 0 ? (d.BatteryLeft / 3600) + "h " + (d.BatteryLeft / 60 % 60) + "m left" : "On battery";
             float x = box.X + 76 * k, w = box.Right - 8 * k - x;
             Gfx.TextFit(g, line, fonts.Small, Color.White, x, box.Y + 6 * k, w);
@@ -911,7 +935,7 @@ namespace PCManager
             string dn, du;
             Fmt.NetRateParts(NetDown, out dn, out du);
             float uw = Gfx.Measure(g, du, fonts.Tiny);
-            float nw = BigText(g, dn, 30 * k, 16 * k, Color.White, down.X + 8 * k, down.Y + 15 * k, down.Width - 16 * k - uw - 4 * k);
+            float nw = BigText(g, dn, 30 * k, 16 * k, Color.White, down.X + 8 * k, down.Y + 15 * k, down.Width - 16 * k - uw - 4 * k, StringAlignment.Near, Gfx.Neon(TBlue));
             Gfx.Text(g, du, fonts.Tiny, Color.FromArgb(235, 255, 255, 255), down.X + 8 * k + nw + 4 * k, down.Y + 36 * k);
 
             // Beside it, two small boxes: this PC's address on top (pink), the upload speed under it (orange).
@@ -923,14 +947,17 @@ namespace PCManager
             Gfx.SolidCard(g, ipBox, 8 * k, k, C(58, 52, 128), false); // deep indigo (the user picked it on 2026-12-27)
             Gfx.TextFit(g, "MY IP", fonts.Tiny, soft, ipBox.X + 7 * k, ipBox.Y + 3 * k, ipBox.Width - 14 * k);
             string ip = !n.Connected && d.Ready ? "Offline" : string.IsNullOrEmpty(n.Ip) ? "-" : n.Ip;
-            BigText(g, ip, 11.5f * k, 7.5f * k, Color.White, ipBox.X + 7 * k, ipBox.Y + 14 * k, ipBox.Width - 13 * k);
+            var ipFont = Sized(11.5f * k);
+            float ipw = Gfx.Measure(g, ip, ipFont), ipRoom = ipBox.Width - 13 * k;
+            if (ipw > ipRoom) ipFont = Sized(Math.Max(7.5f * k, 11.5f * k * ipRoom / ipw));
+            Gfx.TextFit(g, ip, ipFont, Color.White, ipBox.X + 7 * k, ipBox.Y + 14 * k, ipRoom);
 
             Gfx.SolidCard(g, upBox, 8 * k, k, C(226, 112, 20), false);
             Gfx.TextFit(g, Fmt.Up + " UPLOAD", fonts.Tiny, soft, upBox.X + 7 * k, upBox.Y + 3 * k, upBox.Width - 14 * k);
             string un, uu;
             Fmt.NetRateParts(NetUp, out un, out uu);
             float uuw = Gfx.Measure(g, uu, fonts.Tiny);
-            float unw = BigText(g, un, 12.5f * k, 8 * k, Color.White, upBox.X + 7 * k, upBox.Y + 13.5f * k, upBox.Width - 14 * k - uuw - 3 * k);
+            float unw = BigText(g, un, 12.5f * k, 8 * k, Color.White, upBox.X + 7 * k, upBox.Y + 13.5f * k, upBox.Width - 14 * k - uuw - 3 * k, StringAlignment.Near, Gfx.Neon(C(226, 112, 20)));
             Gfx.Text(g, uu, fonts.Tiny, soft, upBox.X + 7 * k + unw + 3 * k, upBox.Y + 16 * k);
         }
         double NetDown { get { return app.Data.Net.Down; } }

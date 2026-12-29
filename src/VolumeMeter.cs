@@ -1,7 +1,7 @@
 // PC Manager - the Full monitor's volume card (dark glass, picked by the user on 2026-12-27; no
 // slider): a cyan speaker button with a glow, the volume as a cyan-to-violet ring round the
 // percentage, and the level as liquid (the user picked it on 2026-12-28, replacing the classic
-// equaliser bars): one glass capsule that fills with glowing cyan-violet-pink liquid to the
+// equaliser bars): one glass capsule that fills with glowing rainbow liquid (cyan-violet-pink until 2026-12-29) to the
 // loudness, its edge rippling, a few bubbles drifting in it and a faint line at the recent peak.
 // Windows only gives one loudness number, which is all this needs. Dragging across the capsule or
 // the wheel sets the volume. DrawSpeaker, DrawRing and DrawStill (an idle hairline: no empty capsule,
@@ -16,8 +16,13 @@ namespace PCManager
 {
     sealed class VolumeMeter : IDisposable
     {
-        public static readonly Color Accent = Color.FromArgb(31, 200, 232), Accent2 = Color.FromArgb(138, 92, 255), Muted = Color.FromArgb(255, 90, 100),
-            Pink = Color.FromArgb(255, 79, 163);
+        public static readonly Color Accent = Color.FromArgb(31, 200, 232), Accent2 = Color.FromArgb(138, 92, 255), Muted = Color.FromArgb(255, 90, 100);
+
+        static readonly Color[] Rainbow =
+        {
+            Color.FromArgb(255, 59, 79), Color.FromArgb(255, 138, 31), Color.FromArgb(255, 211, 31),
+            Color.FromArgb(61, 220, 106), Color.FromArgb(47, 155, 255), Color.FromArgb(164, 92, 255),
+        };
 
         float fill;                 // the liquid's level, eased toward the sound
         float phase;                // the ripple's and bubbles' clock (seconds)
@@ -31,8 +36,10 @@ namespace PCManager
 
         static Brush Liquid(RectangleF cap)
         {
-            var b = new LinearGradientBrush(new RectangleF(cap.X - 1, cap.Y, cap.Width + 2, cap.Height), Accent, Pink, LinearGradientMode.Horizontal);
-            b.InterpolationColors = new ColorBlend { Colors = new[] { Accent, Accent2, Pink }, Positions = new[] { 0f, 0.6f, 1f } };
+            // A rainbow over the whole capsule (the user picked it on 2026-12-29), so the louder it is,
+            // the more of it shows: red, orange, yellow, green, blue, violet.
+            var b = new LinearGradientBrush(new RectangleF(cap.X - 1, cap.Y, cap.Width + 2, cap.Height), Rainbow[0], Rainbow[5], LinearGradientMode.Horizontal);
+            b.InterpolationColors = new ColorBlend { Colors = Rainbow, Positions = new[] { 0f, 0.18f, 0.36f, 0.55f, 0.74f, 1f } };
             return b;
         }
 

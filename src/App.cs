@@ -77,7 +77,7 @@ namespace PCManager
         public bool HasBattery, Charging, OnAc;
         public double Battery;
         public int BatteryLeft = -1;
-        public readonly Series DownSeries = new Series(), UpSeries = new Series(), PingSeries = new Series();
+        public readonly Series DownSeries = new Series(), UpSeries = new Series(), PingSeries = new Series(), CpuSeries = new Series();
         // Ping to the internet (1.1.1.1) every 10 seconds: the last time in ms (-1 = no answer), and
         // how many in a row went unanswered.
         public double PingMs = -1;
@@ -554,6 +554,7 @@ namespace PCManager
             d.CpuNow = d.Cpu.Percent();
             d.Ghz = d.Cpu.Ghz();
             MonitorData.Push(d.CpuHistory, d.CpuNow);
+            d.CpuSeries.Add(d.CpuNow); // the System pop-out's graph: the last minute, hour and day
             d.Net.Sample(Settings.NetAdapterId);
             MonitorData.Push(d.DownHistory, d.Net.Down);
             MonitorData.Push(d.UpHistory, d.Net.Up);

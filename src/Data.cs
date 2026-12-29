@@ -592,6 +592,51 @@ namespace PCManager
         [DllImport("kernel32.dll")]
         static extern ulong GetTickCount64();
 
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool GetPhysicallyInstalledSystemMemory(out ulong kilobytes);
+
+        // For the System pop-out's System details card (2026-12-29): the processor's name tidied
+        // ("Intel Xeon E5-2678 v3"), its rated speed in GHz (0 when unknown) and the memory
+        // installed (bytes; the sticks, so 48 GB rather than the 47.9 Windows can use). Read once.
+        static string cpuName;
+        static double cpuGhz;
+        public static string CpuName { get { ReadCpu(); return cpuName; } }
+        public static double CpuRatedGhz { get { ReadCpu(); return cpuGhz; } }
+
+        static void ReadCpu()
+        {
+            if (cpuName != null) return;
+            string raw = "";
+            int mhz = 0;
+            try
+            {
+                using (var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\CentralProcessor\0"))
+                    if (key != null)
+                    {
+                        raw = (key.GetValue("ProcessorNameString") as string ?? "").Trim();
+                        var m = key.GetValue("~MHz");
+                        if (m is int) mhz = (int)m;
+                    }
+            }
+            catch (System.Security.SecurityException ex) { Log.Error(ex); }
+            // "Intel(R) Xeon(R) CPU E5-2678 v3 @ 2.50GHz": the speed after @ is the rated one.
+            var at = Regex.Match(raw, @"@\s*([\d.]+)\s*GHz", RegexOptions.IgnoreCase);
+            double ghz;
+            cpuGhz = at.Success && double.TryParse(at.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out ghz) ? ghz : mhz / 1000.0;
+            string name = Regex.Replace(raw, @"@.*$", "");
+            name = Regex.Replace(name, @"\((R|TM|tm|r)\)|\bCPU\b|\bProcessor\b|\b\d+-Core\b", "", RegexOptions.IgnoreCase);
+            cpuName = Regex.Replace(name, @"\s+", " ").Trim();
+            if (cpuName.Length == 0) cpuName = "Processor";
+        }
+
+        public static long InstalledMemory()
+        {
+            ulong kb;
+            if (GetPhysicallyInstalledSystemMemory(out kb) && kb > 0) return (long)kb * 1024;
+            long used, total;
+            return Memory(out used, out total) ? total : 0;
+        }
+
         // Bytes in use and in total; false if Windows wouldn't say.
         public static bool Memory(out long used, out long total)
         {

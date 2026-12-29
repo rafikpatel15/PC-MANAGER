@@ -2,7 +2,7 @@
 
 One Windows app for everyday PC care: a live desktop monitor, a download manager that works with your browser, a music player, casting of all PC sound to Google speakers, and a set of PC tools: junk cleaner, uninstaller, network monitor and more.
 
-**Current version: 2.3.14** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
+**Current version: 2.3.15** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
 
 - Built on .NET Framework 4.8, which is already part of Windows 10 and 11, so there is nothing else to install.
 - It stays light: no background services, and parts like the Network monitor do nothing until you start them.
@@ -259,6 +259,9 @@ To uninstall, use Windows' **Installed apps**. Your settings stay in `%APPDATA%\
 ## Version history
 
 Newest first. Every release adds its changes here, and features that are removed come out of the list above.
+
+### 2.3.15 · 2026-12-29
+- **Speakers pop-out:** the big "Playing on" card is gone (the green tile shows where the sound plays), so the pop-out is shorter. How far behind the speaker is, PC muted, or a casting problem shows as one small line under the tiles.
 
 ### 2.3.14 · 2026-12-29
 - **Speakers pop-out:** a long speaker name (like "Living Room speaker") shrinks a little to fit on its tile instead of being cut off.

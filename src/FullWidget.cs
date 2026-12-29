@@ -406,7 +406,7 @@ namespace PCManager
             DrawFrame(g, k);
             DrawBand(g, k);
             if (PowerTimer.Active) DrawPill(g, k);
-            DrawSeparators(g, k);
+            // No separators since the neon look (2026-12-29): the cards sit straight on the dark glass.
             foreach (var it in items) DrawSection(g, k, it);
             DrawGrip(g, k);
         }
@@ -426,7 +426,7 @@ namespace PCManager
                 {
                     fg.Clear(Color.Transparent);
                     Gfx.Prepare(fg);
-                    V3Glass.Frame(fg, new RectangleF(0, 0, W * k, baseH * k), k, BandH * k);
+                    V3Glass.NeonFrame(fg, new RectangleF(0, 0, W * k, baseH * k), k, BandH * k);
                 }
             }
             var state = g.Save();
@@ -502,70 +502,23 @@ namespace PCManager
             }
         }
 
-        // A section's coloured glass panel: its hue at the top left running into its partner hue at
-        // the bottom right, light enough for dark text, with a gloss over its top half, a soft shadow
-        // under it and a bevel. Lit (under the mouse or its pop-out open), a glow of its colour round
-        // it and a white rim.
+        // A section's panel: since the matched-neon look (2026-12-29) only an outline while lit; its
+        // cards carry the colour.
         readonly float[] glowLevel = new float[8];
         float PanelPad { get { return 2 + 6 * K; } } // the room kept round a panel for its glow and shadow
 
         void Panel(Graphics g, RectangleF r, float k, Sec s, bool lit)
         {
             if (s == Sec.Volume || s == Sec.Music) { DarkPanel(g, r, k, s, lit); return; }
-            Color a = Tint(s), b = Tint2(s);
-            float radius = 6 * k, glow = glowLevel[(int)s];
-            if (glow > 0.01f)
-                for (int i = 4; i >= 1; i--)
-                {
-                    float o = i * 1.1f * k;
-                    Gfx.StrokeRounded(g, RectangleF.Inflate(r, o, o), radius + o, Color.FromArgb((int)(glow * (78 - i * 16)), Gfx.Lighten(a, 0.25f)), 1.8f * k);
-                }
-            V3Glass.CardShadow(g, r, radius, k);
-            using (var path = Gfx.Rounded(r, radius))
-            {
-                using (var fill = new LinearGradientBrush(RectangleF.Inflate(r, 1, 1), a, b, LinearGradientMode.ForwardDiagonal))
-                {
-                    fill.InterpolationColors = new ColorBlend
-                    {
-                        Colors = new[] { Gfx.Lighten(a, 0.64f), Gfx.Lighten(a, 0.40f), Gfx.Lighten(Gfx.Mix(a, b, 0.6f), 0.32f), Gfx.Lighten(b, 0.26f) },
-                        Positions = new[] { 0f, 0.4f, 0.75f, 1f },
-                    };
-                    g.FillPath(fill, path);
-                }
-                var state = g.Save();
-                g.SetClip(path, CombineMode.Intersect);
-                var gloss = new RectangleF(r.X, r.Y, r.Width, r.Height * 0.5f);
-                using (var gb = Gfx.Vertical(gloss, Color.FromArgb(lit ? 110 : 80, 255, 255, 255), Color.FromArgb(0, 255, 255, 255))) g.FillRectangle(gb, gloss);
-                g.Restore(state);
-                using (var pen = new Pen(Gfx.A(230, V3Glass.Darken(Gfx.Mix(a, b, 0.5f), 0.45f)), 1f)) g.DrawPath(pen, path);
-            }
-            V3Glass.Highlight(g, r, radius, 200);
-            if (lit) Gfx.StrokeRounded(g, RectangleF.Inflate(r, 0.5f, 0.5f), radius + 0.5f, Color.FromArgb((int)(120 + 115 * glow), 255, 255, 255), 1.3f * k);
+            // Matched neon (2026-12-29): no pastel panel, the section's cards sit on the dark glass; lit
+            // (under the mouse or its pop-out open), a soft neon outline of its colour round it.
+            if (lit) Gfx.StrokeRounded(g, r, 8 * k, Gfx.A(110, Gfx.Neon(Tint(s))), 1.2f * k);
         }
 
-        // Volume and the music row (the user picked this on 2026-12-27): deep indigo glass with a cyan
-        // edge, glowing cyan when lit.
+        // Volume and the music row: a matched-neon card, cyan edge on deep blue (2026-12-29).
         void DarkPanel(Graphics g, RectangleF r, float k, Sec s, bool lit)
         {
-            float radius = 6 * k, glow = glowLevel[(int)s];
-            var edge = VolumeMeter.Accent;
-            if (glow > 0.01f)
-                for (int i = 4; i >= 1; i--)
-                {
-                    float o = i * 1.1f * k;
-                    Gfx.StrokeRounded(g, RectangleF.Inflate(r, o, o), radius + o, Color.FromArgb((int)(glow * (78 - i * 16)), edge), 1.8f * k);
-                }
-            V3Glass.CardShadow(g, r, radius, k);
-            using (var path = Gfx.Rounded(r, radius))
-            {
-                using (var fill = new LinearGradientBrush(RectangleF.Inflate(r, 1, 1), C(36, 32, 74), C(20, 26, 51), LinearGradientMode.ForwardDiagonal)) g.FillPath(fill, path);
-                var state = g.Save();
-                g.SetClip(path, CombineMode.Intersect);
-                var gloss = new RectangleF(r.X, r.Y, r.Width, r.Height * 0.45f);
-                using (var gb = Gfx.Vertical(gloss, Color.FromArgb(lit ? 34 : 22, 255, 255, 255), Color.FromArgb(0, 255, 255, 255))) g.FillRectangle(gb, gloss);
-                g.Restore(state);
-                using (var pen = new Pen(Color.FromArgb(lit ? 170 : 80, edge), 1f)) g.DrawPath(pen, path);
-            }
+            Gfx.NeonCard(g, r, 8 * k, k, VolumeMeter.Accent, C(23, 58, 122), lit);
         }
 
         // The recessed dark panel behind a section's graph, text or meter, deep in the section's own
@@ -594,57 +547,6 @@ namespace PCManager
             }
             using (var pen = new Pen(Color.FromArgb(90, 255, 255, 255), 1f))
                 g.DrawLine(pen, r.X + radius, r.Bottom + 1, r.Right - radius, r.Bottom + 1);
-        }
-
-        // ---- separators ---------------------------------------------------------------------
-        float SeparatorY(int i, float k)
-        {
-            var above = PanelOf(items[i - 1].Box);
-            var below = PanelOf(items[i].Box);
-            return (float)Math.Round((above.Bottom + below.Y) / 2 * k) + 0.5f;
-        }
-
-        Color SeparatorColor(int i) { return Gfx.Mix(Tint(items[i - 1].Kind), Tint(items[i].Kind), 0.5f); }
-
-        // Between each two cards: a thin line in a mix of their colours, glowing, brightest in the
-        // middle and fading to nothing at its ends, with a small bright gem at its centre.
-        void DrawSeparators(Graphics g, float k)
-        {
-            for (int i = 1; i < items.Count; i++)
-            {
-                float y = SeparatorY(i, k);
-                float x1 = (X0 + 2) * k, x2 = (W - X0 - 2) * k, cx = W / 2 * k;
-                var c = SeparatorColor(i);
-                var hi = Gfx.Lighten(c, 0.6f);
-                var span = new RectangleF(x1, y - 3 * k, x2 - x1, 6 * k);
-                // The glow (two soft layers), then the line itself.
-                using (var b = Gfx.Horizontal(span, Gfx.A(0, c), Gfx.A(70, c), Gfx.A(0, c)))
-                    g.FillRectangle(b, x1, y - 2.6f * k, x2 - x1, 5.2f * k);
-                using (var b = Gfx.Horizontal(span, Gfx.A(0, c), Gfx.A(150, Gfx.Lighten(c, 0.3f)), Gfx.A(0, c)))
-                    g.FillRectangle(b, x1, y - 1.2f * k, x2 - x1, 2.4f * k);
-                using (var b = Gfx.Horizontal(span, Gfx.A(0, hi), Gfx.A(230, hi), Color.FromArgb(255, 255, 255, 255), Gfx.A(230, hi), Gfx.A(0, hi)))
-                    g.FillRectangle(b, x1, y - 0.6f * Math.Max(1, k), x2 - x1, 1.2f * Math.Max(1, k));
-                Gem(g, k, cx, y, c);
-            }
-        }
-
-        // The gem: a soft halo and a small diamond, white at its heart.
-        static void Gem(Graphics g, float k, float cx, float y, Color c)
-        {
-            var hi = Gfx.Lighten(c, 0.6f);
-            float gr = 8 * k;
-            using (var halo = new GraphicsPath())
-            {
-                halo.AddEllipse(cx - gr, y - gr, 2 * gr, 2 * gr);
-                using (var pb = new PathGradientBrush(halo) { CenterColor = Gfx.A(170, hi), SurroundColors = new[] { Gfx.A(0, c) } })
-                    g.FillPath(pb, halo);
-            }
-            float d = 3.6f * k;
-            var gem = new[] { new PointF(cx, y - d), new PointF(cx + d, y), new PointF(cx, y + d), new PointF(cx - d, y) };
-            using (var gb = new LinearGradientBrush(new RectangleF(cx - d, y - d, 2 * d, 2 * d), Color.White, Gfx.Lighten(c, 0.2f), LinearGradientMode.ForwardDiagonal))
-                g.FillPolygon(gb, gem);
-            using (var pen = new Pen(Gfx.A(170, V3Glass.Darken(c, 0.35f)), Math.Max(0.8f, 0.7f * k))) g.DrawPolygon(pen, gem);
-            using (var b = new SolidBrush(Color.White)) g.FillEllipse(b, cx - 0.8f * k, y - 0.8f * k, 1.6f * k, 1.6f * k);
         }
 
         void DrawSection(Graphics g, float k, Item it)
@@ -770,18 +672,25 @@ namespace PCManager
             Cached(g, "sky", panel, PanelPad, key, cg =>
             {
                 Panel(cg, panel, k, Sec.Weather, lit);
-                float radius = 7 * k;
+                float radius = 8 * k;
+                var mid = Color.FromArgb((top.R + bottom.R) / 2, (top.G + bottom.G) / 2, (top.B + bottom.B) / 2);
+                var edge = Gfx.Neon(mid);
+                // Matched neon (2026-12-29): the sky keeps its colours, with a neon edge of its own hue and a glow.
+                for (int i = 3; i >= 1; i--)
+                    Gfx.StrokeRounded(cg, RectangleF.Inflate(card, i * 1.2f * k, i * 1.2f * k), radius + i * 1.2f * k, Gfx.A((int)((lit ? 70 : 40) * (4 - i) / 3f), edge), 1.6f * k);
                 using (var path = Gfx.Rounded(card, radius))
                 {
-                    var mid = Color.FromArgb((top.R + bottom.R) / 2, (top.G + bottom.G) / 2, (top.B + bottom.B) / 2);
                     using (var b = Gfx.Vertical(card, top, bottom))
                     {
                         b.InterpolationColors = new ColorBlend { Colors = new[] { top, mid, bottom }, Positions = new[] { 0f, 0.5f, 1f } };
                         cg.FillPath(b, path);
                     }
-                    using (var pen = new Pen(Color.FromArgb(200, V3Glass.Darken(bottom, 0.4f)), 1f)) cg.DrawPath(pen, path);
+                    var state = cg.Save();
+                    cg.SetClip(path);
+                    using (var pen = new Pen(Gfx.A(55, edge), 4f * k)) cg.DrawPath(pen, path);
+                    cg.Restore(state);
+                    using (var pen = new Pen(edge, 1.5f * k)) cg.DrawPath(pen, path);
                 }
-                V3Glass.Highlight(cg, card, radius, 110);
             });
             if (!liveSky) DrawWeatherText(g, k, card);
         }
@@ -797,8 +706,8 @@ namespace PCManager
             {
                 string first = !app.Settings.HasWeatherPlace ? "Choose your city" : app.Data.WeatherError ?? "Loading weather…";
                 string second = !app.Settings.HasWeatherPlace ? "Right-click > Settings > Weather" : City;
-                SoftText(g, first, f.Heading, white, x + w / 2, y + 36 * k, StringAlignment.Center, k);
-                SoftText(g, second, f.Body, soft, x + w / 2, y + 56 * k, StringAlignment.Center, k);
+                SoftText(g, first, f.Heading, white, x + w / 2, y + 12 * k, StringAlignment.Center, k);
+                SoftText(g, second, f.Body, soft, x + w / 2, y + 34 * k, StringAlignment.Center, k);
                 return;
             }
             float left = x + 8 * k, right = x + w - 8 * k;

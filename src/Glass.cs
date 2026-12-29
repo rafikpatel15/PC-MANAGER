@@ -73,6 +73,35 @@ namespace PCManager
             return inner;
         }
 
+        // The Full monitor's frame in the matched-neon style (the user picked it on 2026-12-29): deep
+        // navy glass with a cyan neon edge and its glow, a faint gloss, and a thin cyan line under the
+        // title band. Replaces the silver bezel and blue glass of Frame for the Full face.
+        public static readonly Color NeonFrameEdge = Color.FromArgb(47, 214, 255);
+        public static void NeonFrame(Graphics g, RectangleF r, float k, float bandH)
+        {
+            var fr = RectangleF.Inflate(r, -2.6f * k, -2.6f * k);
+            float radius = OuterRadius * k;
+            for (int i = 2; i >= 1; i--)
+                Gfx.StrokeRounded(g, RectangleF.Inflate(fr, i * 1.1f * k, i * 1.1f * k), radius + i * 1.1f * k, Gfx.A(i == 1 ? 70 : 32, NeonFrameEdge), 1.4f * k);
+            using (var path = Gfx.Rounded(fr, radius))
+            {
+                using (var fill = Gradient(fr, new[] { C(16, 24, 56), C(10, 15, 36), C(6, 9, 20) }, new[] { 0f, 0.45f, 1f })) g.FillPath(fill, path);
+                var state = g.Save();
+                g.SetClip(path, CombineMode.Intersect);
+                using (var pen = new Pen(Gfx.A(40, NeonFrameEdge), 5f * k)) g.DrawPath(pen, path);
+                var gloss = new RectangleF(fr.X, fr.Y, fr.Width, Math.Min(fr.Height * 0.3f, 70 * k));
+                using (var gb = Gfx.Vertical(gloss, Color.FromArgb(22, 255, 255, 255), Color.FromArgb(0, 255, 255, 255))) g.FillRectangle(gb, gloss);
+                if (bandH > 0)
+                {
+                    float y = r.Y + Bezel * k + bandH;
+                    using (var b = Gfx.Horizontal(new RectangleF(fr.X, y - 1, fr.Width, 2), Gfx.A(0, NeonFrameEdge), Gfx.A(70, NeonFrameEdge), Gfx.A(0, NeonFrameEdge)))
+                        g.FillRectangle(b, fr.X + 8 * k, y, fr.Width - 16 * k, Math.Max(1, k));
+                }
+                g.Restore(state);
+                using (var pen = new Pen(NeonFrameEdge, 1.6f * k)) g.DrawPath(pen, path);
+            }
+        }
+
         // A 1px light line just inside the top half of a rounded shape (a bevel).
         public static void Highlight(Graphics g, RectangleF r, float radius, int alpha)
         {

@@ -2,7 +2,7 @@
 
 One Windows app for everyday PC care: a live desktop monitor, a download manager that works with your browser, a music player, casting of all PC sound to Google speakers, and a set of PC tools: junk cleaner, uninstaller, network monitor and more.
 
-**Current version: 2.3.10** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
+**Current version: 2.3.11** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
 
 - Built on .NET Framework 4.8, which is already part of Windows 10 and 11, so there is nothing else to install.
 - It stays light: no background services, and parts like the Network monitor do nothing until you start them.
@@ -33,7 +33,7 @@ One Windows app for everyday PC care: a live desktop monitor, a download manager
 The monitor has two views. Choose one in **Settings > General > Layout**, or right-click the widget.
 
 ### Full
-A tall frosted-glass panel on the desktop. Its top bar has glowing neon-ring buttons, from the left: a cyan minimize button (hides it into the taskbar strip; click the strip to bring it back), a pink **Downloads** button that opens the Downloads window (an orange badge counts running downloads), violet PC tools and red Power:
+A tall dark-glass panel on the desktop with a cyan neon edge; every card on it is matched neon (a glowing edge in its colour, a deep shade of the same colour inside). Its top bar has glowing neon-ring buttons, from the left: a cyan minimize button (hides it into the taskbar strip; click the strip to bring it back), a pink **Downloads** button that opens the Downloads window (an orange badge counts running downloads), violet PC tools and red Power:
 - **CPU tile:** load, speed in GHz, and up time.
 - **Date tile:** a red dot shows how many things are on today, and a white dot means something later this week. Click it for the calendar.
 - **Battery section** (laptops only).
@@ -173,7 +173,7 @@ The tray menu is kept short: Downloads, PC tools, Settings, Exit.
 
 ## PC tools
 
-Open **PC tools** from the Tools card or the tray. The tools are sorted into three coloured groups: **Clean up** (Junk cleaner, Disk space, Duplicates, Registry cleaner), **Apps** (Uninstaller, App updates, Built-in apps) and **Windows** (Privacy, Context menu, What's using this?, Old devices). Each tool is a small tile in its own colour and opens its window in one click. The Network monitor and DNS switcher are in the Network pop-out (see [Network tools](#network-tools)); the power timer is in the Power pop-out.
+Open **PC tools** from the Tools card or the tray. The tools are sorted into three coloured groups: **Clean up** (Junk cleaner, Disk space, Duplicates, Registry cleaner), **Apps** (Uninstaller, App updates, Built-in apps) and **Windows** (Privacy, Context menu, What's using this?, Old devices). Each tool is a small neon tile in its own colour, with a glowing icon, and opens its window in one click. The Network monitor and DNS switcher are in the Network pop-out (see [Network tools](#network-tools)); the power timer is in the Power pop-out.
 
 | Tool | What it does |
 |---|---|
@@ -258,6 +258,11 @@ To uninstall, use Windows' **Installed apps**. Your settings stay in `%APPDATA%\
 ## Version history
 
 Newest first. Every release adds its changes here, and features that are removed come out of the list above.
+
+### 2.3.11 · 2026-12-29
+- **Neon look:** every tile and card (the Full monitor, PC tools, the pop-outs, the taskbar strip) now has a glowing neon edge in its own colour, with a deep shade of the same colour inside. The Full monitor is dark glass with a cyan neon edge; the light section panels and the lines between sections are gone.
+- **PC tools:** each tile has a small glowing icon, and the pop-out is a little wider so the names fit.
+- **Weather card:** the "Choose your city" note now fits inside the card.
 
 ### 2.3.10 · 2026-12-28
 - **Download pop-ups:** the progress fill is a solid, deeper shade of the category colour instead of a faint tint, so it's easier to see.

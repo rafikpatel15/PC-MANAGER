@@ -203,20 +203,22 @@ namespace PCManager
             NeonCard(g, r, radius, k, Neon(c), c, hot);
         }
 
-        // The neon edge for a colour: same hue, full and light (greys stay soft).
+        // The neon edge for a colour: same hue, light (greys stay soft).
         public static Color Neon(Color c)
         {
+            // Softened on 2026-12-29 ("royal jewel", mockup 23): the user found the full-saturation
+            // greens and cyans hard on the eyes, so the edge is the same hue, moderately saturated.
             float h = c.GetHue(), s = c.GetSaturation();
-            return FromHsl(h, s < 0.2f ? Math.Max(s, 0.3f) : Math.Min(1f, 0.35f + s), s < 0.2f ? 0.78f : 0.64f, c.A);
+            return FromHsl(h, s < 0.2f ? Math.Max(s, 0.25f) : Math.Min(0.78f, 0.25f + s * 0.6f), s < 0.2f ? 0.72f : 0.62f, c.A);
         }
 
-        // The colour richer and a little brighter (same hue), for the top of a neon card: not lightened
-        // towards white, which greys it.
-        public static Color Vivid(Color c, float lift)
+        // The deep jewel shade a card is filled with (emerald, royal blue, amethyst, ruby, amber...):
+        // the colour's hue, a moderate saturation and a low lightness, whatever colour came in.
+        public static Color Jewel(Color c)
         {
             float h = c.GetHue(), s = c.GetSaturation(), l = c.GetBrightness();
-            if (s < 0.12f) return Lighten(c, 0.15f + lift);
-            return FromHsl(h, Math.Min(1f, s * 1.2f + 0.12f), Math.Min(0.56f, l * 1.18f + 0.04f + lift), c.A);
+            if (s < 0.12f) return Mix(c, Color.Black, 0.3f);
+            return FromHsl(h, Math.Max(0.45f, Math.Min(0.75f, s)), Math.Max(0.22f, Math.Min(0.33f, l * 0.8f)), c.A);
         }
 
         static Color FromHsl(float h, float s, float l, int alpha)
@@ -234,26 +236,28 @@ namespace PCManager
 
         public static void NeonCard(Graphics g, RectangleF r, float radius, float k, Color edge, Color inside, bool hot)
         {
-            // The glow outside the edge, fading out.
+            // The glow outside the edge, fading out (about half the 2.3.12 glow since the royal-jewel change).
             for (int i = 4; i >= 1; i--)
             {
-                float o = i * 1.15f * k;
-                StrokeRounded(g, RectangleF.Inflate(r, o, o), radius + o, A((int)((hot ? 105 : 72) * (5 - i) / 4f), edge), 1.8f * k);
+                float o = i * 1.1f * k;
+                StrokeRounded(g, RectangleF.Inflate(r, o, o), radius + o, A((int)((hot ? 62 : 38) * (5 - i) / 4f), edge), 1.6f * k);
             }
             using (var path = Rounded(r, radius))
             {
-                var top = Vivid(inside, hot ? 0.1f : 0f);
-                using (var b = new LinearGradientBrush(RectangleF.Inflate(r, 1, 1), top, Mix(inside, Color.Black, 0.62f), LinearGradientMode.ForwardDiagonal))
+                // A deep jewel shade of the colour, darker at the bottom, so white text reads easily.
+                var jewel = Jewel(inside);
+                var top = hot ? Lighten(jewel, 0.07f) : jewel;
+                using (var b = new LinearGradientBrush(RectangleF.Inflate(r, 1, 1), top, Mix(jewel, Color.Black, 0.6f), LinearGradientMode.ForwardDiagonal))
                     g.FillPath(b, path);
                 var state = g.Save();
                 g.SetClip(path);
-                // The inner glow along the edge, and the glassy gloss over the top.
-                using (var pen = new Pen(A(hot ? 110 : 85, edge), 5f * k)) g.DrawPath(pen, path);
+                // A soft inner glow along the edge, and the glassy gloss over the top.
+                using (var pen = new Pen(A(hot ? 70 : 46, edge), 4f * k)) g.DrawPath(pen, path);
                 var gloss = new RectangleF(r.X, r.Y, r.Width, Math.Min(r.Height * 0.46f, 44 * k));
-                using (var b = Vertical(gloss, Color.FromArgb(hot ? 75 : 60, 255, 255, 255), Color.FromArgb(0, 255, 255, 255))) g.FillRectangle(b, gloss);
-                using (var pen = new Pen(Color.FromArgb(110, 255, 255, 255), 1f * k)) g.DrawLine(pen, r.X + radius, r.Y + 1.6f * k, r.Right - radius, r.Y + 1.6f * k);
+                using (var b = Vertical(gloss, Color.FromArgb(hot ? 62 : 46, 255, 255, 255), Color.FromArgb(0, 255, 255, 255))) g.FillRectangle(b, gloss);
+                using (var pen = new Pen(Color.FromArgb(90, 255, 255, 255), 1f * k)) g.DrawLine(pen, r.X + radius, r.Y + 1.6f * k, r.Right - radius, r.Y + 1.6f * k);
                 g.Restore(state);
-                using (var pen = new Pen(hot ? Lighten(edge, 0.25f) : edge, 2.2f * k)) g.DrawPath(pen, path);
+                using (var pen = new Pen(hot ? Lighten(edge, 0.2f) : edge, 1.6f * k)) g.DrawPath(pen, path);
             }
         }
 

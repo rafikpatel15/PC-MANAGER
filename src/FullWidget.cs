@@ -31,7 +31,7 @@ namespace PCManager
         // glass; Top before the first section, Gap between sections, Bottom after the last.
         const float W = 200, BandH = 38, X0 = 10, TopGap = 7, Gap = 14, BottomGap = 8;
         const float BeadD = 32, BeadGap = 4;
-        const float WeatherH = 60, SysH = 58, BatteryH = 40, NetworkH = 64, MusicH = 31, VolumeH = 52, VolumeIdleH = 31;
+        const float WeatherH = 74, SysH = 58, BatteryH = 40, NetworkH = 64, MusicH = 31, VolumeH = 52, VolumeIdleH = 31;
         const float CalHead = 27, CalWeek = 15, CalRow = 18, CalFoot = 29, CalPad = 7;
         // The music card goes this soon after the music pauses or stops (long enough not to blink
         // between two songs), and the column closes up.
@@ -515,10 +515,11 @@ namespace PCManager
             if (lit) Gfx.StrokeRounded(g, r, 8 * k, Gfx.A(110, Gfx.Neon(Tint(s))), 1.2f * k);
         }
 
-        // Volume and the music row: a matched-neon card, cyan edge on deep blue (2026-12-29).
+        // Volume and the music row: a matched-neon card on deep blue, with the frame's royal-blue edge
+        // (cyan until the royal-jewel change the same day).
         void DarkPanel(Graphics g, RectangleF r, float k, Sec s, bool lit)
         {
-            Gfx.NeonCard(g, r, 8 * k, k, VolumeMeter.Accent, C(23, 58, 122), lit);
+            Gfx.NeonCard(g, r, 8 * k, k, V3Glass.NeonFrameEdge, C(23, 58, 122), lit);
         }
 
         // The recessed dark panel behind a section's graph, text or meter, deep in the section's own
@@ -733,6 +734,16 @@ namespace PCManager
             float condW = Math.Min(Gfx.Measure(g, cond, f.Body), w * 0.55f);
             SoftTextFit(g, cond, f.Body, white, right - condW, y + 27 * k, condW, k);
             SoftText(g, "H:" + Fmt.Temp(n.High) + "  L:" + Fmt.Temp(n.Low), f.Body, white, right, y + 41 * k, StringAlignment.Far, k);
+            // How it feels, under the temperature (moved here from the Weather pop-out on 2026-12-29),
+            // the figure glowing like the other readings.
+            if (!double.IsNaN(n.FeelsLike))
+            {
+                var ff = f.Bold;
+                float fy = y + card.Height - ff.GetHeight(g) - 4 * k;
+                SoftText(g, "Feels like", ff, soft, left, fy, StringAlignment.Near, k);
+                float lw = Gfx.Measure(g, "Feels like", ff) + 4 * k;
+                BigText(g, Fmt.Temp(n.FeelsLike), ff.Size * 1.1f, ff.Size, white, left + lw, fy - ff.Size * 0.08f, w, StringAlignment.Near, Gfx.Neon(C(80, 170, 255)));
+            }
             // Just the top: the hour-by-hour forecast is in the Weather pop-out.
         }
 

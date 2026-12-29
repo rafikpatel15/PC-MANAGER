@@ -259,7 +259,13 @@ namespace PCManager
             Gfx.StrokeRounded(g, chip, 7 * k, Gfx.A(210, Gfx.Lighten(edge, 0.3f)), 1f * k);
             Gfx.Icon(g, icon, chip, Color.White, 11.5f * k);
             float tx = (u.X + 36) * k, tw = (u.Width - 40) * k;
-            Gfx.TextFit(g, name, f.SmallBold, Color.White, tx, (u.Y + 6) * k, tw);
+            // A long name ("Living Room speaker") gets smaller until it fits on one line (the user
+            // picked shrink-to-fit on 2026-12-29); short names keep the normal size.
+            var nf = f.SmallBold;
+            float nw = Gfx.Measure(g, name, nf);
+            if (nw > tw) nf = Sized(Math.Max(nf.Size * 0.72f, nf.Size * tw / nw * 0.98f));
+            float ny = (u.Y + 6) * k + (f.SmallBold.GetHeight(g) - nf.GetHeight(g)) / 2;
+            Gfx.TextFit(g, name, nf, Color.White, tx, ny, tw);
             Gfx.TextFit(g, sub, f.Tiny, Color.FromArgb(220, 255, 255, 255), tx, (u.Y + 22) * k, tw);
 
             float by = (u.Bottom - 10) * k, bx = (u.X + 10) * k;

@@ -124,19 +124,45 @@ namespace PCManager.Downloads
 
         // ---- errors a person can act on ----
 
+        // Since 2026-12-30 the raw error is written to the log, and a mapped message ends with what the
+        // site actually said (shortened), so "needs you to be signed in" can be told apart from a bot check.
         public static string Friendly(string raw)
         {
             var e = raw ?? "";
             if (e == "Cancelled") return e;
+            if (e.Length > 0) Log.Info("yt-dlp: " + (e.Length > 600 ? e.Substring(0, 600) + "…" : e));
+            string said = SiteSaid(e);
+            string mapped = Mapped(e);
+            if (mapped == null)
+            {
+                e = Regex.Replace(e, @"^ERROR:\s*", "");
+                e = Regex.Replace(e, @"^\[[\w:]+\] [\w-]+: ", "");
+                return e.Length == 0 ? "Download failed" : e;
+            }
+            return said == null ? mapped : mapped + " The site said: " + said;
+        }
+
+        // The error line without yt-dlp's prefixes, the [site] id: part and its help text; at most 140 characters.
+        static string SiteSaid(string raw)
+        {
+            var line = (raw ?? "").Split('\n').Select(l => l.Trim()).LastOrDefault(l => l.StartsWith("ERROR:", StringComparison.Ordinal)) ?? "";
+            line = Regex.Replace(line, @"^ERROR:\s*", "");
+            line = Regex.Replace(line, @"^\[[\w:]+\] [\w-]+: ", "");
+            line = Regex.Replace(line, @"\s*(Use --cookies|See https?://|Also see).*$", "", RegexOptions.IgnoreCase).Trim();
+            if (line.Length == 0) return null;
+            return line.Length > 140 ? line.Substring(0, 140).TrimEnd() + "…" : line;
+        }
+
+        static string Mapped(string e)
+        {
             if (Regex.IsMatch(e, "DRM", RegexOptions.IgnoreCase)) return "This media is DRM-protected and can't be downloaded.";
             if (Regex.IsMatch(e, @"live (stream|event)|is_live|is live", RegexOptions.IgnoreCase)) return "Live streams can't be downloaded.";
             if (Regex.IsMatch(e, "Unsupported URL|No suitable extractor", RegexOptions.IgnoreCase)) return "No downloadable media found here. Play the video for a few seconds, then try again.";
             if (Regex.IsMatch(e, "HTTP Error 403", RegexOptions.IgnoreCase)) return "The site refused the download (403). Reload the page, play the media, then try again.";
             if (Regex.IsMatch(e, "HTTP Error 40[4]|HTTP Error 410", RegexOptions.IgnoreCase)) return "The media link expired. Reload the page and try again.";
+            if (Regex.IsMatch(e, "not a bot", RegexOptions.IgnoreCase)) return "The site asked to confirm you're not a bot. Play the video for a few seconds in the browser, reload, and try again.";
             if (Regex.IsMatch(e, "log ?in|sign ?in|cookies|members-only|private video", RegexOptions.IgnoreCase)) return "This media needs you to be signed in. Sign in on the site, reload, and try again.";
-            e = Regex.Replace(e, @"^ERROR:\s*", "");
-            e = Regex.Replace(e, @"^\[[\w:]+\] [\w-]+: ", "");
-            return e.Length == 0 ? "Download failed" : e;
+            return null;
         }
 
         // ---- finding the media ----

@@ -74,7 +74,8 @@ namespace PCManager
             catch (Exception ex) { Log.Error(ex); return new string[0]; }
         }
 
-        public static void Scan(JunkKind k, CancellationToken stop)
+        // quiet: don't log the folders it can't read (the PC tools health check scans on every open).
+        public static void Scan(JunkKind k, CancellationToken stop, bool quiet = false)
         {
             k.Found.Clear(); k.Size = 0; k.Files = 0;
             if (k.RecycleBin)
@@ -89,12 +90,12 @@ namespace PCManager
             {
                 if (stop.IsCancellationRequested) return;
                 if (!Directory.Exists(spot.Item1)) continue;
-                Walk(new DirectoryInfo(spot.Item1), spot.Item2, cutoff, k, stop);
+                Walk(new DirectoryInfo(spot.Item1), spot.Item2, cutoff, k, stop, quiet);
             }
             k.Scanned = true;
         }
 
-        static void Walk(DirectoryInfo dir, string pattern, DateTime cutoff, JunkKind k, CancellationToken stop)
+        static void Walk(DirectoryInfo dir, string pattern, DateTime cutoff, JunkKind k, CancellationToken stop, bool quiet)
         {
             if (stop.IsCancellationRequested) return;
             try
@@ -111,10 +112,10 @@ namespace PCManager
                 }
                 if (pattern != "*") return; // a pattern (thumbnail cache) is for that folder only
                 foreach (var d in dir.EnumerateDirectories())
-                    if ((d.Attributes & FileAttributes.ReparsePoint) == 0) Walk(d, pattern, cutoff, k, stop);
+                    if ((d.Attributes & FileAttributes.ReparsePoint) == 0) Walk(d, pattern, cutoff, k, stop, quiet);
             }
-            catch (UnauthorizedAccessException ex) { Log.Info("Junk: skipped (no access) " + ex.Message); } // a folder only an administrator can read: left alone
-            catch (IOException ex) { Log.Info("Junk: skipped " + ex.Message); }
+            catch (UnauthorizedAccessException ex) { if (!quiet) Log.Info("Junk: skipped (no access) " + ex.Message); } // a folder only an administrator can read: left alone
+            catch (IOException ex) { if (!quiet) Log.Info("Junk: skipped " + ex.Message); }
         }
 
         // Deletes what the scan found; returns bytes freed and how many files were skipped (in use, or need admin).

@@ -56,7 +56,7 @@ namespace PCManager
             long size = 0;
             foreach (var k in Junk.Kinds().Where(x => x.On && !x.RecycleBin))
             {
-                try { Junk.Scan(k, CancellationToken.None); size += k.Size; }
+                try { Junk.Scan(k, CancellationToken.None, true); size += k.Size; }
                 catch (Exception ex) { Log.Error(ex); }
                 k.Found.Clear();
             }

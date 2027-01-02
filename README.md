@@ -2,7 +2,7 @@
 
 One Windows app for everyday PC care: a live desktop monitor, a download manager that works with your browser, a music player, casting of all PC sound to Google speakers, and a set of PC tools: junk cleaner, uninstaller, network monitor and more.
 
-**Current version: 2.3.19** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
+**Current version: 2.3.20** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
 
 - Built on .NET Framework 4.8, which is already part of Windows 10 and 11, so there is nothing else to install.
 - It stays light: no background services, and parts like the Network monitor do nothing until you start them.
@@ -54,7 +54,7 @@ A tall dark-glass panel on the desktop with a royal-blue edge; every card on it 
 
 ### Pop-outs
 Click a card for more. Pop-outs never repeat what the card already shows.
-- **System:** a System details card (the processor, its rated speed and the memory installed), a slim CPU graph of the last minute with the highest CPU since PC Manager started and when, then memory and drives, with **Daily report** (the Today pop-out) and **Task Manager** buttons.
+- **System:** one card that opens on System details (the processor, its rated speed and the memory installed) and flips, when clicked, to a CPU graph of the last minute with the highest CPU since PC Manager started and when; then memory and drives, with **Daily report** (the Today pop-out) and **Task Manager** buttons.
 - **Network:** public IP, ping, a short data-used tile, the adapter and its link speed, plus six labelled buttons: Network monitor, DNS switcher, Speed test, Ping, Devices and Wi-Fi passwords.
 - **Power** (the power button): Sleep, Restart and Shut down, each asking first, and the **power timer** (see [Power timer](#power-timer)).
 - **Weather:** iPhone-style neon tiles: wind, humidity and air quality in one row, sunrise to sunset as one thin line, the next 8 hours, and the week ahead as a list with each day's chance of rain and a bar for its low and high.
@@ -259,6 +259,9 @@ To uninstall, use Windows' **Installed apps**. Your settings stay in `%APPDATA%\
 ## Version history
 
 Newest first. Every release adds its changes here, and features that are removed come out of the list above.
+
+### 2.3.20 · 2027-01-02
+- **System pop-out, one flip card:** System details and the CPU graph are one card. It opens on the processor and RAM; click it to flip over to the CPU use of the last minute (and back). The pop-out is shorter.
 
 ### 2.3.19 · 2027-01-02
 - **Narrower, not shorter:** the pop-outs keep 2.3.18's narrower width but are back to their full height and text size. Your pop-out size from before 2.3.18 is back.

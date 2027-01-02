@@ -2,7 +2,7 @@
 
 One Windows app for everyday PC care: a live desktop monitor, a download manager that works with your browser, a music player, casting of all PC sound to Google speakers, and a set of PC tools: junk cleaner, uninstaller, network monitor and more.
 
-**Current version: 2.3.17** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
+**Current version: 2.3.18** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
 
 - Built on .NET Framework 4.8, which is already part of Windows 10 and 11, so there is nothing else to install.
 - It stays light: no background services, and parts like the Network monitor do nothing until you start them.
@@ -259,6 +259,9 @@ To uninstall, use Windows' **Installed apps**. Your settings stay in `%APPDATA%\
 ## Version history
 
 Newest first. Every release adds its changes here, and features that are removed come out of the list above.
+
+### 2.3.18 · 2027-01-02
+- **Smaller pop-outs:** every pop-out is 25% smaller (narrower and shorter, text included), closer to the widget's size. Your chosen pop-out size is carried over, 25% smaller. Change it any time: right-click the widget › Pop-out size.
 
 ### 2.3.17 · 2027-01-02
 - **Real transfer speed:** the widget, taskbar strip, tray, Network pop-out and Network monitor show how much data really moves each second, in KB/s and MB/s (like a file download), instead of network bits (Mbps). The Speed test stays in Mbps.

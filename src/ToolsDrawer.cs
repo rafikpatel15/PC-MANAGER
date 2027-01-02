@@ -38,7 +38,7 @@ namespace PCManager
             public RectangleF Rect;
         }
 
-        const float W = 344, Pad = 12, Gap = 6, HeadH = 20, TileH = 44, TileGap = 8, IssueH = 26;
+        const float W = 258, Pad = 12, Gap = 6, HeadH = 20, TileH = 44, TileGap = 8, IssueH = 26;
         const int RingPart = 100, GearPart = 101, IssuePart = 200;
         List<Group> groups = new List<Group>();
         List<Btn> btns = new List<Btn>();
@@ -164,8 +164,19 @@ namespace PCManager
                     Gfx.StrokeRounded(g, chip, 7 * k, Gfx.A(220, Gfx.Lighten(edge, 0.3f)), 1f * k);
                     Gfx.Icon(g, b.Glyph, chip, Color.White, 13 * k);
                     float tx = u.X + 40, tw = u.Width - 40 - 4;
-                    Gfx.TextFit(g, b.Label, f.SmallBold, Color.White, tx * k, (u.Y + 6) * k, tw * k);
-                    float lw = Math.Min(Gfx.Measure(g, b.Label, f.SmallBold), tw * k);
+                    // A long name shrinks to fit (down to 72%) before it is cut.
+                    float fullW = Gfx.Measure(g, b.Label, f.SmallBold), room = (tw - (b.New ? 34 : 0)) * k, lw;
+                    if (fullW <= room)
+                    {
+                        Gfx.TextFit(g, b.Label, f.SmallBold, Color.White, tx * k, (u.Y + 6) * k, tw * k);
+                        lw = fullW;
+                    }
+                    else
+                        using (var lf = new Font(f.SmallBold.FontFamily, f.SmallBold.Size * Math.Max(0.72f, room / fullW), f.SmallBold.Style, f.SmallBold.Unit))
+                        {
+                            Gfx.TextFit(g, b.Label, lf, Color.White, tx * k, (u.Y + 6) * k + (f.SmallBold.GetHeight(g) - lf.GetHeight(g)) / 2, tw * k);
+                            lw = Math.Min(Gfx.Measure(g, b.Label, lf), tw * k);
+                        }
                     if (b.New)
                     {
                         // A small NEW badge after the name.

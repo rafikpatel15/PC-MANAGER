@@ -20,9 +20,9 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyDescription("PC Manager")]
 [assembly: System.Reflection.AssemblyCompany("INNOVATION HUB")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (c) 2026 Rafik Patel. MIT License.")]
-[assembly: System.Reflection.AssemblyVersion("2.3.16.0")]
-[assembly: System.Reflection.AssemblyFileVersion("2.3.16.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("2.3.16")] // shown by the installer and About
+[assembly: System.Reflection.AssemblyVersion("2.3.17.0")]
+[assembly: System.Reflection.AssemblyFileVersion("2.3.17.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("2.3.17")] // shown by the installer and About
 
 namespace PCManager
 {
@@ -82,17 +82,12 @@ namespace PCManager
 
         public static string Rate(double bytesPerSec) { string n, u; RateParts(bytesPerSec, out n, out u); return n + " " + u; }
 
-        // Network speed the way Task Manager shows it: bits per second, 1000-based, from Kbps up
-        // ("0 Kbps", "8.0 Kbps", "136 Kbps", "56.2 Mbps", "1.2 Gbps"). File downloads keep Rate (MB/s).
-        public static string NetRate(double bytesPerSec) { string n, u; NetRateParts(bytesPerSec, out n, out u); return n + " " + u; }
-        public static void NetRateParts(double bytesPerSec, out string number, out string unit)
-        {
-            double v = Math.Max(0, bytesPerSec) * 8 / 1000;
-            unit = "Kbps";
-            if (v >= 999.5) { v /= 1000; unit = "Mbps"; }
-            if (v >= 999.5) { v /= 1000; unit = "Gbps"; }
-            number = v == 0 ? "0" : v.ToString(v < 100 ? "0.0" : "0");
-        }
+        // Live network speed (widget, taskbar strip, tray, Network pop-out and monitor): the real
+        // transfer speed in bytes per second, like a file download ("230 KB/s", "25.3 MB/s"); the user
+        // asked on 2027-01-02 (Task Manager-style Kbps/Mbps bits from 2026-12-26 until then). The
+        // Speed test keeps Mbps, as internet plans are sold in it.
+        public static string NetRate(double bytesPerSec) { return Rate(bytesPerSec); }
+        public static void NetRateParts(double bytesPerSec, out string number, out string unit) { RateParts(bytesPerSec, out number, out unit); }
 
         // A speed split into its number and unit, e.g. "13.4" and "KB/s".
         // Speeds start at KB/s ("0.4 KB/s", not "417 B/s"), so the unit doesn't jump about when quiet.

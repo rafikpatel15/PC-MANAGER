@@ -2,7 +2,7 @@
 
 One Windows app for everyday PC care: a live desktop monitor, a download manager that works with your browser, a music player, casting of all PC sound to Google speakers, and a set of PC tools: junk cleaner, uninstaller, network monitor and more.
 
-**Current version: 2.3.16** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
+**Current version: 2.3.17** · [Download the latest setup](https://github.com/rafikpatel15/PC-MANAGER/releases/latest) · Windows 10 / 11 · MIT License
 
 - Built on .NET Framework 4.8, which is already part of Windows 10 and 11, so there is nothing else to install.
 - It stays light: no background services, and parts like the Network monitor do nothing until you start them.
@@ -45,7 +45,7 @@ A tall dark-glass panel on the desktop with a royal-blue edge; every card on it 
 
 ### Taskbar only
 - One teal glass bar drawn inside the Windows taskbar, just left of the tray, split into sections by thin lines. Each section has a small label over a big reading (CPU in orange, turning red when busy).
-- Network: the download speed large, the upload small under it, and tiny Kbps / Mbps / Gbps units.
+- Network: the download speed large, the upload small under it, and tiny KB/s / MB/s units.
 - Pick the sections in **Settings > Widgets > Taskbar monitor**: CPU, Memory, Network, Weather, Disk space, Battery, Ping and Up time.
 - Three bar sizes: Small (reading only), Medium (label over the reading) and Large. Four text sizes: Small, Normal, Large and Extra large.
 - Left-click shows or hides the widget. Right-click opens its menu.
@@ -200,7 +200,7 @@ Open them from the buttons in the Network pop-out.
 - **Ping:** a live ping graph.
 - **Devices:** who is on your network, with as much as can be found out about each device.
 - **Wi-Fi:** the Wi-Fi passwords this PC has saved.
-- **Speed test:** Cloudflare's public speed server, 6 connections at once like the big speed tests. The start-up is left out and the result is the 90th percentile of the 1-second speeds, shown in Mbps, the same unit as the widget and Task Manager. Uses up to 300 MB.
+- **Speed test:** Cloudflare's public speed server, 6 connections at once like the big speed tests. The start-up is left out and the result is the 90th percentile of the 1-second speeds, shown in Mbps, the unit internet plans are sold in. Uses up to 300 MB.
 - **Network monitor:** Does nothing until you press Start. Then it shows a live download/upload graph, the apps that are online, and each app's connections: site, company, IP, what the port is for, count, time and state. It also has Show closed, search and a details line.
 - **DNS switcher:** Shows the DNS each connected adapter uses, and switches to Automatic, Cloudflare (1.1.1.1), Google (8.8.8.8), Quad9, Cloudflare Family or your own. **Test speed** times each one and marks the fastest; **Flush DNS** empties Windows' DNS cache. Windows asks for administrator rights once per switch.
 
@@ -259,6 +259,11 @@ To uninstall, use Windows' **Installed apps**. Your settings stay in `%APPDATA%\
 ## Version history
 
 Newest first. Every release adds its changes here, and features that are removed come out of the list above.
+
+### 2.3.17 · 2027-01-02
+- **Real transfer speed:** the widget, taskbar strip, tray, Network pop-out and Network monitor show how much data really moves each second, in KB/s and MB/s (like a file download), instead of network bits (Mbps). The Speed test stays in Mbps.
+- **Download speed follows the moment:** it's the last second's speed, like Task Manager, instead of a 3-second average that lagged behind and kept showing a download for 2 seconds after it ended.
+- **Darker tiles:** every tile is a shade darker, so the text stands out more.
 
 ### 2.3.16 · 2026-12-30
 - **Download menu:** when a site refuses to list qualities, the message now ends with what the site actually said, and a bot check ("confirm you're not a bot") gets its own advice instead of "sign in". The full error is saved in PC Manager's log.

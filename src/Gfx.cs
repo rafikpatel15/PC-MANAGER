@@ -218,7 +218,7 @@ namespace PCManager
         {
             float h = c.GetHue(), s = c.GetSaturation(), l = c.GetBrightness();
             if (s < 0.12f) return Mix(c, Color.Black, 0.3f);
-            return FromHsl(h, Math.Max(0.45f, Math.Min(0.75f, s)), Math.Max(0.22f, Math.Min(0.33f, l * 0.8f)), c.A);
+            return FromHsl(h, Math.Max(0.45f, Math.Min(0.75f, s)), Math.Max(0.18f, Math.Min(0.27f, l * 0.68f)), c.A); // darker on 2027-01-02 (the user: like mockup 26)
         }
 
         static Color FromHsl(float h, float s, float l, int alpha)
@@ -247,7 +247,7 @@ namespace PCManager
                 // A deep jewel shade of the colour, darker at the bottom, so white text reads easily.
                 var jewel = Jewel(inside);
                 var top = hot ? Lighten(jewel, 0.07f) : jewel;
-                using (var b = new LinearGradientBrush(RectangleF.Inflate(r, 1, 1), top, Mix(jewel, Color.Black, 0.6f), LinearGradientMode.ForwardDiagonal))
+                using (var b = new LinearGradientBrush(RectangleF.Inflate(r, 1, 1), top, Mix(jewel, Color.Black, 0.66f), LinearGradientMode.ForwardDiagonal))
                     g.FillPath(b, path);
                 var state = g.Save();
                 g.SetClip(path);

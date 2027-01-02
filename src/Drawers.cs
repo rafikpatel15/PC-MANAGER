@@ -34,6 +34,28 @@ namespace PCManager
         protected virtual void Opening() { }
         // Starts the smooth redraw (it runs while Animated says so), e.g. for a tile flipping over.
         protected void StartLive() { if (Visible && !live.Enabled) live.Start(); }
+        const double FlipSeconds = 0.4;
+
+        // A tile turning over top to bottom: it folds flat showing the old face, then opens showing
+        // the new one. A small arrow in its corner says it can be flipped.
+        protected void Flip(Graphics g, float k, RectangleF u, ref Stopwatch flip, bool back, bool hot,
+                  Action<Graphics, float, RectangleF, bool> front, Action<Graphics, float, RectangleF, bool> rear)
+        {
+            double t = flip == null ? 1 : Math.Min(1, flip.Elapsed.TotalSeconds / FlipSeconds);
+            if (t >= 1) flip = null;
+            bool showBack = t >= 0.5 ? back : !back;
+            float sy = (float)Math.Abs(Math.Cos(Math.PI * t));
+            if (sy < 0.03f) return;
+            var state = g.Save();
+            float cy = (u.Y + u.Height / 2) * k;
+            g.TranslateTransform(0, cy);
+            g.ScaleTransform(1, sy);
+            g.TranslateTransform(0, -cy);
+            (showBack ? rear : front)(g, k, u, hot);
+            Gfx.Icon(g, "", S(new RectangleF(u.Right - 22, u.Y + 5, 16, 16), k), Color.FromArgb(hot ? 255 : 190, 255, 255, 255), 10 * k);
+            g.Restore(state);
+        }
+
 
         protected Drawer(MonitorApp app) : base(app)
         {
@@ -996,7 +1018,6 @@ namespace PCManager
         static readonly string[] ToolIcons = { "\uE9D2", "\uE774", "\uEC4A", "\uE968", "\uE772", "\uE701" };
         static readonly Color[] ToolColors = { TCyan, TTeal, TOrange, TGreen, TBlue, TViolet };
         static readonly int[] ToolPage = { -1, -2, 3, 0, 1, 2 }; // NetToolsWindow page; -1 Network monitor, -2 DNS switcher
-        const double FlipSeconds = 0.4;
 
         // Download is mint/ocean and upload amber everywhere (the widget's Network card too).
         static readonly Color DownLine = Color.FromArgb(120, 255, 185), UpLine = Color.FromArgb(255, 196, 80);
@@ -1108,26 +1129,6 @@ namespace PCManager
             }
             Gfx.TextFit(g, "Counted while PC Manager runs.", f.Tiny, Gfx.InkSoft, (Pad + 2) * k, (FootY + 6) * k, (W - 2 * Pad - 76 - 8) * k);
             PillButton(g, k, ResetRect, "Reset", TRed, hotPart == ResetPart);
-        }
-
-        // A tile turning over top to bottom: it folds flat showing the old face, then opens showing
-        // the new one. A small arrow in its corner says it can be flipped.
-        void Flip(Graphics g, float k, RectangleF u, ref Stopwatch flip, bool back, bool hot,
-                  Action<Graphics, float, RectangleF, bool> front, Action<Graphics, float, RectangleF, bool> rear)
-        {
-            double t = flip == null ? 1 : Math.Min(1, flip.Elapsed.TotalSeconds / FlipSeconds);
-            if (t >= 1) flip = null;
-            bool showBack = t >= 0.5 ? back : !back;
-            float sy = (float)Math.Abs(Math.Cos(Math.PI * t));
-            if (sy < 0.03f) return;
-            var state = g.Save();
-            float cy = (u.Y + u.Height / 2) * k;
-            g.TranslateTransform(0, cy);
-            g.ScaleTransform(1, sy);
-            g.TranslateTransform(0, -cy);
-            (showBack ? rear : front)(g, k, u, hot);
-            Gfx.Icon(g, "", S(new RectangleF(u.Right - 22, u.Y + 5, 16, 16), k), Color.FromArgb(hot ? 255 : 190, 255, 255, 255), 10 * k);
-            g.Restore(state);
         }
 
         void DrawLocal(Graphics g, float k, RectangleF u, bool hot)
@@ -1259,13 +1260,14 @@ namespace PCManager
     // From the CPU card. Since 2026-12-29 (the user's concept, mockup 17): a cyan System details card
     // (the processor's name, its rated speed and the memory installed), a slim violet CPU graph of
     // the last minute with the session's peak (the user dropped the 1 min / 1 hour / 1 day buttons
-    // the same day), then memory in use and each fixed drive's free space, with the
+    // the same day). Since 2027-01-02 (mockup 29) those two are one card that opens on the details and
+    // flips to the CPU graph (taller) on a click, like the Network pop-out's tiles. Then memory in use and each fixed drive's free space, with the
     // Daily report and Task Manager buttons. No per-core use (the user didn't want it). The Full face
     // already shows the CPU now and the up time, so there are no tiles for those. Redrawn once a second.
     class SystemDrawer : Drawer
     {
         const float W = 270, Pad = 14, Gap = 8, Row1 = 44, HeadH = 76, GraphH = 112, MemH = 84, DriveH = 88;
-        const int TaskPart = 1, ReportPart = 2;
+        const int TaskPart = 1, ReportPart = 2, CardPart = 3;
         static readonly Color[] DriveColors = { TOrange, TPink, TGreen, TViolet, TGold, TRed };
         static readonly Color CpuLine = Color.FromArgb(90, 184, 228);
 
@@ -1278,10 +1280,12 @@ namespace PCManager
         List<SystemInfo.Drive> drives { get { return app.Data.Drives; } }
 
         static float Half { get { return (W - 2 * Pad - Gap) / 2; } }
-        static RectangleF HeadRect { get { return new RectangleF(Pad, Row1, W - 2 * Pad, HeadH); } }
-        static RectangleF GraphRect { get { return new RectangleF(Pad, Row1 + HeadH + Gap, W - 2 * Pad, GraphH); } }
-        static float MemTop { get { return GraphRect.Bottom + Gap; } }
-        static float DrivesTop { get { return MemTop + MemH + Gap; } }
+        // One card: the system details, flipped over by a click to the CPU graph (taller).
+        bool showCpu;
+        Stopwatch flipCpu;
+        RectangleF CardRect { get { return new RectangleF(Pad, Row1, W - 2 * Pad, showCpu ? GraphH : HeadH); } }
+        float MemTop { get { return CardRect.Bottom + Gap; } }
+        float DrivesTop { get { return MemTop + MemH + Gap; } }
         float FootY { get { int rows = Math.Max(1, (drives.Count + 1) / 2); return DrivesTop + rows * (DriveH + Gap) + 2; } }
         float H { get { return FootY + 28 + Pad; } }
         RectangleF TaskRect { get { return new RectangleF(W - Pad - 128, FootY, 128, 28); } }
@@ -1290,7 +1294,13 @@ namespace PCManager
 
         protected override SizeF BaseSize { get { return new SizeF(W, H); } }
 
-        protected override void Opened() { }
+        protected override bool Animated { get { return flipCpu != null; } }
+
+        // It opens on the system details.
+        protected override void Opened() { showCpu = false; flipCpu = null; }
+
+        // For --snapshot: the card on its CPU side, or not.
+        public void ShowCpu(bool on) { showCpu = on; flipCpu = null; }
 
         // Looked at again just before it opens, so it opens at the right height.
         protected override void Opening() { app.Data.RefreshDrives(true); }
@@ -1298,6 +1308,7 @@ namespace PCManager
         protected override int PartAt(PointF u)
         {
             if (TaskRect.Contains(u)) return TaskPart;
+            if (CardRect.Contains(u)) return CardPart;
             return ReportRect.Contains(u) ? ReportPart : -1;
         }
 
@@ -1305,6 +1316,7 @@ namespace PCManager
         {
             if (part == TaskPart) { app.CloseDrawers(); MonitorApp.Open("taskmgr.exe"); }
             else if (part == ReportPart) { app.CloseDrawers(); app.ToggleToday(); }
+            else if (part == CardPart) { showCpu = !showCpu; flipCpu = Stopwatch.StartNew(); StartLive(); Follow(true); }
         }
 
         protected override void Draw(Graphics g, float k)
@@ -1315,8 +1327,7 @@ namespace PCManager
             DrawClose(g, k);
             Gfx.Text(g, "System", f.Title, Gfx.Ink, (Pad + 4) * k, (Pad - 3) * k);
 
-            DrawDetails(g, k);
-            DrawCpu(g, k, d);
+            Flip(g, k, CardRect, ref flipCpu, showCpu, hotPart == CardPart, DrawDetails, DrawCpu);
 
             // Memory.
             var mem = new RectangleF(Pad, MemTop, W - 2 * Pad, MemH);
@@ -1354,10 +1365,9 @@ namespace PCManager
         }
 
         // The System details card: a processor chip, the name, and pills for the speed and memory.
-        void DrawDetails(Graphics g, float k)
+        void DrawDetails(Graphics g, float k, RectangleF u, bool hot)
         {
-            var u = HeadRect;
-            Tile(g, k, u, TCyan);
+            Tile(g, k, u, TCyan, hot);
             var edge = Gfx.Neon(TCyan);
             var chip = S(new RectangleF(u.X + 12, u.Y + (u.Height - 44) / 2, 44, 44), k);
             Gfx.StrokeRounded(g, RectangleF.Inflate(chip, 1.5f * k, 1.5f * k), 11.5f * k, Gfx.A(70, edge), 2f * k);
@@ -1388,10 +1398,10 @@ namespace PCManager
         }
 
         // The CPU graph: the use now, glowing, the session's peak, and the last minute.
-        void DrawCpu(Graphics g, float k, MonitorData d)
+        void DrawCpu(Graphics g, float k, RectangleF u, bool hot)
         {
-            var u = GraphRect;
-            Tile(g, k, u, TViolet);
+            var d = app.Data;
+            Tile(g, k, u, TViolet, hot);
             TileLabel(g, k, u, "CPU · last minute");
 
             string now = Math.Round(d.CpuNow) + "%";

@@ -53,6 +53,9 @@ namespace PCManager
                     var layoutWas = Settings.Layout;
                     Settings.Layout = FaceLayout.Full;
                     Save(sysDrawer.DrawForSnapshot(PopupK), "system-full.png");
+                    sysDrawer.ShowCpu(true);
+                    Save(sysDrawer.DrawForSnapshot(PopupK), "system-cpu.png");
+                    sysDrawer.ShowCpu(false);
                     Save(netDrawer.DrawForSnapshot(PopupK), "network-full.png");
                     Save(wxDrawer.DrawForSnapshot(PopupK), "weather-full.png");
                     Settings.Layout = layoutWas;

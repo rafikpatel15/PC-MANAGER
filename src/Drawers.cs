@@ -646,8 +646,8 @@ namespace PCManager
     // bar for where the day sits in the week, and the high. Click for the full forecast on weather.com.
     class WeatherDrawer : Drawer
     {
-        const float W = 430, Pad = 14, PillH = 30, RainH = 30, InfoH = 62, SunH = 30, HoursH = 76, RowH = 27, Gap = 8;
-        const int DayCount = 7, HourCount = 8, SunPart = 1, WeekPart = 3, InfoPart = 10;
+        const float W = 322, Pad = 14, PillH = 30, RainH = 30, InfoH = 62, SunH = 30, HoursH = 76, RowH = 27, Gap = 8;
+        const int DayCount = 7, HourCount = 6, SunPart = 1, WeekPart = 3, InfoPart = 10;
 
         static readonly Color Pink = Color.FromArgb(255, 60, 170), Violet = Color.FromArgb(170, 80, 255), Blue = Color.FromArgb(40, 170, 255);
         static readonly Color Accent = Palette.WeatherCard, RainLight = Color.FromArgb(150, 215, 255),
@@ -834,20 +834,8 @@ namespace PCManager
             float vw = Gfx.Measure(g, value, vf), room = (u.Width - 20) * k;
             if (vw > room) vf = Sized(Math.Max(11 * k, 19 * k * room / vw));
             Glowing(g, value, vf, Color.White, Gfx.Neon(c), (u.X + 10) * k, (u.Y + 19) * k);
-            if (i == 2 && sub != null)
-            {
-                // The air's word as a pill beside the number.
-                var pf = Sized(10 * k);
-                float px = (u.X + 10) * k + Gfx.Measure(g, value, vf) + 6 * k, ph = 16 * k, pwid = Gfx.Measure(g, sub, pf) + 12 * k;
-                var pr = new RectangleF(px, (u.Y + 24) * k, Math.Min(pwid, u.Right * k - 6 * k - px), ph);
-                if (pr.Width > 18 * k)
-                {
-                    Gfx.FillRounded(g, pr, ph / 2, Color.FromArgb(46, 255, 255, 255));
-                    Gfx.StrokeRounded(g, pr, ph / 2, Gfx.A(210, Gfx.Neon(c)), 1.1f * k);
-                    Gfx.TextFit(g, sub, pf, Color.White, pr.X + 6 * k, pr.Y + (ph - pf.GetHeight(g)) / 2, pr.Width - 10 * k);
-                }
-            }
-            else if (sub != null)
+            // A line under the number (wind direction, the air's word): the narrow tiles have no room for a pill.
+            if (sub != null)
                 Gfx.TextFit(g, sub, f.Tiny, Color.FromArgb(230, 255, 255, 255), (u.X + 10) * k, (u.Bottom - 18) * k, (u.Width - 20) * k);
         }
 
@@ -1000,7 +988,7 @@ namespace PCManager
     // over when clicked and back when clicked again. It's redrawn once a second while open.
     class NetworkDrawer : Drawer
     {
-        const float W = 300, Pad = 14, Gap = 8, Row1 = 44, IpH = 72, ToolH = 50;
+        const float W = 225, Pad = 14, Gap = 8, Row1 = 44, IpH = 72, ToolH = 50;
         const int ResetPart = 1, AddrPart = 2, UsedPart = 3, LinkPart = 4, ToolPart = 10; // ToolPart + 0..5
 
         // Two rows of labelled buttons since 2026-12-27, when the Network monitor and DNS switcher left PC tools.
@@ -1118,7 +1106,7 @@ namespace PCManager
                 for (int li = 0; li < lines.Length; li++)
                     Gfx.TextFit(g, lines[li], f.Tiny, Color.White, r.X + 2 * k, top + iconH + li * lh, r.Width - 4 * k, StringAlignment.Center);
             }
-            Gfx.Text(g, "Counted while PC Manager runs.", f.Tiny, Gfx.InkSoft, (Pad + 2) * k, (FootY + 6) * k);
+            Gfx.TextFit(g, "Counted while PC Manager runs.", f.Tiny, Gfx.InkSoft, (Pad + 2) * k, (FootY + 6) * k, (W - 2 * Pad - 76 - 8) * k);
             PillButton(g, k, ResetRect, "Reset", TRed, hotPart == ResetPart);
         }
 
@@ -1276,7 +1264,7 @@ namespace PCManager
     // already shows the CPU now and the up time, so there are no tiles for those. Redrawn once a second.
     class SystemDrawer : Drawer
     {
-        const float W = 360, Pad = 14, Gap = 8, Row1 = 44, HeadH = 76, GraphH = 112, MemH = 84, DriveH = 88;
+        const float W = 270, Pad = 14, Gap = 8, Row1 = 44, HeadH = 76, GraphH = 112, MemH = 84, DriveH = 88;
         const int TaskPart = 1, ReportPart = 2;
         static readonly Color[] DriveColors = { TOrange, TPink, TGreen, TViolet, TGold, TRed };
         static readonly Color CpuLine = Color.FromArgb(90, 184, 228);
@@ -1356,7 +1344,7 @@ namespace PCManager
                 Tile(g, k, u, full >= 0.9 ? TRed : DriveColors[i % DriveColors.Length]);
                 TileLabel(g, k, u, dr.Name + (string.IsNullOrEmpty(dr.Label) ? "" : "  " + dr.Label));
                 Big(g, Fmt.Bytes(dr.Free) + " free", 20 * k, 12 * k, Color.White, (u.X + 10) * k, (u.Y + 24) * k, (u.Width - 20) * k);
-                Gfx.TextFit(g, "of " + Fmt.Bytes(dr.Total) + "  ·  " + Math.Round(full * 100) + "% used", f.Tiny, Color.FromArgb(230, 255, 255, 255),
+                Gfx.TextFit(g, "of " + Fmt.Bytes(dr.Total) + " · " + Math.Round(full * 100) + "%", f.Tiny, Color.FromArgb(230, 255, 255, 255),
                             (u.X + 10) * k, (u.Y + 52) * k, (u.Width - 20) * k);
                 TileBar(g, k, u, full);
             }

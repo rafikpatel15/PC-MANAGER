@@ -14,7 +14,7 @@ namespace PCManager
     // out the same day: the face's Volume card is the one volume control.
     sealed class SpeakersDrawer : Drawer
     {
-        const float W = 360, Pad = 14, Gap = 8, LineH = 20, VolH = 30, TileH = 70, NoteH = 30, OptH = 30, LabelH = 22;
+        const float W = 270, Pad = 14, Gap = 8, LineH = 20, VolH = 30, TileH = 70, NoteH = 30, OptH = 30, LabelH = 22;
         const int ScanPart = 1, VolumePart = 2, LibraryPart = 3, PcRow = 10, SpeakerRow = 20, OptMute = 40, OptVideo = 41, OptSilence = 42, OptResume = 43, MinutesPart = 44;
         const int MaxRows = 6;
         // The tiles that aren't playing, in turn (shown a little duller).
@@ -50,9 +50,9 @@ namespace PCManager
         float H { get { return OptY + 4 * OptH + Pad; } }
         protected override SizeF BaseSize { get { return new SizeF(W, H); } }
 
-        RectangleF ScanRect { get { return new RectangleF(W - 44 - 74, 12, 74, 22); } }
+        RectangleF ScanRect { get { return new RectangleF(W - 44 - 58, 12, 58, 22); } }
         // The music library (its own window): casting and the library live together here.
-        RectangleF LibraryRect { get { return new RectangleF(W - 44 - 74 - 6 - 84, 12, 84, 22); } }
+        RectangleF LibraryRect { get { return new RectangleF(W - 44 - 58 - 6 - 34, 12, 34, 22); } }
         RectangleF VolTrack { get { return new RectangleF(Pad + 112, VolY + 11, W - 2 * Pad - 112 - 44, 8); } }
         RectangleF RowRect(int i)
         {
@@ -159,8 +159,8 @@ namespace PCManager
             Gfx.GlassPanel(g, new RectangleF(0.5f * k, 0.5f * k, W * k - k, H * k - k), 18 * k, k, Edge, Palette.EdgeC, Palette.EdgeB, Color.Empty);
             DrawClose(g, k);
             Gfx.Text(g, "Speakers", f.Title, Gfx.Ink, (Pad + 4) * k, (Pad - 3) * k);
-            PillButton(g, k, LibraryRect, "\u266B  Library", TPink, hotPart == LibraryPart);
-            PillButton(g, k, ScanRect, C.Scanning ? "Scanning…" : "Scan", C.Scanning ? Gfx.Mix(TViolet, Color.Gray, 0.45f) : TViolet, hotPart == ScanPart);
+            PillButton(g, k, LibraryRect, "\u266B", TPink, hotPart == LibraryPart);
+            PillButton(g, k, ScanRect, C.Scanning ? "…" : "Scan", C.Scanning ? Gfx.Mix(TViolet, Color.Gray, 0.45f) : TViolet, hotPart == ScanPart);
 
             var line = StatusLine;
             if (line != null)

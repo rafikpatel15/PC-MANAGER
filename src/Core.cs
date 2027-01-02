@@ -20,9 +20,9 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyDescription("PC Manager")]
 [assembly: System.Reflection.AssemblyCompany("INNOVATION HUB")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright (c) 2026 Rafik Patel. MIT License.")]
-[assembly: System.Reflection.AssemblyVersion("2.3.17.0")]
-[assembly: System.Reflection.AssemblyFileVersion("2.3.17.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("2.3.17")] // shown by the installer and About
+[assembly: System.Reflection.AssemblyVersion("2.3.18.0")]
+[assembly: System.Reflection.AssemblyFileVersion("2.3.18.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("2.3.18")] // shown by the installer and About
 
 namespace PCManager
 {
@@ -263,7 +263,8 @@ namespace PCManager
 
         public const int MaxButtons = 6;
         public const float MinSize = 0.35f, MaxSize = 2.2f;
-        public static readonly float[] SizeSteps = { 0.8f, 1f, 1.25f, 1.5f };
+        // The Pop-out size menu. 25% smaller since 2027-01-02 (the user: "too wide"; was 0.8/1/1.25/1.5).
+        public static readonly float[] SizeSteps = { 0.6f, 0.75f, 1f, 1.25f };
         public static readonly string[] SizeNames = { "Small", "Normal", "Large", "Extra large" };
 
         public int X = int.MinValue, Y = int.MinValue; // int.MinValue = not placed yet
@@ -466,6 +467,10 @@ namespace PCManager
                             if (double.TryParse(v, NumberStyles.Float, Inv, out d) && !double.IsNaN(d)) s.Size = (float)Math.Max(MinSize, Math.Min(MaxSize, d));
                             break;
                         case "PopupSize":
+                            // Saved before 2.3.18: made 25% smaller once, unless PopupScale (the new key) is also there.
+                            if (double.TryParse(v, NumberStyles.Float, Inv, out d) && float.IsNaN(s.PopupSize)) s.PopupSize = (float)Math.Max(MinSize, Math.Min(MaxSize, d * 0.75));
+                            break;
+                        case "PopupScale":
                             if (double.TryParse(v, NumberStyles.Float, Inv, out d)) s.PopupSize = (float)Math.Max(MinSize, Math.Min(MaxSize, d));
                             break;
                         case "TopMost": if (bool.TryParse(v, out b)) s.TopMost = b; break;
@@ -590,7 +595,7 @@ namespace PCManager
             if (ReadOnly) return;
             var lines = new List<string>
             {
-                "X=" + X, "Y=" + Y, "WidgetSize=" + Size.ToString("0.###", Inv), "PopupSize=" + PopupSizeOrDefault.ToString("0.###", Inv), "TopMost=" + TopMost, "Opacity=" + OpacityPercent,
+                "X=" + X, "Y=" + Y, "WidgetSize=" + Size.ToString("0.###", Inv), "PopupScale=" + PopupSizeOrDefault.ToString("0.###", Inv), "TopMost=" + TopMost, "Opacity=" + OpacityPercent,
                 "NetAdapter=" + NetAdapterId,
                 "WeatherName=" + WeatherName,
             };

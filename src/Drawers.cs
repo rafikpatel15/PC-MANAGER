@@ -36,6 +36,20 @@ namespace PCManager
         protected void StartLive() { if (Visible && !live.Enabled) live.Start(); }
         const double FlipSeconds = 0.4;
 
+        // Text with a glow of its colour round it (the readings that should pop).
+        protected static void Glowing(Graphics g, string s, Font f, Color c, Color glow, float x, float y, StringAlignment align = StringAlignment.Near)
+        {
+            float rr = Math.Max(1.2f, f.Size / 16);
+            for (int i = 0; i < 8; i++)
+            {
+                double a = i * Math.PI / 4;
+                Gfx.Text(g, s, f, Gfx.A(55, glow), x + (float)Math.Cos(a) * rr, y + (float)Math.Sin(a) * rr, align);
+            }
+            Gfx.Text(g, s, f, Color.FromArgb(c.A / 2, 0, 0, 0), x, y + Math.Max(1, f.Size / 16), align);
+            Gfx.Text(g, s, f, c, x, y, align);
+        }
+
+
         // A tile turning over top to bottom: it folds flat showing the old face, then opens showing
         // the new one. A small arrow in its corner says it can be flipped.
         protected void Flip(Graphics g, float k, RectangleF u, ref Stopwatch flip, bool back, bool hot,
@@ -175,31 +189,8 @@ namespace PCManager
             }
         }
 
-        // The 1 min / 1 hour / 1 day buttons at a tile's top right (parts RangePart + 0..2).
+        // The 1 min / 1 hour / 1 day buttons (parts RangePart + 0..2).
         protected const int RangePart = 50;
-        protected static RectangleF RangeRect(RectangleF tile, int i)
-        {
-            const float w = 44, h = 18, gap = 4;
-            return new RectangleF(tile.Right - 8 - (3 - i) * w - (2 - i) * gap, tile.Y + 6, w, h);
-        }
-
-        protected int RangeAt(RectangleF tile, PointF u)
-        {
-            for (int i = 0; i < 3; i++) if (RangeRect(tile, i).Contains(u)) return RangePart + i;
-            return -1;
-        }
-
-        protected void DrawRange(Graphics g, float k, RectangleF tile, Color c)
-        {
-            for (int i = 0; i < 3; i++)
-            {
-                var r = S(RangeRect(tile, i), k);
-                bool on = app.Settings.HistoryRange == i, hot = hotPart == RangePart + i;
-                using (var p = Gfx.Rounded(r, r.Height / 2))
-                using (var b = new SolidBrush(on ? Color.White : Color.FromArgb(hot ? 90 : 55, 0, 0, 0))) g.FillPath(b, p);
-                Gfx.Text(g, Series.Names[i], fonts.Tiny, on ? Gfx.Mix(c, Color.Black, 0.25f) : Color.White, r.X + r.Width / 2, r.Y + (r.Height - fonts.Tiny.GetHeight(g)) / 2, StringAlignment.Center);
-            }
-        }
 
         // A rounded pill button (Task Manager, Reset).
         protected void PillButton(Graphics g, float k, RectangleF u, string text, Color c, bool hot)
@@ -813,19 +804,6 @@ namespace PCManager
             using (var pen = new Pen(c, (hot ? 2.4f : 2f) * k)) g.DrawPath(pen, path);
         }
 
-        // Text with a glow of its colour round it (the readings that should pop).
-        static void Glowing(Graphics g, string s, Font f, Color c, Color glow, float x, float y, StringAlignment align = StringAlignment.Near)
-        {
-            float rr = Math.Max(1.2f, f.Size / 16);
-            for (int i = 0; i < 8; i++)
-            {
-                double a = i * Math.PI / 4;
-                Gfx.Text(g, s, f, Gfx.A(55, glow), x + (float)Math.Cos(a) * rr, y + (float)Math.Sin(a) * rr, align);
-            }
-            Gfx.Text(g, s, f, Color.FromArgb(c.A / 2, 0, 0, 0), x, y + Math.Max(1, f.Size / 16), align);
-            Gfx.Text(g, s, f, c, x, y, align);
-        }
-
         // The three tiles: wind, humidity, air quality.
         void DrawInfo(Graphics g, float k, WeatherNow wx, int i, RectangleF u, bool hot)
         {
@@ -1003,15 +981,15 @@ namespace PCManager
     }
 
     // -------------------------------------------------------- network drawer --
-    // A small panel from the network card, in coloured tiles: download and upload now, this PC's
-    // address on the network (flips to the public one the internet sees), the ping to the
-    // internet (flips to today's drops), and the data used today and since the last reset (with
-    // Reset; flips to the download and upload history, 1 min / 1 hour / 1 day). Each tile flips
+    // A small panel from the network card. Two flip cards (since 2027-01-02, mockup 30, like the System
+    // pop-out's): the public address and adapter beside the ping (flips to today's drops), and the data
+    // used today and since the last reset (flips to the Internet graph: speeds now, the range's peak and
+    // when, 1 min / 1 hour / 1 day along the bottom). Then the tool buttons and Reset. Each card flips
     // over when clicked and back when clicked again. It's redrawn once a second while open.
     class NetworkDrawer : Drawer
     {
         const float W = 225, Pad = 14, Gap = 8, Row1 = 44, IpH = 72, ToolH = 50;
-        const int ResetPart = 1, AddrPart = 2, UsedPart = 3, LinkPart = 4, ToolPart = 10; // ToolPart + 0..5
+        const int ResetPart = 1, ConnPart = 2, UsedPart = 3, ToolPart = 10; // ToolPart + 0..5
 
         // Two rows of labelled buttons since 2026-12-27, when the Network monitor and DNS switcher left PC tools.
         static readonly string[] ToolNames = { "Network monitor", "DNS switcher", "Speed test", "Ping", "Devices", "Wi-Fi passwords" };
@@ -1025,24 +1003,19 @@ namespace PCManager
         public string PublicAddress;   // null until looked up
         public bool LookingUp;
 
-        // Which face each flipping tile shows, and its flip under way (null when still).
-        bool showPublic, showDrops, showHistory;
-        Stopwatch flipAddr, flipLink, flipUsed;
+        // Which face each flipping card shows, and its flip under way (null when still).
+        bool showDrops, showHistory;
+        Stopwatch flipConn, flipUsed;
 
         public NetworkDrawer(MonitorApp app) : base(app) { }
 
         protected override CardKind? Card { get { return CardKind.Net; } }
 
-        static float Half { get { return (W - 2 * Pad - Gap) / 2; } }
-        // Both faces show the speeds, so there are no speed tiles here. The Full monitor also shows this PC's address
-        // (on its upload tile), so there it's the public address that gets the tile; the Mini monitor has neither.
-        bool OnFull { get { return app.Face.Tall; } }
-        float Row2 { get { return Row1; } }
-        float Row3 { get { return Row2 + IpH + Gap; } }
-        RectangleF AddrRect { get { return new RectangleF(Pad, Row2, Half, IpH); } }
-        RectangleF LinkRect { get { return new RectangleF(Pad + Half + Gap, Row2, Half, IpH); } }
+        // One card: the public IP and adapter beside the ping; flipped, today's drops.
+        RectangleF ConnRect { get { return new RectangleF(Pad, Row1, W - 2 * Pad, IpH); } }
+        float Row3 { get { return Row1 + IpH + Gap; } }
         // Data used is one short tile; flipped to its history graph it grows to full height.
-        float UsedH { get { return showHistory ? 124 : 66; } }
+        float UsedH { get { return showHistory ? 170 : 66; } }
         RectangleF UsedRect { get { return new RectangleF(Pad, Row3, W - 2 * Pad, UsedH); } }
         float Row4 { get { return Row3 + UsedH + Gap; } }
         RectangleF ToolRect(int i) { float w = (W - 2 * Pad - 2 * Gap) / 3; return new RectangleF(Pad + i % 3 * (w + Gap), Row4 + i / 3 * (ToolH + Gap), w, ToolH); }
@@ -1053,12 +1026,12 @@ namespace PCManager
         protected override SizeF BaseSize { get { return new SizeF(W, H); } }
 
         // Redrawn smoothly only while a tile is turning over.
-        protected override bool Animated { get { return flipAddr != null || flipLink != null || flipUsed != null; } }
+        protected override bool Animated { get { return flipConn != null || flipUsed != null; } }
 
         protected override void Opened()
         {
-            showPublic = showDrops = showHistory = false;
-            flipAddr = flipLink = flipUsed = null;
+            showDrops = showHistory = false;
+            flipConn = flipUsed = null;
             app.LookUpPublicIp();
         }
 
@@ -1068,28 +1041,25 @@ namespace PCManager
             for (int i = 0; i < ToolNames.Length; i++) if (ToolRect(i).Contains(u)) return ToolPart + i;
             if (showHistory && flipUsed == null)
             {
-                int range = RangeAt(HistoryRangeArea, u);
-                if (range >= 0) return range;
+                for (int i = 0; i < 3; i++) if (HistoryRange(i).Contains(u)) return RangePart + i;
             }
-            if (AddrRect.Contains(u)) return AddrPart;
-            if (LinkRect.Contains(u)) return LinkPart;
+            if (ConnRect.Contains(u)) return ConnPart;
             if (UsedRect.Contains(u)) return UsedPart;
             return -1;
         }
 
-        // For --snapshot: the tiles on their back faces (public IP, drops, history), or not.
-        public void ShowBacks(bool on) { showPublic = showDrops = showHistory = on; flipAddr = flipLink = flipUsed = null; }
+        // For --snapshot: the cards on their back faces (drops, history), or not.
+        public void ShowBacks(bool on) { showDrops = showHistory = on; flipConn = flipUsed = null; }
 
-        // The range buttons sit left of the flip arrow.
-        RectangleF HistoryRangeArea { get { var u = UsedRect; return new RectangleF(u.X, u.Y, u.Width - 18, u.Height); } }
+        // The 1 min / 1 hour / 1 day buttons along the history's bottom.
+        RectangleF HistoryRange(int i) { var u = UsedRect; return new RectangleF(u.X + 10 + i * 56, u.Bottom - 28, 50, 20); }
 
         protected override void ClickPart(int part, PointF u)
         {
             if (part == ResetPart) app.ConfirmResetNetworkUsage();
             else if (part >= ToolPart && part < ToolPart + ToolNames.Length) { int page = ToolPage[part - ToolPart]; app.CloseDrawers(); if (page == -1) NetMonitorWindow.ShowWindow(); else if (page == -2) DnsWindow.ShowWindow(); else NetToolsWindow.ShowWindow(page); }
             else if (part >= RangePart && part < RangePart + 3) app.SetHistoryRange(part - RangePart);
-            else if (part == AddrPart) { if (OnFull) app.LookUpPublicIp(); else { showPublic = !showPublic; flipAddr = Stopwatch.StartNew(); StartLive(); } }
-            else if (part == LinkPart) { showDrops = !showDrops; flipLink = Stopwatch.StartNew(); StartLive(); }
+            else if (part == ConnPart) { showDrops = !showDrops; flipConn = Stopwatch.StartNew(); StartLive(); }
             else if (part == UsedPart) { showHistory = !showHistory; flipUsed = Stopwatch.StartNew(); StartLive(); Follow(true); }
         }
 
@@ -1102,11 +1072,8 @@ namespace PCManager
             Gfx.Text(g, "Network", f.Title, Gfx.Ink, (Pad + 4) * k, (Pad - 3) * k);
             if (!net.Connected) Gfx.Text(g, "Not connected", f.SmallBold, TRed, (W - 44) * k, (Pad - 1) * k, StringAlignment.Far);
 
-            // Full: the public address (the local one is on the face). Mini: this PC's address, or, flipped, the public one.
-            // Beside it the ping (or, flipped, the drops).
-            if (OnFull) DrawPublic(g, k, AddrRect, hotPart == AddrPart);
-            else Flip(g, k, AddrRect, ref flipAddr, showPublic, hotPart == AddrPart, DrawLocal, DrawPublic);
-            Flip(g, k, LinkRect, ref flipLink, showDrops, hotPart == LinkPart, DrawPing, DrawDrops);
+            // The public address and the ping (the local address is on the face), or, flipped, the drops.
+            Flip(g, k, ConnRect, ref flipConn, showDrops, hotPart == ConnPart, DrawConn, DrawDrops);
 
             // Data used (or, flipped, the history), then Reset.
             Flip(g, k, UsedRect, ref flipUsed, showHistory, hotPart == UsedPart, DrawUsed, DrawHistory);
@@ -1131,47 +1098,32 @@ namespace PCManager
             PillButton(g, k, ResetRect, "Reset", TRed, hotPart == ResetPart);
         }
 
-        void DrawLocal(Graphics g, float k, RectangleF u, bool hot)
-        {
-            var net = app.Data.Net;
-            Tile(g, k, u, TBlue, hot);
-            TileLabel(g, k, u, "Local IP");
-            Big(g, net.Connected && net.Ip.Length > 0 ? net.Ip : "—", 19 * k, 11 * k, Color.White, (u.X + 10) * k, (u.Y + 30) * k, (u.Width - 20) * k);
-            LinkLine(g, k, u);
-        }
-
-        void DrawPublic(Graphics g, float k, RectangleF u, bool hot)
-        {
-            Tile(g, k, u, TViolet, hot);
-            TileLabel(g, k, u, "Public IP");
-            Big(g, PublicAddress ?? (LookingUp ? "Looking up…" : "—"), 19 * k, 11 * k, Color.White, (u.X + 10) * k, (u.Y + 30) * k, (u.Width - 20) * k);
-            LinkLine(g, k, u);
-        }
-
-        // The connection under the address: its name and link speed (e.g. "Ethernet  \u00b7  702 Mbps").
-        void LinkLine(Graphics g, float k, RectangleF u)
-        {
-            var net = app.Data.Net;
-            if (!net.Connected) return;
-            string speed = net.LinkBitsPerSec > 0 ? Fmt.BitRate(net.LinkBitsPerSec) : "";
-            string line = string.IsNullOrEmpty(net.AdapterName) ? speed : speed.Length > 0 ? net.AdapterName + "  \u00b7  " + speed : net.AdapterName;
-            if (line.Length > 0) Gfx.TextFit(g, line, fonts.Tiny, Color.FromArgb(225, 255, 255, 255), (u.X + 10) * k, (u.Bottom - 17) * k, (u.Width - 20) * k);
-        }
-
-        // The ping to the internet: the last answer, coloured by how quick it is, with its graph.
-        void DrawPing(Graphics g, float k, RectangleF u, bool hot)
+        // The public address over the adapter on the left; the ping, coloured by how quick it is,
+        // over its last minute on the right.
+        void DrawConn(Graphics g, float k, RectangleF u, bool hot)
         {
             var d = app.Data;
+            Tile(g, k, u, TViolet, hot);
+            float split = u.X + (float)Math.Round(u.Width * 0.6f);
+            var left = new RectangleF(u.X, u.Y, split - u.X, u.Height);
+            TileLabel(g, k, left, "Public IP");
+            Big(g, PublicAddress ?? (LookingUp ? "Looking up…" : "—"), 19 * k, 11 * k, Color.White, (u.X + 10) * k, (u.Y + 28) * k, (left.Width - 14) * k);
+            // Just the adapter's name here (its link speed is in the Network monitor): the half card has no room for both.
+            var net = d.Net;
+            if (net.Connected && !string.IsNullOrEmpty(net.AdapterName))
+                Gfx.TextFit(g, net.AdapterName, fonts.Tiny, Color.FromArgb(225, 255, 255, 255), (u.X + 10) * k, (u.Bottom - 17) * k, (left.Width - 14) * k);
+            using (var pen = new Pen(Color.FromArgb(70, 255, 255, 255), 1f * k))
+                g.DrawLine(pen, split * k, (u.Y + 10) * k, split * k, (u.Bottom - 10) * k);
+
             bool answered = d.PingKnown && d.PingMs >= 0;
-            Tile(g, k, u, !d.PingKnown ? TBlue : !answered || d.PingMs >= 150 ? TRed : d.PingMs >= 60 ? TGold : TGreen, hot);
-            TileLabel(g, k, u, "Ping");
-            Big(g, !d.PingKnown ? "…" : answered ? d.PingMs.ToString("0") + " ms" : "No answer", 20 * k, 11 * k, Color.White, (u.X + 10) * k, (u.Y + 24) * k, 62 * k);
-            Gfx.Text(g, "1.1.1.1", fonts.Tiny, Color.FromArgb(220, 255, 255, 255), (u.X + 10) * k, (u.Bottom - 20) * k);
-            int range = app.Settings.HistoryRange;
-            var pings = d.PingSeries.Span(range);
+            var c = !d.PingKnown ? Color.White : !answered || d.PingMs >= 150 ? Color.FromArgb(255, 130, 130) : d.PingMs >= 60 ? Color.FromArgb(255, 214, 110) : Color.FromArgb(120, 255, 175);
+            float px = split + 10, pw = u.Right - 10 - px;
+            Gfx.TextFit(g, "PING", fonts.Tiny, Color.FromArgb(230, 255, 255, 255), px * k, (u.Y + 7) * k, (pw - 14) * k);
+            Big(g, !d.PingKnown ? "…" : answered ? d.PingMs.ToString("0") + " ms" : "No answer", 19 * k, 11 * k, c, px * k, (u.Y + 24) * k, pw * k);
+            var pings = d.PingSeries.Span(0);
             double top = 100;
             foreach (var v in pings) if (!float.IsNaN(v)) top = Math.Max(top, v * 1.2);
-            Graph(g, k, new RectangleF(u.X + 76, u.Y + 24, u.Width - 84, u.Height - 32), pings, Color.White, null, Color.Empty, top, Series.Capacity[range]);
+            Graph(g, k, new RectangleF(px, u.Y + 50, pw, u.Height - 56), pings, c, null, Color.Empty, top, Series.Capacity[0]);
         }
 
         // Today's drops in the internet connection: green with none, gold after one, red while down;
@@ -1216,36 +1168,56 @@ namespace PCManager
                 g.DrawLine(pen, (u.X + u.Width / 2 - 4) * k, (u.Y + 28) * k, (u.X + u.Width / 2 - 4) * k, (u.Bottom - 8) * k);
         }
 
-        // Download and upload over the last minute, hour or day.
+        // Download and upload over the last minute, hour or day, like the System pop-out's CPU card:
+        // the speeds now (download glowing), the peak of the range and when, the graph, and the
+        // 1 min / 1 hour / 1 day buttons along the bottom.
+        static readonly string[] RangeWords = { "last minute", "last hour", "last day" };
+        static readonly int[] RangeStep = { 1, 60, 600 }; // seconds a point stands for
         void DrawHistory(Graphics g, float k, RectangleF u, bool hot)
         {
             var d = app.Data;
-            int range = app.Settings.HistoryRange;
+            int range = Math.Max(0, Math.Min(2, app.Settings.HistoryRange));
             Tile(g, k, u, TCyan, hot);
-            TileLabel(g, k, u, "History");
-            DrawRange(g, k, HistoryRangeArea, TCyan);
+            TileLabel(g, k, u, "Internet · " + RangeWords[range]);
+
+            var big = Sized(22 * k);
+            float x = (u.X + 10) * k, y = (u.Y + 20) * k;
+            string down = Fmt.Down + " " + Fmt.NetRate(d.Net.Down);
+            Glowing(g, down, big, Color.White, DownLine, x, y);
+            var sb = fonts.SmallBold;
+            Gfx.Text(g, Fmt.Up + " " + Fmt.NetRate(d.Net.Up), sb, UpLine, (u.Right - 10) * k, y + big.GetHeight(g) - sb.GetHeight(g) - 2 * k, StringAlignment.Far);
+
             var downs = d.DownSeries.Span(range);
             var ups = d.UpSeries.Span(range);
-            double peak = 0;
-            foreach (var v in downs) if (!float.IsNaN(v)) peak = Math.Max(peak, v);
-            foreach (var v in ups) if (!float.IsNaN(v)) peak = Math.Max(peak, v);
-            Graph(g, k, new RectangleF(u.X + 10, u.Y + 30, u.Width - 20, u.Height - 54), downs, DownLine, ups, UpLine, Math.Max(1024, peak * 1.1), Series.Capacity[range]);
-            float lx = (u.X + 10) * k, ly = (u.Bottom - 20) * k;
-            lx += Gfx.Text(g, Fmt.Down + " Download", fonts.Tiny, DownLine, lx, ly) + 12 * k;
-            Gfx.Text(g, Fmt.Up + " Upload", fonts.Tiny, UpLine, lx, ly);
-            Gfx.Text(g, "peak " + Fmt.NetRate(peak), fonts.Tiny, Color.FromArgb(220, 255, 255, 255), (u.Right - 10) * k, ly, StringAlignment.Far);
-        }
+            double peak = 0; int at = -1; bool peakUp = false;
+            for (int i = 0; i < downs.Count; i++) if (!float.IsNaN(downs[i]) && downs[i] > peak) { peak = downs[i]; at = i; peakUp = false; }
+            for (int i = 0; i < ups.Count; i++) if (!float.IsNaN(ups[i]) && ups[i] > peak) { peak = ups[i]; at = i; peakUp = true; }
+            if (at >= 0 && peak > 0)
+            {
+                // The range's highest, and when, as a pink-edged pill.
+                var when = DateTime.Now.AddSeconds(-(double)(downs.Count - 1 - at) * RangeStep[range]);
+                var pf = Sized(11 * k);
+                string a = "Peak ", b = (peakUp ? Fmt.Up : Fmt.Down) + " " + Fmt.NetRate(peak), c = " at " + Fmt.Time(when);
+                float aw = Gfx.Measure(g, a, pf), bw = Gfx.Measure(g, b, pf), cw = Gfx.Measure(g, c, pf), ph = 20 * k;
+                var pr = new RectangleF(x, (u.Y + 52) * k, Math.Min(aw + bw + cw + 16 * k, (u.Width - 20) * k), ph);
+                var pink = Color.FromArgb(255, 138, 216);
+                Gfx.FillRounded(g, pr, ph / 2, Color.FromArgb(70, 0, 0, 0));
+                Gfx.StrokeRounded(g, pr, ph / 2, pink, 1.2f * k);
+                float ty = pr.Y + (ph - pf.GetHeight(g)) / 2, tx = pr.X + 8 * k;
+                Gfx.Text(g, a, pf, Color.White, tx, ty);
+                Gfx.Text(g, b, pf, Color.FromArgb(255, 176, 230), tx + aw, ty);
+                Gfx.Text(g, c, pf, Color.White, tx + aw + bw, ty);
+            }
 
-        // A speed: the number large, the unit small beside it.
-        void Speed(Graphics g, float k, RectangleF u, string label, double rate)
-        {
-            TileLabel(g, k, u, label);
-            string num, unit;
-            Fmt.NetRateParts(rate, out num, out unit);
-            float x = (u.X + 10) * k, room = (u.Width - 20) * k;
-            float uw = Gfx.Measure(g, unit, fonts.Tiny);
-            float nw = Big(g, num, 32 * k, 16 * k, Color.White, x, (u.Y + 24) * k, room - uw - 4 * k);
-            Gfx.Text(g, unit, fonts.Tiny, Color.FromArgb(235, 255, 255, 255), x + nw + 4 * k, (u.Y + 46) * k);
+            Graph(g, k, new RectangleF(u.X + 10, u.Y + 78, u.Width - 20, u.Height - 78 - 36), downs, DownLine, ups, UpLine, Math.Max(1024, peak * 1.1), Series.Capacity[range]);
+
+            for (int i = 0; i < 3; i++)
+            {
+                var r = S(HistoryRange(i), k);
+                bool on = range == i, over = hotPart == RangePart + i;
+                Gfx.FillRounded(g, r, r.Height / 2, on ? Color.White : Color.FromArgb(over ? 90 : 55, 0, 0, 0));
+                Gfx.Text(g, Series.Names[i], fonts.Tiny, on ? Gfx.Mix(TCyan, Color.Black, 0.25f) : Color.White, r.X + r.Width / 2, r.Y + (r.Height - fonts.Tiny.GetHeight(g)) / 2, StringAlignment.Center);
+            }
         }
 
         void Used(Graphics g, float k, float x, float y, string title, long down, long up)

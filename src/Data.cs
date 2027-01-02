@@ -544,10 +544,11 @@ namespace PCManager
             {
                 DeltaDown = rx - lastRx;
                 DeltaUp = tx - lastTx;
-                // The speed over the last ~3 seconds: one-second samples (on a timer that drifts a
-                // little) jump about; three are steady and still follow a change within a moment.
+                // The speed over the last second, like Task Manager, divided by the real time between
+                // samples so the timer's drift doesn't show. (A 3-second average until 2027-01-02 kept
+                // showing a download for 2 s after it stopped and half the rate while it ran.)
                 window.Enqueue(new long[] { now, rx, tx });
-                while (window.Count > 4) window.Dequeue();
+                while (window.Count > 2) window.Dequeue();
                 var first = window.Peek();
                 double dt = (now - first[0]) / (double)Stopwatch.Frequency;
                 if (dt > 0)
